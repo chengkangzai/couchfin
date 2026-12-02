@@ -8,9 +8,7 @@
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 [![Made with Slint](https://img.shields.io/badge/UI-Slint-2379F4.svg)](https://slint.dev)
 
-<img src="docs/img/home.png" alt="Couchfin home screen" width="49%">
-
-<img src="docs/img/search.png" alt="Search with the on-screen keyboard" width="49%">
+<img src="docs/img/home.png" alt="Couchfin home screen" width="49%"> <img src="docs/img/search.png" alt="Search with the on-screen keyboard" width="49%">
 
 <sub>Screenshots: the public [Jellyfin demo server](https://demo.jellyfin.org/stable).</sub>
 

@@ -175,7 +175,8 @@ end
 
 -- Shows the preview picture above the timeline cursor (window pixels, not OSD units).
 local function show_thumb(cx_osd, top_osd)
-    if not (thumb and want_thumb and thumb.n == want_thumb) then return end
+    -- the picture for this spot hasn't arrived (or never will): show none rather than a wrong one
+    if not (thumb and want_thumb and thumb.n == want_thumb) then hide_thumb() return end
     local ow, oh = mp.get_osd_size()
     if not ow or ow == 0 then return end
     local sx, sy = ow / W, oh / H
@@ -481,6 +482,7 @@ local function change_sub(dir)
     elseif id == "pos" then
         local v = mp.get_property_number("sub-pos", 100) - dir * 5
         mp.set_property_number("sub-pos", math.min(math.max(v, 50), 100))
+        if mp.get_property("sub-ass-override") == "no" then mp.set_property("sub-ass-override", "scale") end
     elseif id == "top" then
         local list = top_choices()
         local cur = mp.get_property_number("secondary-sid") or "no"

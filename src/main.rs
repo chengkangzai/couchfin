@@ -272,7 +272,7 @@ enum Zone {
 
 /// A library page's search: looks through the library already loaded, so it is instant and can
 /// match romanised text ("bj" finds 北京).
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Scope {
     title: String,
     items: Vec<Item>,
@@ -330,6 +330,8 @@ static RT: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
 static IMG_SEM: OnceLock<Arc<Semaphore>> = OnceLock::new();
 /// Mirror of `App::search_seq` readable from tokio tasks (for search debouncing).
 static SEARCH_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// mirrors `App::login_gen` for the Quick Connect poll, which runs off the UI thread
+static LOGIN_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 thread_local! {
     static APP: RefCell<Option<App>> = const { RefCell::new(None) };
@@ -536,6 +538,8 @@ struct App {
     idle_timer: slint::Timer,
     /// Adding a user from Settings: Back on the Quick Connect screen returns to this one.
     login_return: Option<api::Account>,
+    /// bumps on every key press: a screensaver request from before it is dropped
+    saver_gen: u64,
     /// bumps when a Quick Connect wait is abandoned, so its late result is ignored
     login_gen: u64,
     saver: Option<Saver>,
@@ -2127,7 +2131,7 @@ impl App {
                                 self.status(format!("No titles match “{label}”"));
                                 return true;
                             }
-                            if next != *filter {
+                            {
                                 *items = shown;
                                 *filter = next;
                                 *letters = sort_items(items, *sort);
@@ -2400,11 +2404,7 @@ impl App {
             }
             (1, "ok") => {
                 if let Some(e) = eps.get(*ep).cloned() {
-                    if e.progress > 0.01 && e.progress < 0.95 {
-                        self.open_chooser(e);
-                    } else {
-                        self.play(e, false);
-                    }
+                    self.open_chooser(e);
                 }
             }
             _ => return false,
@@ -2447,7 +2447,7 @@ impl App {
         }
         match it.kind.as_str() {
             "Series" if !matches!(self.page, Page::Series { .. }) => o.push(("Open show".into(), ChooserAction::Open)),
-            "Movie" | "Video" if !matches!(self.page, Page::Detail { .. }) => {
+            "Movie" | "Video" if !matches!(&self.page, Page::Detail { item: d, .. } if d.id == it.id) => {
                 o.push(("Details".into(), ChooserAction::Open))
             }
             "BoxSet" => o.push(("Open".into(), ChooserAction::Open)),
@@ -2493,6 +2493,8 @@ impl App {
             Page::Search { results, area: 1, res, .. } => Some((results.get(*res)?.clone(), From::default())),
             Page::Series { series, pane: 0 | 2, .. } => Some((series.clone(), From::default())),
             Page::Series { eps, ep, pane: 1, .. } => Some((eps.get(*ep)?.clone(), From::default())),
+            Page::Detail { extras, zone: 2, sim, .. } => Some((extras.similar.get(*sim)?.clone(), From::default())),
+            Page::Detail { zone: 1, .. } => None, // a person, not a title
             Page::Detail { item, .. } => Some((item.clone(), From::default())),
             _ => None,
         }
@@ -2626,18 +2628,47 @@ impl App {
         let fix = |items: &mut Vec<Item>| items.iter_mut().filter(|i| i.id == id).for_each(&f);
         for page in std::iter::once(&mut self.page).chain(self.stack.iter_mut()) {
             match page {
-                Page::Grid { items, all, .. } => {
+                Page::Grid { items, all, filter, sort, letters, rows, focus, row, .. } => {
                     fix(items);
                     fix(all);
+                    // a title that no longer matches the filter (unfavourited under Favourites,
+                    // watched under Not watched) leaves the page
+                    if items.iter().any(|it| !passes(it, filter)) {
+                        let cur = items.get(*focus).map(|it| it.id.clone());
+                        items.retain(|it| passes(it, filter));
+                        if items.is_empty() {
+                            *items = all.clone();
+                            *filter = "all".into();
+                        }
+                        *letters = sort_items(items, *sort);
+                        rows.clear();
+                        *row = 0;
+                        *focus = cur
+                            .and_then(|c| items.iter().position(|it| it.id == c))
+                            .unwrap_or(*focus)
+                            .min(items.len().saturating_sub(1));
+                    }
                 }
-                Page::Search { results, .. } => fix(results),
+                Page::Search { results, scope, .. } => {
+                    fix(results);
+                    if let Some(sc) = scope {
+                        fix(&mut Rc::make_mut(sc).items);
+                    }
+                }
                 Page::Series { series, eps, .. } => {
                     fix(eps);
                     if series.id == id {
                         f(series);
                     }
                 }
-                Page::Detail { item, .. } if item.id == id => f(item),
+                Page::Detail { item, extras, .. } => {
+                    if item.id == id {
+                        f(item);
+                    }
+                    if extras.similar.iter().any(|i| i.id == id) {
+                        fix(&mut Rc::make_mut(extras).similar);
+                    }
+                }
                 _ => {}
             }
         }
@@ -2684,8 +2715,9 @@ impl App {
     }
 
     fn set_favorite(&mut self, it: Item, fav: bool) {
-        let (api, id) = (self.api.clone(), it.id.clone());
+        let (api, id, uid) = (self.api.clone(), it.id.clone(), self.api.cfg.user_id.clone());
         spawn(async move { api.set_favorite(&id, fav).await }, move |app, r| match r {
+            _ if app.api.cfg.user_id != uid => {} // someone else is signed in now
             Ok(()) => {
                 app.patch_item(&it.id, |i| i.favorite = fav);
                 app.status(if fav { "Added to Favourites" } else { "Removed from Favourites" });
@@ -2698,8 +2730,9 @@ impl App {
     }
 
     fn set_watched(&mut self, it: Item, played: bool) {
-        let (api, id) = (self.api.clone(), it.id.clone());
+        let (api, id, uid) = (self.api.clone(), it.id.clone(), self.api.cfg.user_id.clone());
         spawn(async move { api.set_played(&id, played).await }, move |app, r| match r {
+            _ if app.api.cfg.user_id != uid => {}
             Ok(()) => {
                 app.patch_item(&it.id, |i| {
                     i.played = played;
@@ -2721,9 +2754,10 @@ impl App {
     fn remove_from_continue(&mut self, it: Item) {
         eprintln!("[menu] remove from Continue Watching: {} ({}, progress {:.2})", it.title, it.kind, it.progress);
         if it.progress > 0.0 {
-            let (api, id) = (self.api.clone(), it.id.clone());
+            let (api, id, uid) = (self.api.clone(), it.id.clone(), self.api.cfg.user_id.clone());
             let episode = it.kind == "Episode";
             spawn(async move { api.clear_resume(&id).await }, move |app, r| match r {
+                _ if app.api.cfg.user_id != uid => {}
                 Ok(()) => {
                     // an episode without a resume point can come straight back as its show's
                     // next episode: hide it there too
@@ -2757,8 +2791,9 @@ impl App {
     /// Takes a title off History; it stays marked as watched.
     fn remove_from_history(&mut self, it: Item, from: From) {
         eprintln!("[menu] remove from History: {} ({})", it.title, it.kind);
-        let (api, id) = (self.api.clone(), it.id.clone());
+        let (api, id, uid) = (self.api.clone(), it.id.clone(), self.api.cfg.user_id.clone());
         spawn(async move { api.forget_played_date(&id).await }, move |app, r| match r {
+            _ if app.api.cfg.user_id != uid => {}
             Ok(()) => {
                 app.status("Removed from History");
                 if !from.history {
@@ -2920,6 +2955,7 @@ impl App {
     // ---------------------------------------------------------------- screensaver
     /// (Re)starts the wait before the screensaver; Settings → Display → Screensaver.
     fn arm_saver(&mut self) {
+        self.saver_gen += 1; // a backdrop request still on its way no longer starts the saver
         let mins = self.api.cfg.screensaver_min;
         if mins == 0 {
             self.idle_timer.stop();
@@ -2936,9 +2972,16 @@ impl App {
             self.arm_saver();
             return;
         }
-        let api = self.api.clone();
-        spawn(async move { api.random_backdrops(40).await }, |app, r| match r {
-            Ok(items) if !items.is_empty() && !app.playing && app.saver.is_none() => {
+        let (api, gen_now) = (self.api.clone(), self.saver_gen);
+        spawn(async move { api.random_backdrops(40).await }, move |app, r| match r {
+            _ if app.saver_gen != gen_now => {} // the remote was used meanwhile
+            Ok(items)
+                if !items.is_empty()
+                    && !app.playing
+                    && app.saver.is_none()
+                    && app.chooser.is_none()
+                    && app.ui.get_page() != "login" =>
+            {
                 app.saver = Some(Saver { items, next: 0, front_b: false });
                 app.ui.set_saver_a(Image::default());
                 app.ui.set_saver_b(Image::default());
@@ -3015,6 +3058,7 @@ impl App {
                 && let Some(a) = self.login_return.take()
             {
                 self.login_gen += 1; // stop waiting for that code
+                LOGIN_GEN.store(self.login_gen, std::sync::atomic::Ordering::Relaxed);
                 self.api.cfg.use_account(&a);
                 self.go_home();
             }
@@ -3131,6 +3175,7 @@ fn quick_connect(app: &mut App) {
     app.ui.set_login_code("".into());
     app.login_gen += 1;
     let gen_now = app.login_gen;
+    LOGIN_GEN.store(gen_now, std::sync::atomic::Ordering::Relaxed);
     let mut api = app.api.clone();
     // a new sign-in must not reuse the current user's token, nor (if someone else is still
     // signed in here) their device id
@@ -3146,6 +3191,9 @@ fn quick_connect(app: &mut App) {
             let _ = slint::invoke_from_event_loop(move || with_app(|a| a.ui.set_login_code(code2.into())));
             for _ in 0..600 {
                 tokio::time::sleep(Duration::from_secs(1)).await;
+                if LOGIN_GEN.load(std::sync::atomic::Ordering::Relaxed) != gen_now {
+                    anyhow::bail!("abandoned"); // Back while adding a user, or a newer code
+                }
                 if api.quick_connect_poll(&secret).await? {
                     return Ok(api.cfg);
                 }
@@ -3155,7 +3203,14 @@ fn quick_connect(app: &mut App) {
         move |app, r: anyhow::Result<api::Config>| match r {
             _ if app.login_gen != gen_now => {} // abandoned (Back while adding a user)
             Ok(cfg) => {
-                app.api.cfg = cfg;
+                // take only the new sign-in: settings changed while the code was showing stay
+                let c = &mut app.api.cfg;
+                c.token = cfg.token;
+                c.user_id = cfg.user_id;
+                c.user_name = cfg.user_name;
+                c.device_id = cfg.device_id;
+                c.remember_account();
+                app.save_cfg();
                 app.login_return = None;
                 app.ui.set_user(app.api.cfg.user_name.clone().into());
                 app.go_home();
@@ -3359,6 +3414,7 @@ fn main() -> anyhow::Result<()> {
         backdrops: HashMap::new(),
         idle_timer: slint::Timer::default(),
         login_return: None,
+        saver_gen: 0,
         login_gen: 0,
         saver: None,
         saver_timer: slint::Timer::default(),

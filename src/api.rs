@@ -579,8 +579,7 @@ impl Jellyfin {
         self.cfg.token = s(&a, "AccessToken");
         self.cfg.user_id = s(&a["User"], "Id");
         self.cfg.user_name = s(&a["User"], "Name");
-        self.cfg.remember_account();
-        self.cfg.save()?;
+        // the caller saves it, once it knows the sign-in is still wanted
         Ok(true)
     }
 
@@ -1203,6 +1202,8 @@ impl Jellyfin {
             "MediaSourceId": p.media_source_id,
             "MaxStreamingBitrate": 12_000_000,
             "AudioStreamIndex": audio,
+            // no subtitle burned into the picture: text subtitles come as files, switchable in mpv
+            "SubtitleStreamIndex": -1,
             "EnableDirectPlay": false,
             "EnableDirectStream": false,
             "EnableTranscoding": true,

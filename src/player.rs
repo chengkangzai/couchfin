@@ -328,11 +328,13 @@ fn mpv_args(
     let (scale, pos) = sub_style;
     if (scale - 1.0).abs() > 0.01 {
         a.push(format!("--sub-scale={scale:.2}"));
-        // apply the size to styled (ASS) subtitles too, without touching their other styling
-        a.push("--sub-ass-override=scale".into());
     }
     if pos != 100 {
         a.push(format!("--sub-pos={pos}"));
+    }
+    if (scale - 1.0).abs() > 0.01 || pos != 100 {
+        // styled (ASS) subtitles only follow size and height with this; their other styling stays
+        a.push("--sub-ass-override=scale".into());
     }
     if p.web {
         // H.264 up to 1080p: decoded in hardware on the Pi, and on nearly anything else
@@ -440,9 +442,46 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
         let mut started = false;
         let mut chose = false;
         let mut last_report = Instant::now();
-        let mut tiles: std::collections::HashMap<u32, image::RgbaImage> = Default::default();
-        let mut thumb_flip = false;
-        while let Ok(Some(line)) = lines.next_line().await {
+        // Preview pictures are fetched beside the event loop, so a slow server never holds up
+        // mpv's events (end of file, Next episode). Only the newest request counts.
+        let (thumb_req, mut thumb_rx) = tokio::sync::watch::channel(None::<u32>);
+        let (thumb_tx, mut thumb_done) = tokio::sync::mpsc::unbounded_channel::<Value>();
+        let thumb_worker = p.trickplay.clone().map(|t| {
+            let (api, p, dir) = (api.clone(), p.clone(), dir.clone());
+            tokio::spawn(async move {
+                let mut tiles: std::collections::HashMap<u32, image::RgbaImage> = Default::default();
+                let mut flip = false;
+                while thumb_rx.changed().await.is_ok() {
+                    let Some(n) = *thumb_rx.borrow_and_update() else { continue };
+                    match thumb(&api, &p, &t, n, &mut tiles, &dir, &mut flip).await {
+                        Ok(path) => {
+                            let (w, h) = (t.width.to_string(), t.height.to_string());
+                            let _ = thumb_tx.send(json!([
+                                "script-message-to",
+                                "couchfin",
+                                "thumb",
+                                n.to_string(),
+                                path,
+                                w,
+                                h
+                            ]));
+                        }
+                        Err(e) => eprintln!("[player] preview picture {n}: {e:#}"),
+                    }
+                }
+            })
+        });
+        loop {
+            let line = tokio::select! {
+                l = lines.next_line() => match l {
+                    Ok(Some(l)) => l,
+                    _ => break,
+                },
+                Some(msg) = thumb_done.recv() => {
+                    ipc.cmd(msg).await;
+                    continue;
+                }
+            };
             let ev: Value = match serde_json::from_str(&line) {
                 Ok(v) => v,
                 Err(_) => continue,
@@ -474,16 +513,8 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
                         ipc.cmd(json!(["quit"])).await;
                     }
                     ["couchfin-thumb", n] => {
-                        if let (Some(t), Ok(n)) = (&p.trickplay, n.parse::<u32>()) {
-                            match thumb(&api, &p, t, n, &mut tiles, &dir, &mut thumb_flip).await {
-                                Ok(path) => {
-                                    let (w, h) = (t.width.to_string(), t.height.to_string());
-                                    let args =
-                                        json!(["script-message-to", "couchfin", "thumb", n.to_string(), path, w, h]);
-                                    ipc.cmd(args).await;
-                                }
-                                Err(e) => eprintln!("[player] preview picture {n}: {e:#}"),
-                            }
+                        if let Ok(n) = n.parse::<u32>() {
+                            let _ = thumb_req.send(Some(n));
                         }
                     }
                     ["couchfin-sub-style", scale, pos] => {
@@ -549,6 +580,9 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
                 }
                 _ => {}
             }
+        }
+        if let Some(w) = thumb_worker {
+            w.abort();
         }
     }
     let _ = child.wait().await;

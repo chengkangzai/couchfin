@@ -249,6 +249,19 @@ export component AppWindow inherits Window {
     in property <int> series-pane;     // 0 = seasons, 1 = episodes
     in property <length> ep-scroll;
 
+    // search page: on-screen keyboard (left) + results (right)
+    in property <bool> search-button-focused;   // header "Search" button on the home page
+    in property <string> search-query;
+    in property <string> search-hint;
+    in property <[string]> search-keys;
+    in property <int> search-kb-focus;
+    in property <[Card]> search-results;
+    in property <int> search-res-focus;
+    in property <int> search-area;               // 0 = keyboard, 1 = results
+    in property <length> search-scroll;
+    out property <int> search-kb-cols: 6;
+    out property <int> search-res-cols: 4;
+
     // chooser overlay (resume / start over / ...)
     in property <bool> chooser-open;
     in property <Card> chooser-card;
@@ -271,8 +284,9 @@ export component AppWindow inherits Window {
             if (e.text == Key.Menu) { return root.key("menu") ? accept : reject; }
             if (e.text == Key.PageUp) { return root.key("pageup") ? accept : reject; }
             if (e.text == Key.PageDown) { return root.key("pagedown") ? accept : reject; }
-            if (e.text == "r") { return root.key("refresh") ? accept : reject; }
-            reject
+            if (e.text == Key.Delete) { return root.key("delete") ? accept : reject; }
+            // anything else (letters, digits, "/") goes to Rust: search typing
+            root.key("char:" + e.text) ? accept : reject
         }
     }
 
@@ -280,7 +294,7 @@ export component AppWindow inherits Window {
     Text {
         x: Theme.margin;
         y: 18px;
-        text: root.page == "home" ? "Couchfin" : root.page == "grid" ? root.grid-title : root.page == "series" ? root.series-title : "Couchfin";
+        text: root.page == "home" ? "Couchfin" : root.page == "grid" ? root.grid-title : root.page == "series" ? root.series-title : root.page == "search" ? "Search" : "Couchfin";
         color: Theme.text;
         font-size: 24px;
         font-weight: 700;
@@ -364,6 +378,91 @@ export component AppWindow inherits Window {
                     focused: ri == root.focus-row && ci == shelf.col;
                 }
             }
+        }
+    }
+
+    // ---------------------------------------------------------------- header search button
+    if root.page == "home": Rectangle {
+        x: Theme.margin + 150px;
+        y: 16px;
+        width: 116px;
+        height: 34px;
+        border-radius: 17px;
+        background: root.search-button-focused ? Theme.accent : #ffffff14;
+        Text {
+            text: "Search";
+            color: root.search-button-focused ? #ffffff : Theme.dim;
+            font-size: 17px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    // ---------------------------------------------------------------- search
+    if root.page == "search": Rectangle {
+        x: Theme.margin;
+        y: 72px;
+        width: 424px;
+        height: 52px;
+        border-radius: 8px;
+        background: Theme.tile;
+        Text {
+            x: 16px;
+            width: parent.width - 32px;
+            text: root.search-query == "" ? "Type with the keys below" : root.search-query + "▏";
+            color: root.search-query == "" ? Theme.dim : Theme.text;
+            font-size: 22px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    if root.page == "search": Rectangle {
+        x: Theme.margin;
+        y: 140px;
+        width: 424px;
+        height: 480px;
+        for k[i] in root.search-keys: Rectangle {
+            x: mod(i, root.search-kb-cols) * 72px;
+            y: floor(i / root.search-kb-cols) * 64px;
+            width: 64px;
+            height: 56px;
+            border-radius: 8px;
+            background: root.search-area == 0 && i == root.search-kb-focus ? Theme.accent : Theme.tile;
+            Text {
+                text: k == "space" ? "Space" : k == "del" ? "⌫" : k == "clear" ? "Clear" : k;
+                color: Theme.text;
+                font-size: k == "space" || k == "clear" ? 14px : 22px;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+    if root.page == "search": Text {
+        x: 500px;
+        y: 80px;
+        width: parent.width - 500px - Theme.margin;
+        text: root.search-hint;
+        color: Theme.dim;
+        font-size: 18px;
+        overflow: elide;
+    }
+    if root.page == "search": Flickable {
+        x: 492px;
+        y: 112px;
+        width: parent.width - 492px;
+        height: parent.height - 112px;
+        interactive: false;
+        content-height: 100000px;
+        content-y: -root.search-scroll;
+        animate content-y { duration: 160ms; easing: ease-out; }
+        for card in root.search-results: CardView {
+            x: 8px + mod(card.pos, root.search-res-cols) * (Theme.poster-w + Theme.gap);
+            y: 8px + floor(card.pos / root.search-res-cols) * (Theme.poster-h + 46px + 24px);
+            card: card;
+            wide: false;
+            focused: root.search-area == 1 && card.pos == root.search-res-focus;
         }
     }
 

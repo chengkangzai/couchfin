@@ -21,7 +21,8 @@ cargo run -- --server https://demo.jellyfin.org/stable --user demo   # password:
 ```
 
 The public Jellyfin demo server is handy for UI work. In a desktop window, the arrow keys,
-Enter and Esc stand in for the remote.
+Enter and Esc stand in for the remote. To script a flow (for a screenshot or a bug report),
+set `COUCHFIN_KEYS`, for example `COUCHFIN_KEYS="wait:2000 up ok char:p char:i"`.
 
 Before opening a pull request:
 

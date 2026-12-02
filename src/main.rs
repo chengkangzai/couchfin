@@ -31,9 +31,18 @@ const SHELF_H_POSTER: f32 = 252.0 + 46.0 + 44.0 + 12.0;
 const GRID_COLS: usize = 6;
 const GRID_ROW_H: f32 = 252.0 + 46.0 + 24.0;
 const EP_ROW_H: f32 = 158.0;
+const KB_COLS: usize = 6;
+const RES_COLS: usize = 4;
+const RES_ROW_H: f32 = 252.0 + 46.0 + 24.0;
+const SEARCH_KEYS: &[&str] = &[
+    "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w",
+    "x", "y", "z", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "space", "del", "clear",
+];
 
 static RT: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
 static IMG_SEM: OnceLock<Arc<Semaphore>> = OnceLock::new();
+/// Mirror of `App::search_seq` readable from tokio tasks (for search debouncing).
+static SEARCH_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 thread_local! {
     static APP: RefCell<Option<App>> = const { RefCell::new(None) };
@@ -63,8 +72,27 @@ fn spawn<T: Send + 'static>(
 #[allow(clippy::large_enum_variant)] // one Page lives at a time; boxing buys nothing
 enum Page {
     Home,
-    Grid { title: String, items: Vec<Item>, focus: usize },
-    Series { series: Item, seasons: Vec<Item>, season: usize, eps: Vec<Item>, ep: usize, pane: u8 },
+    Grid {
+        title: String,
+        items: Vec<Item>,
+        focus: usize,
+    },
+    Series {
+        series: Item,
+        seasons: Vec<Item>,
+        season: usize,
+        eps: Vec<Item>,
+        ep: usize,
+        pane: u8,
+    },
+    /// area 0 = on-screen keyboard, 1 = results
+    Search {
+        query: String,
+        results: Vec<Item>,
+        area: u8,
+        kb: usize,
+        res: usize,
+    },
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -74,13 +102,19 @@ enum ImgSlot {
     Episode(usize),
     Backdrop,
     Chooser,
+    Search(usize),
 }
 
 struct Chooser {
     item: Item,
     options: Vec<(String, ChooserAction)>,
     focus: usize,
+    /// Seconds left before the next episode starts by itself (None = no countdown).
+    countdown: Option<u32>,
 }
+
+/// Seconds the "next episode" dialog waits before playing it.
+const AUTOPLAY_SECS: u32 = 10;
 
 #[derive(Clone)]
 enum ChooserAction {
@@ -113,7 +147,11 @@ struct App {
     chooser: Option<Chooser>,
     playing: bool,
     fullscreen: bool,
+    search_model: Rc<VecModel<Card>>,
+    search_seq: u64,    // bumps on every query change; stale results are dropped
+    header_focus: bool, // home page: the header "Search" button has focus
     status_timer: slint::Timer,
+    countdown_timer: slint::Timer,
 }
 
 fn fmt_time(sec: f64) -> String {
@@ -229,6 +267,7 @@ impl App {
                     set(&self.ep_model, pos - lo);
                 }
             }
+            ImgSlot::Search(pos) => set(&self.search_model, pos),
             ImgSlot::Backdrop => self.ui.set_series_backdrop(img),
             ImgSlot::Chooser => {
                 let mut c = self.ui.get_chooser_card();
@@ -332,8 +371,24 @@ impl App {
         if self.shelves.is_empty() {
             return false;
         }
+        if self.header_focus {
+            match k {
+                "down" => {
+                    self.header_focus = false;
+                    self.ui.set_search_button_focused(false);
+                }
+                "ok" => self.open_search(String::new()),
+                _ => {}
+            }
+            return true;
+        }
         let r = self.focus_row;
         match k {
+            "up" if r == 0 => {
+                self.header_focus = true;
+                self.ui.set_search_button_focused(true);
+                return true;
+            }
             "up" if r > 0 => self.focus_row -= 1,
             "down" if r + 1 < self.shelves.len() => self.focus_row += 1,
             "left" if self.shelf_cols[r] > 0 => self.shelf_cols[r] -= 1,
@@ -392,11 +447,174 @@ impl App {
                 }
                 Page::Grid { .. } => self.render_grid(),
                 Page::Series { .. } => self.render_series(),
+                Page::Search { .. } => self.render_search(),
             }
             true
         } else {
             false
         }
+    }
+
+    // ---------------------------------------------------------------- search
+    fn open_search(&mut self, first: String) {
+        self.header_focus = false;
+        self.ui.set_search_button_focused(false);
+        self.push();
+        self.page = Page::Search { query: String::new(), results: vec![], area: 0, kb: 0, res: 0 };
+        self.ui.set_search_keys(ModelRc::from(Rc::new(VecModel::from(
+            SEARCH_KEYS.iter().map(|k| SharedString::from(*k)).collect::<Vec<_>>(),
+        ))));
+        self.render_search();
+        if !first.is_empty() {
+            self.search_edit(|q| q.push_str(&first));
+        }
+    }
+
+    fn render_search(&mut self) {
+        self.epoch += 1;
+        let Page::Search { query, results, area, kb, res } = &self.page else { return };
+        let (query, results, area, kb, res) = (query.clone(), results.clone(), *area, *kb, *res);
+        self.ui.set_page("search".into());
+        self.ui.set_search_query(query.clone().into());
+        self.ui.set_search_hint(
+            if query.is_empty() {
+                "Find movies, shows and episodes".to_string()
+            } else if results.is_empty() {
+                format!("Nothing found for “{query}”")
+            } else {
+                format!("{} result{}", results.len(), if results.len() == 1 { "" } else { "s" })
+            }
+            .into(),
+        );
+        let cards: Vec<_> = results.iter().enumerate().map(|(i, it)| self.card(it, i)).collect();
+        self.search_model.set_vec(cards);
+        for (i, it) in results.iter().enumerate() {
+            self.want_image(&it.image, ImgSlot::Search(i), i);
+        }
+        self.ui.set_search_area(area as i32);
+        self.ui.set_search_kb_focus(kb as i32);
+        self.ui.set_search_res_focus(res as i32);
+        self.ui.set_search_scroll(((res / RES_COLS) as f32 * RES_ROW_H - RES_ROW_H).max(0.0));
+    }
+
+    /// Changes the query, then searches once typing pauses for 350 ms.
+    fn search_edit(&mut self, f: impl FnOnce(&mut String)) {
+        let Page::Search { query, .. } = &mut self.page else { return };
+        f(query);
+        let term = query.trim().to_string();
+        self.ui.set_search_query(query.clone().into());
+        self.search_seq += 1;
+        let seq = self.search_seq;
+        if term.is_empty() {
+            if let Page::Search { results, res, area, .. } = &mut self.page {
+                results.clear();
+                *res = 0;
+                *area = 0;
+            }
+            self.render_search();
+            return;
+        }
+        self.ui.set_search_hint("Searching…".into());
+        let api = self.api.clone();
+        spawn(
+            async move {
+                tokio::time::sleep(Duration::from_millis(350)).await;
+                if SEARCH_SEQ.load(std::sync::atomic::Ordering::Relaxed) != seq {
+                    return None; // a newer keystroke superseded this one
+                }
+                Some(api.search(&term).await)
+            },
+            move |app, r| {
+                let Some(r) = r else { return };
+                if app.search_seq != seq {
+                    return;
+                }
+                match r {
+                    Ok(list) => {
+                        if let Page::Search { results, res, .. } = &mut app.page {
+                            *results = list;
+                            *res = 0;
+                        }
+                        app.render_search();
+                    }
+                    Err(e) => app.ui.set_search_hint(format!("Search failed: {e:#}").into()),
+                }
+            },
+        );
+        SEARCH_SEQ.store(seq, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    fn search_key(&mut self, k: &str) -> bool {
+        let Page::Search { results, area, kb, res, .. } = &mut self.page else { return false };
+        let n_keys = SEARCH_KEYS.len();
+        let n_res = results.len();
+        if let Some(c) = k.strip_prefix("char:") {
+            let typed: String = c.chars().filter(|ch| ch.is_alphanumeric() || *ch == ' ').collect();
+            if !typed.is_empty() {
+                self.search_edit(|q| q.push_str(&typed.to_lowercase()));
+            }
+            return true;
+        }
+        if k == "delete" {
+            self.search_edit(|q| {
+                q.pop();
+            });
+            return true;
+        }
+        if *area == 0 {
+            let f = *kb;
+            match k {
+                "left" if f % KB_COLS > 0 => *kb -= 1,
+                "right" if (f + 1) % KB_COLS != 0 && f + 1 < n_keys => *kb += 1,
+                "right" if n_res > 0 => {
+                    *area = 1;
+                    *res = ((f / KB_COLS) * RES_COLS).min(n_res - 1) / RES_COLS * RES_COLS;
+                }
+                "up" if f >= KB_COLS => *kb -= KB_COLS,
+                "down" if f + KB_COLS < n_keys => *kb += KB_COLS,
+                "down" if f / KB_COLS < (n_keys - 1) / KB_COLS => *kb = n_keys - 1,
+                "ok" => {
+                    let key = SEARCH_KEYS[f];
+                    match key {
+                        "space" => self.search_edit(|q| q.push(' ')),
+                        "del" => self.search_edit(|q| {
+                            q.pop();
+                        }),
+                        "clear" => self.search_edit(|q| q.clear()),
+                        _ => self.search_edit(|q| q.push_str(key)),
+                    }
+                    return true;
+                }
+                "left" | "right" | "up" | "down" => return true,
+                _ => return false,
+            }
+        } else {
+            let f = *res;
+            match k {
+                "left" if f % RES_COLS > 0 => *res -= 1,
+                "left" => {
+                    *area = 0;
+                    *kb = ((f / RES_COLS) * KB_COLS).min(n_keys - 1) / KB_COLS * KB_COLS + (KB_COLS - 1);
+                }
+                "right" if (f + 1) % RES_COLS != 0 && f + 1 < n_res => *res += 1,
+                "up" if f >= RES_COLS => *res -= RES_COLS,
+                "down" if f + RES_COLS < n_res => *res += RES_COLS,
+                "down" if f / RES_COLS < (n_res - 1) / RES_COLS => *res = n_res - 1,
+                "ok" => {
+                    let it = results[f].clone();
+                    self.open(it);
+                    return true;
+                }
+                "right" | "up" | "down" => return true,
+                _ => return false,
+            }
+        }
+        let (area, kb, res) = (*area, *kb, *res);
+        self.ui.set_search_area(area as i32);
+        self.ui.set_search_kb_focus(kb as i32);
+        self.ui.set_search_res_focus(res as i32);
+        self.ui.set_search_scroll(((res / RES_COLS) as f32 * RES_ROW_H - RES_ROW_H).max(0.0));
+        true
     }
 
     // ---------------------------------------------------------------- grid
@@ -648,10 +866,64 @@ impl App {
         self.ui.set_chooser_focus(0);
         self.ui.set_chooser_open(true);
         self.want_image(&it.image, ImgSlot::Chooser, 0);
-        self.chooser = Some(Chooser { item: it, options, focus: 0 });
+        self.chooser = Some(Chooser { item: it, options, focus: 0, countdown: None });
+    }
+
+    /// After an episode ends: show the next one and play it after a countdown.
+    /// Any key stops the countdown and leaves the dialog open.
+    fn open_next_episode(&mut self, it: Item) {
+        self.open_chooser(it);
+        if let Some(ch) = self.chooser.as_mut() {
+            ch.countdown = Some(AUTOPLAY_SECS);
+        }
+        self.update_countdown_label();
+        self.countdown_timer.start(slint::TimerMode::Repeated, Duration::from_secs(1), || {
+            with_app(|app| {
+                let Some(ch) = app.chooser.as_mut() else {
+                    app.countdown_timer.stop();
+                    return;
+                };
+                match ch.countdown {
+                    Some(n) if n > 1 => {
+                        ch.countdown = Some(n - 1);
+                        app.update_countdown_label();
+                    }
+                    Some(_) => {
+                        app.countdown_timer.stop();
+                        let item = ch.item.clone();
+                        let resume = matches!(ch.options[0].1, ChooserAction::Play { resume: true });
+                        app.close_chooser();
+                        app.play(item, resume);
+                    }
+                    None => app.countdown_timer.stop(),
+                }
+            });
+        });
+    }
+
+    fn update_countdown_label(&mut self) {
+        let Some(ch) = self.chooser.as_ref() else { return };
+        let labels: Vec<SharedString> = ch
+            .options
+            .iter()
+            .enumerate()
+            .map(|(i, (t, _))| match (i, ch.countdown) {
+                (0, Some(n)) => format!("Next episode in {n}").into(),
+                _ => t.as_str().into(),
+            })
+            .collect();
+        self.ui.set_chooser_options(ModelRc::from(Rc::new(VecModel::from(labels))));
     }
 
     fn chooser_key(&mut self, k: &str) -> bool {
+        // any key stops the next-episode countdown (OK still plays right away)
+        if self.chooser.as_ref().is_some_and(|c| c.countdown.is_some()) {
+            self.countdown_timer.stop();
+            if let Some(ch) = self.chooser.as_mut() {
+                ch.countdown = None;
+            }
+            self.update_countdown_label();
+        }
         let Some(ch) = self.chooser.as_mut() else { return false };
         match k {
             "left" if ch.focus > 0 => ch.focus -= 1,
@@ -685,6 +957,7 @@ impl App {
     }
 
     fn close_chooser(&mut self) {
+        self.countdown_timer.stop();
         self.chooser = None;
         self.ui.set_chooser_open(false);
     }
@@ -719,7 +992,7 @@ impl App {
                     Ok((_out, next)) => {
                         app.refresh_current();
                         if let Some(n) = next {
-                            app.open_chooser(n); // "Play" next episode is focused
+                            app.open_next_episode(n); // plays by itself after a countdown
                         }
                     }
                     Err(e) => app.status(format!("Playback failed: {e:#}")),
@@ -755,7 +1028,7 @@ impl App {
                     }
                 });
             }
-            Page::Grid { .. } => {}
+            Page::Grid { .. } | Page::Search { .. } => {}
         }
     }
 
@@ -777,10 +1050,26 @@ impl App {
             self.load_home();
             return true;
         }
+        if matches!(self.page, Page::Search { .. }) {
+            return self.search_key(k);
+        }
+        // typing a letter anywhere starts a search ("/" opens it empty)
+        if let Some(c) = k.strip_prefix("char:") {
+            if c == "/" {
+                self.open_search(String::new());
+                return true;
+            }
+            if c.chars().count() == 1 && c.chars().all(char::is_alphanumeric) {
+                self.open_search(c.to_lowercase());
+                return true;
+            }
+            return false;
+        }
         match self.page {
             Page::Home => self.home_key(k),
             Page::Grid { .. } => self.grid_key(k),
             Page::Series { .. } => self.series_key(k),
+            Page::Search { .. } => unreachable!(),
         }
     }
 }
@@ -853,6 +1142,27 @@ fn quick_connect(app: &mut App) {
             }
         },
     );
+}
+
+/// Developer aid: `COUCHFIN_KEYS="wait:3000 up ok char:p"` presses keys after start-up, so UI
+/// flows can be scripted (tests, screenshots) without a remote. Tokens are the key names used by
+/// `App::key`; `wait:MS` pauses. Each key is pressed 700 ms after the previous one.
+fn replay_keys() {
+    let Ok(script) = std::env::var("COUCHFIN_KEYS") else { return };
+    let mut at = Duration::from_millis(3000);
+    for tok in script.split_whitespace().map(str::to_string) {
+        if let Some(ms) = tok.strip_prefix("wait:").and_then(|m| m.parse().ok()) {
+            at += Duration::from_millis(ms);
+            continue;
+        }
+        at += Duration::from_millis(700);
+        slint::Timer::single_shot(at, move || {
+            eprintln!("[keys] {tok}");
+            with_app(|a| {
+                a.key(&tok);
+            });
+        });
+    }
 }
 
 fn with_app_get<T>(f: impl FnOnce(&App) -> T) -> T {
@@ -947,6 +1257,8 @@ fn main() -> anyhow::Result<()> {
     let grid_model = Rc::new(VecModel::<Card>::default());
     let ep_model = Rc::new(VecModel::<Card>::default());
     let season_model = Rc::new(VecModel::<Card>::default());
+    let search_model = Rc::new(VecModel::<Card>::default());
+    ui.set_search_results(ModelRc::from(search_model.clone()));
     ui.set_shelves(ModelRc::from(shelves_model.clone()));
     ui.set_grid_items(ModelRc::from(grid_model.clone()));
     ui.set_episodes(ModelRc::from(ep_model.clone()));
@@ -979,7 +1291,11 @@ fn main() -> anyhow::Result<()> {
         chooser: None,
         playing: false,
         fullscreen,
+        search_model,
+        search_seq: 0,
+        header_focus: false,
         status_timer: slint::Timer::default(),
+        countdown_timer: slint::Timer::default(),
     };
     APP.with(|a| *a.borrow_mut() = Some(app));
 
@@ -995,6 +1311,7 @@ fn main() -> anyhow::Result<()> {
     clock.start(slint::TimerMode::Repeated, Duration::from_secs(15), tick);
 
     start(weak);
+    replay_keys();
     ui.window().on_close_requested(|| {
         let _ = slint::quit_event_loop();
         slint::CloseRequestResponse::HideWindow

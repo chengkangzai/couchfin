@@ -8,9 +8,11 @@
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 [![Made with Slint](https://img.shields.io/badge/UI-Slint-2379F4.svg)](https://slint.dev)
 
-![Couchfin home screen](docs/img/home.png)
+<img src="docs/img/home.png" alt="Couchfin home screen" width="49%">
 
-<sub>Screenshot: the public [Jellyfin demo server](https://demo.jellyfin.org/stable).</sub>
+<img src="docs/img/search.png" alt="Search with the on-screen keyboard" width="49%">
+
+<sub>Screenshots: the public [Jellyfin demo server](https://demo.jellyfin.org/stable).</sub>
 
 </div>
 
@@ -66,27 +68,31 @@ heavy lifting to the Pi's video hardware through mpv.
 
 - Home screen: Continue Watching, Next Up, your libraries, and the latest items in each library
 - Library grid, and a series page with seasons and episodes
-- Resume or start over, and continue to the next episode when one ends
+- Resume or start over
 - Watch progress is reported to Jellyfin, so it stays in sync with your other devices
-- **Subtitles you can switch while the video plays** (press Up). External subtitle files get
-  readable names (`中文`, `English · SDH`, `Study · 日本語`) instead of file names
+- **Subtitles you can switch while the video plays**: press ↑ for a large on-screen menu
+  (↓ for audio). External subtitle files get readable names (`中文`, `English · SDH`,
+  `Study · 日本語`) instead of file names
+- **Search** with an on-screen keyboard built for the remote (or just type on a keyboard)
+- **Next episode plays by itself** after a 10-second countdown; any key stops it
 - Picks subtitle and audio tracks from your Jellyfin language settings or your own ordered list
 - Finds Jellyfin servers on your network by itself; sign in with Quick Connect (no typing)
 - Chooses the best mpv video path for each codec on the Raspberry Pi (see
   [docs/raspberry-pi.md](docs/raspberry-pi.md))
 
-> **Status: beta.** Couchfin is usable every day on our TV, but it's young. It has no search
-> and no settings screen yet. Beta releases (0.x) are marked "Pre-release" on GitHub; 1.0
+> **Status: beta.** Couchfin is usable every day on our TV, but it's young. It has no
+> settings screen yet. Beta releases (0.x) are marked "Pre-release" on GitHub; 1.0
 > will be the first feature-complete version. See the [roadmap](#roadmap).
 
 ## Remote controls
 
 | Key | Browsing | During playback |
 |---|---|---|
-| Arrows | Move | ← back 10 s, → forward 30 s, ↑ next subtitle, ↓ next audio track |
+| Arrows | Move | ← back 10 s, → forward 30 s, ↑ subtitle menu, ↓ audio menu |
 | OK / Enter | Open or play | Pause / resume |
 | Back / Esc / Backspace | Go back | Stop and go back |
 | Home | Go to the home screen | |
+| Letters, or ↑ on the top row then OK | Search | |
 | Menu / Info | | Show the title and position |
 
 HDMI-CEC TV remotes, "air mouse" remotes and keyboards all work. Some remotes send an
@@ -182,14 +188,14 @@ speed, HDMI-CEC remotes, and which mpv video output to use for each codec.
 - [x] Home, libraries, series and episodes, resume, next episode
 - [x] Hardware-decoded playback on the Raspberry Pi, subtitle and audio switching
 - [x] Server discovery, Quick Connect and password sign-in
+- [x] Search (0.2)
+- [x] On-screen subtitle and audio menu during playback (0.2)
+- [x] Play the next episode automatically, with a countdown (0.2)
 
 **1.0 (feature complete):**
 
-- [ ] Search
-- [ ] On-screen subtitle and audio picker (besides cycling with ↑/↓)
 - [ ] Settings screen (server, account, track preferences)
 - [ ] Movie detail page
-- [ ] Play the next episode automatically, with a countdown
 - [ ] Music libraries
 - [ ] Packages (`.deb`, Flatpak)
 

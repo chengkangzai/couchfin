@@ -94,7 +94,6 @@ pub struct Shelf {
 
 #[derive(Clone, Debug)]
 pub struct SubTrack {
-    pub index: i64,
     pub url: String,
     pub title: String,
     pub lang: String,
@@ -422,6 +421,25 @@ impl Jellyfin {
         Ok(self.items(&d, true))
     }
 
+    /// Movies, shows and episodes whose name matches `term`.
+    pub async fn search(&self, term: &str) -> Result<Vec<Item>> {
+        let uid = self.cfg.user_id.clone();
+        let d = self
+            .get(
+                "/Items",
+                &[
+                    ("userId", uid.as_str()),
+                    ("searchTerm", term),
+                    ("recursive", "true"),
+                    ("includeItemTypes", "Movie,Series,Episode"),
+                    ("limit", "40"),
+                    ("fields", "Overview"),
+                ],
+            )
+            .await?;
+        Ok(self.items(&d, false))
+    }
+
     pub async fn get_item(&self, id: &str) -> Result<Item> {
         let uid = self.cfg.user_id.clone();
         let d = self.get(&format!("/Items/{id}"), &[("userId", &uid)]).await?;
@@ -473,7 +491,6 @@ impl Jellyfin {
                     let codec = s(&st, "Codec").to_lowercase();
                     let codec = if codec.is_empty() { "srt".into() } else { codec };
                     subs.push(SubTrack {
-                        index: idx,
                         url: format!(
                             "{}/Videos/{id}/{msid}/Subtitles/{idx}/0/Stream.{codec}?api_key={tok}",
                             self.server()

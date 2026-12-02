@@ -4,6 +4,20 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-02
+
+### Added
+
+- Search: on-screen keyboard for the remote, results as you type. Open it with ↑ on the
+  top row of the home screen, or by typing a letter on a keyboard
+- Subtitle and audio menus during playback (↑ / ↓), using mpv's track menu in a TV-sized font
+- The next episode plays by itself after a 10-second countdown; any key stops it
+- `COUCHFIN_KEYS` replays key presses at start-up, for scripted UI tests and screenshots
+
+### Changed
+
+- Subtitle names: "study" becomes "Study · 日本語"; numbers are only added when two names clash
+
 ## [0.1.0] - 2026-12-02
 
 First public release.
@@ -19,4 +33,5 @@ First public release.
 - Server discovery on the local network, Quick Connect, and `--user` password sign-in
 - Progress reporting to Jellyfin
 
+[0.2.0]: https://github.com/chengkangzai/couchfin/releases/tag/v0.2.0
 [0.1.0]: https://github.com/chengkangzai/couchfin/releases/tag/v0.1.0

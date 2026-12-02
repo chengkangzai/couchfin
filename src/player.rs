@@ -137,7 +137,18 @@ const QUALIFIERS: &[(&str, &str)] = &[
 fn sub_label(s: &SubTrack, n: usize) -> String {
     let t = s.title.trim();
     if !t.is_empty() {
-        return t.to_string();
+        let mut label = if t.chars().all(|c| !c.is_uppercase()) {
+            let mut c = t.chars();
+            c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
+        } else {
+            t.to_string()
+        };
+        if let Some(name) = lang_name(&lang_key(&s.lang))
+            && !label.to_lowercase().contains(&name.to_lowercase())
+        {
+            label = format!("{label} · {name}");
+        }
+        return label;
     }
     let mut words: Vec<String> = vec![];
     let mut lang_shown = false;
@@ -161,6 +172,23 @@ fn sub_label(s: &SubTrack, n: usize) -> String {
     if words.is_empty() { format!("Subtitles {}", n + 1) } else { words.join(" · ") }
 }
 
+/// Labels for external subtitles; a number is added only when two would read the same.
+/// The label doubles as the track title mpv reports back, so it must be unique.
+fn unique_labels(subs: &[SubTrack]) -> Vec<(String, &SubTrack)> {
+    let mut out: Vec<(String, &SubTrack)> = vec![];
+    for (n, s) in subs.iter().enumerate() {
+        let base = sub_label(s, n);
+        let mut label = base.clone();
+        let mut k = 2;
+        while out.iter().any(|(l, _)| *l == label) {
+            label = format!("{base} {k}");
+            k += 1;
+        }
+        out.push((label, s));
+    }
+    out
+}
+
 fn mpv_args(p: &Playback, start: f64) -> Vec<String> {
     let mut a: Vec<String> = vec![
         "--fullscreen".into(),
@@ -176,6 +204,8 @@ fn mpv_args(p: &Playback, start: f64) -> Vec<String> {
         "--demuxer-readahead-secs=20".into(),
         "--osd-level=1".into(),
         "--osd-font-size=40".into(),
+        // mpv's track menu (Up/Down) is read from the couch: make it large
+        "--script-opts-append=console-font_size=44".into(),
         "--cursor-autohide=always".into(),
         "--really-quiet".into(),
         format!("--start={start:.1}"),
@@ -259,8 +289,7 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64) -> Result<Outcome> {
         // External subs get readable titles (the URL would otherwise show, api key and all).
         // They can only be added once the file is loaded, and the track pick must wait until
         // every sub-add has been acknowledged — otherwise the study track isn't there yet.
-        let ext_titles: Vec<(String, &SubTrack)> =
-            p.subs.iter().enumerate().map(|(n, s)| (format!("{} ({})", sub_label(s, n), s.index), s)).collect();
+        let ext_titles = unique_labels(&p.subs);
         let mut subs_added = false;
         let mut pending_adds: Vec<u64> = vec![];
         let mut tracklist_req: Option<u64> = None;
@@ -416,7 +445,6 @@ mod tests {
     #[test]
     fn labels_from_file_names() {
         let t = |path: &str, lang: &str| SubTrack {
-            index: 0,
             url: String::new(),
             title: String::new(),
             lang: lang.into(),
@@ -425,5 +453,12 @@ mod tests {
         assert_eq!(sub_label(&t("/a/Ep 01.study.ja.ass", ""), 0), "Study · 日本語");
         assert_eq!(sub_label(&t("/a/Ep 01.zh.srt", "chi"), 0), "中文");
         assert_eq!(sub_label(&t("/a/Ep 01.srt", ""), 2), "Subtitles 3");
+        let titled = SubTrack { title: "study".into(), lang: "jpn".into(), ..t("", "") };
+        assert_eq!(sub_label(&titled, 0), "Study · 日本語");
+        let english = SubTrack { title: "English subs".into(), lang: "eng".into(), ..t("", "") };
+        assert_eq!(sub_label(&english, 0), "English subs");
+        let two = [t("/a/x.zh.srt", ""), t("/a/x.chs.srt", "")];
+        let labels: Vec<String> = unique_labels(&two).into_iter().map(|(l, _)| l).collect();
+        assert_eq!(labels, ["中文", "中文 2"]);
     }
 }

@@ -451,6 +451,8 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
         let mut tracklist_req: Option<u64> = None;
         let mut our_sid: Option<Value> = None;
         let mut chose_at = Instant::now();
+        let mut off_since: Option<(Instant, Option<SubPick>)> = None;
+        let mut file_done = false;
         let mut sub_tracks: Vec<Value> = vec![];
         let mut paused = false;
         let mut started = false;
@@ -580,6 +582,12 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
             }
             match (ev["event"].as_str(), ev["name"].as_str()) {
                 (Some("end-file"), _) => {
+                    if let Some((at, before)) = off_since.take()
+                        && at.elapsed() < Duration::from_secs(2)
+                    {
+                        sub_pick = before; // not a choice: the video was stopping
+                    }
+                    file_done = true;
                     ended = ev["reason"].as_str() == Some("eof");
                     if ev["reason"].as_str() == Some("error") {
                         eprintln!("[player] mpv couldn't play the file: {}", ev["file_error"]);
@@ -592,7 +600,9 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
                         pos = t;
                         if !started {
                             started = true;
-                            api.report("start", &p, pos, false).await;
+                            // never wait for the server while the video plays
+                            let (api2, p2) = (api.clone(), p.clone());
+                            tokio::spawn(async move { api2.report("start", &p2, pos, false).await });
                         } else if last_report.elapsed() > Duration::from_secs(10) {
                             last_report = Instant::now();
                             let (api2, p2) = (api.clone(), p.clone());
@@ -601,14 +611,20 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
                     }
                 }
                 // the viewer changed the subtitle: remembered for the show's next episodes
-                (Some("property-change"), Some("sid")) if chose => {
+                (Some("property-change"), Some("sid")) if chose && !file_done => {
                     let now = &ev["data"];
                     // mpv's own start-up changes (and our pick) arrive just after the pick
                     if chose_at.elapsed() < Duration::from_millis(1500) {
                         our_sid = Some(now.clone());
                     } else if our_sid.as_ref() != Some(now) {
                         let t = sub_tracks.iter().find(|t| &t["id"] == now).cloned().unwrap_or(Value::Bool(false));
-                        sub_pick = Some(track_pick(&t, &ext_titles));
+                        let pick = track_pick(&t, &ext_titles);
+                        eprintln!("[player] subtitle changed to {pick:?} at {pos:.1}s");
+                        if pick.off {
+                            // tracks also go away when a video stops: undone if it ends right after
+                            off_since = Some((Instant::now(), sub_pick.clone()));
+                        }
+                        sub_pick = Some(pick);
                         our_sid = Some(now.clone());
                     }
                 }
@@ -631,7 +647,13 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
         ended = true;
     }
     let report_pos = if ended && p.runtime_sec > 0.0 { p.runtime_sec } else { pos };
-    api.report("stop", &p, report_pos, false).await;
+    // The stop report saves where you are: give it a moment, but a slow server must not keep
+    // the screen black (it finishes in the background).
+    let (api2, p2) = (api.clone(), p.clone());
+    let stop = tokio::spawn(async move { api2.report("stop", &p2, report_pos, false).await });
+    if tokio::time::timeout(Duration::from_secs(3), stop).await.is_err() {
+        eprintln!("[player] the server is slow to note the stop; carrying on");
+    }
     Ok(Outcome { ended: ended && !next_requested, next_requested, sub_style, sub_pick, autoplay_cancelled })
 }
 
@@ -909,6 +931,20 @@ mod tests {
         let pick = out.sub_pick.expect("the change is noticed");
         assert_eq!(pick.label, "繁體中文");
 
+        // a video that just plays to its end: its subtitles going away is not "turned off"
+        let mut short = p.clone();
+        short.url = dir.join("short.mkv").display().to_string();
+        let ok = std::process::Command::new("ffmpeg")
+            .args(["-loglevel", "error", "-y", "-i"])
+            .arg(&video)
+            .args(["-t", "4", "-map", "0", "-c", "copy"])
+            .arg(&short.url)
+            .status()
+            .unwrap();
+        assert!(ok.success());
+        let out = play(api.clone(), short, 0.0, None, quiet.clone()).await.unwrap();
+        assert_eq!(out.sub_pick, None, "end of file is not a choice");
+
         // episode 2: starts on the remembered subtitle, and nothing new to remember
         p.remembered_sub = Some(pick);
         let run = tokio::spawn(play(api.clone(), p.clone(), 0.0, None, quiet));
@@ -960,6 +996,42 @@ mod tests {
         let out = run.await.unwrap().unwrap();
         assert!(out.autoplay_cancelled);
         assert!(!out.next_requested);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Real mpv: a server that never answers must not hold Couchfin's screen back after the
+    /// video (the stop report waits a moment, then finishes on its own). Needs mpv and ffmpeg.
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore]
+    async fn real_mpv_slow_server_does_not_hold_the_screen() {
+        let dir = std::env::temp_dir().join(format!("couchfin-slow-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let video = dir.join("ep.mkv");
+        let ok = std::process::Command::new("ffmpeg")
+            .args(["-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=duration=3:size=320x240:rate=10"])
+            .args(["-c:v", "libx264"])
+            .arg(&video)
+            .status()
+            .unwrap();
+        assert!(ok.success());
+        // accepts connections and never replies
+        let silent = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = silent.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let mut held = vec![];
+            for c in silent.incoming().flatten() {
+                held.push(c);
+            }
+        });
+        unsafe { std::env::set_var("COUCHFIN_MPV_ARGS", "--vo=null --ao=null") };
+        let api =
+            Jellyfin::new(crate::api::Config { server: format!("http://127.0.0.1:{port}"), ..Default::default() });
+        let mut p = Playback::web(String::new(), video.display().to_string());
+        p.web = false;
+        let quiet: SoundHook = std::sync::Arc::new(|_: &str| {});
+        let t0 = Instant::now();
+        play(api, p, 0.0, None, quiet).await.unwrap();
+        assert!(t0.elapsed() < Duration::from_secs(9), "back after {:?}", t0.elapsed());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

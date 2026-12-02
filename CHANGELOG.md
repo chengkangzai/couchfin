@@ -69,6 +69,12 @@ All notable changes are listed here. The format follows
 - Pictures on the Apps row: an `icon` per app (file or installed icon name), found
   automatically by app name when unset, with a coloured name tile as the fallback
 
+### Fixed
+
+- A slow server no longer keeps the screen black for up to 20 s after a video, nor holds
+  up the player's controls while it starts
+- Subtitles going away as a video stops are no longer remembered as "subtitles off"
+
 ## [0.4.0] - 2026-12-02
 
 ### Added

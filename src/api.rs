@@ -79,6 +79,51 @@ impl Default for PlayerKeys {
 pub struct AppLauncher {
     pub name: String,
     pub command: String,
+    /// Picture for the tile: a file path (PNG, JPEG or SVG) or an installed icon name such as
+    /// "kodi". Unset means: look for an installed icon named after the app.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+}
+
+impl AppLauncher {
+    /// The icon file to show for this app, if one can be found.
+    pub fn icon_path(&self) -> Option<PathBuf> {
+        let home = std::env::var_os("HOME").map(PathBuf::from);
+        if let Some(icon) = self.icon.as_deref().filter(|i| i.contains('/')) {
+            let p = match (icon.strip_prefix("~/"), &home) {
+                (Some(rest), Some(h)) => h.join(rest),
+                _ => PathBuf::from(icon),
+            };
+            return p.is_file().then_some(p);
+        }
+        let names: Vec<String> = match self.icon.as_deref() {
+            Some(n) => vec![n.to_string()],
+            None => vec![self.name.to_lowercase().replace(' ', "-"), self.name.to_lowercase().replace(' ', "")],
+        };
+        // our own folder first, then the freedesktop icon theme folders, biggest first
+        let mut dirs = vec![Config::config_dir().join("couchfin/icons")];
+        let mut data_dirs: Vec<PathBuf> = home.iter().map(|h| h.join(".local/share")).collect();
+        let xdg = std::env::var("XDG_DATA_DIRS").unwrap_or_default();
+        let xdg = if xdg.is_empty() { "/usr/local/share:/usr/share".to_string() } else { xdg };
+        data_dirs.extend(xdg.split(':').filter(|d| !d.is_empty()).map(PathBuf::from));
+        for d in &data_dirs {
+            for size in ["scalable", "512x512", "256x256", "192x192", "128x128", "96x96", "64x64", "48x48"] {
+                dirs.push(d.join("icons/hicolor").join(size).join("apps"));
+            }
+        }
+        dirs.push(PathBuf::from("/usr/share/pixmaps"));
+        for dir in &dirs {
+            for n in &names {
+                for ext in ["svg", "png", "jpg"] {
+                    let p = dir.join(format!("{n}.{ext}"));
+                    if p.is_file() {
+                        return Some(p);
+                    }
+                }
+            }
+        }
+        None
+    }
 }
 
 impl Default for Config {
@@ -519,6 +564,7 @@ impl Jellyfin {
                     id: n.to_string(),
                     kind: "App".into(),
                     title: a.name.clone(),
+                    image: a.icon_path().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
                     ..Default::default()
                 })
                 .collect();

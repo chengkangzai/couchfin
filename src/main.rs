@@ -215,6 +215,14 @@ fn fmt_time(sec: f64) -> String {
     }
 }
 
+/// A steady colour per app name, so app tiles are told apart even without an icon.
+fn app_tint(name: &str) -> slint::Color {
+    const PALETTE: [u32; 6] = [0x2b4c7e, 0x6b2d5c, 0x1f6f5c, 0x7a4a1c, 0x4b3f8f, 0x255d7a];
+    let h = name.bytes().fold(7u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32));
+    let c = PALETTE[h as usize % PALETTE.len()];
+    slint::Color::from_rgb_u8((c >> 16) as u8, (c >> 8) as u8, c as u8)
+}
+
 impl App {
     fn card(&self, it: &Item, pos: usize) -> Card {
         let img = self.images.get(&it.image).cloned();
@@ -224,6 +232,8 @@ impl App {
             subtitle: it.subtitle.clone().into(),
             has_img: img.is_some(),
             img: img.unwrap_or_default(),
+            app: it.kind == "App",
+            tint: if it.kind == "App" { app_tint(&it.title) } else { Default::default() },
             progress: it.progress,
             played: it.played,
             unplayed: it.unplayed,
@@ -250,6 +260,17 @@ impl App {
         }
         if let Some(img) = self.images.get(url).or_else(|| self.backdrops.get(url)).cloned() {
             self.apply_image(slot, idx_hint, url, img);
+            return;
+        }
+        // app icons are local files (PNG/SVG with transparency): load them right here
+        if url.starts_with('/') {
+            match Image::load_from_path(std::path::Path::new(url)) {
+                Ok(img) => {
+                    self.images.insert(url.to_string(), img.clone());
+                    self.apply_image(slot, idx_hint, url, img);
+                }
+                Err(e) => eprintln!("[apps] can't load icon {url}: {e:?}"),
+            }
             return;
         }
         let epoch = self.epoch;

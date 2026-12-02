@@ -161,8 +161,12 @@ sign-in itself; you only edit the file to change track preferences:
   "sounds": true,
   "soundVolume": 0.3,
   // Optional "Apps" row on the home screen, for kiosk setups. Each command runs with sh -c.
+  // "icon" is a PNG, JPEG or SVG file, or an installed icon name. Without it, Couchfin looks
+  // for ~/.config/couchfin/icons/<name>.svg/.png, then the system icon named after the app
+  // (Kodi's own icon is found this way), and otherwise shows the name on a coloured tile.
   "apps": [
-    { "name": "Kodi", "command": "touch /tmp/want-kodi; swaymsg exit" }
+    { "name": "Kodi", "command": "touch /tmp/want-kodi; swaymsg exit" },
+    { "name": "AirPlay", "command": "touch /tmp/want-airplay; swaymsg exit", "icon": "~/Pictures/airplay.svg" }
   ]
 }
 ```

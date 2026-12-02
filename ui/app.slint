@@ -8,6 +8,8 @@ export struct Card {
     subtitle: string,
     img: image,
     has-img: bool,
+    app: bool,         // app launcher tile: icon shown whole on a coloured tile
+    tint: color,
     progress: float,
     played: bool,
     unplayed: int,
@@ -58,23 +60,34 @@ component CardView inherits Rectangle {
         height: img-h;
         border-radius: 8px;
         clip: true;
-        background: Theme.tile;
+        background: card.app
+            ? @linear-gradient(135deg, card.tint.brighter(25%) 0%, card.tint.darker(35%) 100%)
+            : Theme.tile;
         if !card.has-img: Text {
             width: parent.width - 16px;
             x: 8px;
             text: card.title;
-            color: Theme.dim;
-            font-size: 15px;
+            color: card.app ? white : Theme.dim;
+            font-size: card.app ? 30px : 15px;
+            font-weight: card.app ? 700 : 400;
             wrap: word-wrap;
             horizontal-alignment: center;
             vertical-alignment: center;
             height: parent.height;
         }
-        Image {
+        if !card.app: Image {
             width: parent.width;
             height: parent.height;
             source: card.img;
             image-fit: cover;
+        }
+        if card.app && card.has-img: Image {
+            x: parent.width * 0.2;
+            y: parent.height * 0.16;
+            width: parent.width * 0.6;
+            height: parent.height * 0.68;
+            source: card.img;
+            image-fit: contain;
         }
         if card.progress > 0.01 && card.progress < 0.99: Rectangle {
             y: parent.height - 5px;

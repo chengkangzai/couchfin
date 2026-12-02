@@ -139,6 +139,8 @@ pub struct Item {
     pub collection_type: String,
     pub runtime_min: i32,
     pub index: i32,
+    /// When this user last played it (RFC 3339), "" if never.
+    pub last_played: String,
 }
 
 #[derive(Clone, Debug)]
@@ -339,6 +341,9 @@ impl Jellyfin {
             } else {
                 String::new()
             }
+        } else if kind == "Episode" && !s(v, "SeriesId").is_empty() && v.get("SeriesPrimaryImageTag").is_some() {
+            // a poster-shaped slot: the show's poster reads better than a cropped episode still
+            self.image_url(&s(v, "SeriesId"), "Primary", POSTER_W, POSTER_H)
         } else if has("Primary") {
             self.image_url(&id, "Primary", POSTER_W, POSTER_H)
         } else if !s(v, "SeriesId").is_empty() && v.get("SeriesPrimaryImageTag").is_some() {
@@ -376,6 +381,7 @@ impl Jellyfin {
             collection_type: s(v, "CollectionType"),
             runtime_min: (run / TICKS / 60.0).round() as i32,
             index: i(v, "IndexNumber").unwrap_or(0) as i32,
+            last_played: s(ud, "LastPlayedDate"),
         }
     }
 
@@ -390,19 +396,24 @@ impl Jellyfin {
         let q_resume = [("userId", uid.as_str()), ("limit", "24"), ("mediaTypes", "Video"), ("fields", fields)];
         let q_next = [("userId", uid.as_str()), ("limit", "24"), ("fields", fields), ("enableResumable", "false")];
         let q_views = [("userId", uid.as_str())];
-        let (resume, nextup, views) = tokio::try_join!(
+        let q_hist = [
+            ("userId", uid.as_str()),
+            ("recursive", "true"),
+            ("includeItemTypes", "Episode,Movie"),
+            ("sortBy", "DatePlayed"),
+            ("sortOrder", "Descending"),
+            ("limit", "60"),
+        ];
+        let (resume, nextup, views, hist) = tokio::try_join!(
             self.get("/UserItems/Resume", &q_resume),
             self.get("/Shows/NextUp", &q_next),
             self.get("/UserViews", &q_views),
+            self.get("/Items", &q_hist),
         )?;
         let mut shelves = vec![];
-        let r = self.items(&resume, true);
-        if !r.is_empty() {
-            shelves.push(Shelf { title: "Continue Watching".into(), wide: true, items: r });
-        }
-        let n = self.items(&nextup, true);
-        if !n.is_empty() {
-            shelves.push(Shelf { title: "Next Up".into(), wide: true, items: n });
+        let cont = continue_watching(self.items(&resume, true), self.items(&nextup, true), &self.items(&hist, true));
+        if !cont.is_empty() {
+            shelves.push(Shelf { title: "Continue Watching".into(), wide: true, items: cont });
         }
         let views_v = self.items(&views, true);
         // "Latest in <library>" shelves, fetched concurrently.
@@ -443,6 +454,26 @@ impl Jellyfin {
             }
         }
         Ok(shelves)
+    }
+
+    /// Everything this user has played, most recent first.
+    pub async fn history(&self) -> Result<Vec<Item>> {
+        let uid = self.cfg.user_id.clone();
+        let d = self
+            .get(
+                "/Items",
+                &[
+                    ("userId", uid.as_str()),
+                    ("recursive", "true"),
+                    ("includeItemTypes", "Episode,Movie"),
+                    ("sortBy", "DatePlayed"),
+                    ("sortOrder", "Descending"),
+                    ("limit", "200"),
+                    ("fields", "Overview"),
+                ],
+            )
+            .await?;
+        Ok(self.items(&d, false).into_iter().filter(|i| !i.last_played.is_empty()).collect())
     }
 
     pub async fn library(&self, view: &Item) -> Result<Vec<Item>> {
@@ -613,6 +644,35 @@ impl Jellyfin {
     }
 }
 
+/// One "Continue Watching" row: episodes and movies in progress plus the next episode of each
+/// show, ordered by when you last watched that show, one card per show.
+pub fn continue_watching(resume: Vec<Item>, next_up: Vec<Item>, history: &[Item]) -> Vec<Item> {
+    use std::collections::{HashMap, HashSet};
+    let mut show_last: HashMap<&str, &str> = HashMap::new();
+    for h in history.iter().filter(|h| !h.last_played.is_empty()) {
+        let key = if h.series_id.is_empty() { h.id.as_str() } else { h.series_id.as_str() };
+        let e = show_last.entry(key).or_insert(h.last_played.as_str());
+        if h.last_played.as_str() > *e {
+            *e = h.last_played.as_str();
+        }
+    }
+    // (when, is_resume, item); RFC 3339 strings in the same zone sort as text
+    let mut all: Vec<(String, bool, Item)> = vec![];
+    for r in resume {
+        all.push((r.last_played.clone(), true, r));
+    }
+    for n in next_up {
+        let when = show_last.get(n.series_id.as_str()).map(|s| s.to_string()).unwrap_or_default();
+        all.push((when, false, n));
+    }
+    all.sort_by(|a, b| (&b.0, b.1).cmp(&(&a.0, a.1)));
+    let mut seen = HashSet::new();
+    all.into_iter()
+        .filter(|(_, _, it)| seen.insert(if it.series_id.is_empty() { it.id.clone() } else { it.series_id.clone() }))
+        .map(|(_, _, it)| it)
+        .collect()
+}
+
 /// A Jellyfin server found on the local network.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Found {
@@ -670,6 +730,30 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn it(id: &str, series: &str, last: &str) -> Item {
+        Item { id: id.into(), series_id: series.into(), last_played: last.into(), ..Default::default() }
+    }
+
+    #[test]
+    fn next_episode_follows_the_show_you_just_watched() {
+        // Just finished E9 of show A (no longer resumable): its next episode leads the row,
+        // ahead of an older in-progress episode of show B.
+        let history = [it("a9", "A", "2026-12-02T03:30:00Z"), it("b2", "B", "2026-12-01T10:00:00Z")];
+        let resume = vec![it("b2", "B", "2026-12-01T10:00:00Z")];
+        let next = vec![it("a10", "A", ""), it("c1", "C", "")];
+        let ids: Vec<String> = continue_watching(resume, next, &history).into_iter().map(|i| i.id).collect();
+        assert_eq!(ids, ["a10", "b2", "c1"]);
+    }
+
+    #[test]
+    fn one_card_per_show_prefers_the_resume_point() {
+        let history = [it("a3", "A", "2026-12-02T03:30:00Z")];
+        let resume = vec![it("a3", "A", "2026-12-02T03:30:00Z")];
+        let next = vec![it("a4", "A", "")];
+        let ids: Vec<String> = continue_watching(resume, next, &history).into_iter().map(|i| i.id).collect();
+        assert_eq!(ids, ["a3"]);
+    }
+
     #[test]
     fn discovery_reply_parses() {
         let r = br#"{"Address":"http://10.0.0.5:8096/","Id":"abc","Name":"Living room","EndpointAddress":null}"#;

@@ -255,7 +255,7 @@ export component AppWindow inherits Window {
     in property <length> ep-scroll;
 
     // search page: on-screen keyboard (left) + results (right)
-    in property <int> header-focus: -1;         // home page header: 0 = Search, 1 = Settings
+    in property <int> header-focus: -1;         // home page header: 0 = Search, 1 = History, 2 = Settings
 
     // settings page
     in property <[string]> settings-cats;
@@ -419,8 +419,25 @@ export component AppWindow inherits Window {
         border-radius: 17px;
         background: root.header-focus == 1 ? Theme.accent : #ffffff14;
         Text {
-            text: "Settings";
+            text: "History";
             color: root.header-focus == 1 ? #ffffff : Theme.dim;
+            font-size: 17px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    if root.page == "home": Rectangle {
+        x: Theme.margin + 150px + 2 * (116px + 12px);
+        y: 16px;
+        width: 116px;
+        height: 34px;
+        border-radius: 17px;
+        background: root.header-focus == 2 ? Theme.accent : #ffffff14;
+        Text {
+            text: "Settings";
+            color: root.header-focus == 2 ? #ffffff : Theme.dim;
             font-size: 17px;
             font-weight: 600;
             horizontal-alignment: center;

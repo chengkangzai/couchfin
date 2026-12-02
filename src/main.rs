@@ -171,6 +171,18 @@ struct App {
     sounds: sound::Sounds,
 }
 
+/// "Today", "Yesterday", or "2 Dec" for a Jellyfin LastPlayedDate.
+fn played_label(rfc3339: &str) -> String {
+    let Ok(t) = chrono::DateTime::parse_from_rfc3339(rfc3339) else { return String::new() };
+    let day = t.with_timezone(&chrono::Local).date_naive();
+    let today = chrono::Local::now().date_naive();
+    match (today - day).num_days() {
+        0 => "Today".into(),
+        1 => "Yesterday".into(),
+        _ => day.format("%-d %b").to_string(),
+    }
+}
+
 fn fmt_time(sec: f64) -> String {
     let s = sec as i64;
     if s >= 3600 {
@@ -390,14 +402,14 @@ impl App {
         }
         if let Some(h) = self.header_focus {
             let nh = match k {
-                "left" => Some(0),
-                "right" => Some(1),
+                "left" => Some(h.saturating_sub(1)),
+                "right" => Some((h + 1).min(2)),
                 "down" => None,
                 "ok" => {
-                    if h == 0 {
-                        self.open_search(String::new())
-                    } else {
-                        self.open_settings()
+                    match h {
+                        0 => self.open_search(String::new()),
+                        1 => self.open_history(),
+                        _ => self.open_settings(),
                     }
                     return true;
                 }
@@ -660,6 +672,29 @@ impl App {
         self.ui.set_search_res_focus(res as i32);
         self.ui.set_search_scroll(((res / RES_COLS) as f32 * RES_ROW_H - RES_ROW_H).max(0.0));
         true
+    }
+
+    // ---------------------------------------------------------------- history
+    fn open_history(&mut self) {
+        self.header_focus = None;
+        self.ui.set_header_focus(-1);
+        self.ui.set_focus_row(self.focus_row as i32);
+        let api = self.api.clone();
+        self.status("Loading…");
+        spawn(async move { api.history().await }, |app, r| match r {
+            Ok(mut items) if !items.is_empty() => {
+                for it in &mut items {
+                    let when = played_label(&it.last_played);
+                    it.subtitle = if it.kind == "Episode" { format!("{when} · {}", it.subtitle) } else { when };
+                }
+                app.push();
+                app.page = Page::Grid { title: "History".into(), items, focus: 0 };
+                app.ui.set_status("".into());
+                app.render_grid();
+            }
+            Ok(_) => app.status("Nothing watched yet"),
+            Err(e) => app.status(format!("Couldn't load history: {e:#}")),
+        });
     }
 
     // ---------------------------------------------------------------- settings

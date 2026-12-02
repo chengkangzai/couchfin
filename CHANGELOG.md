@@ -4,6 +4,19 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- History page (header button): everything you've played, newest first, marked
+  "Today", "Yesterday" or the date
+
+### Changed
+
+- "Continue Watching" now also holds the next episode of each show, ordered by when you last
+  watched it, one card per show. The separate "Next Up" row is gone
+- Episodes in poster-shaped slots (search, history) show the show's poster
+
 ## [0.3.0] - 2026-12-02
 
 ### Added

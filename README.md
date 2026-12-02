@@ -87,7 +87,9 @@ heavy lifting to the Pi's video hardware through mpv.
   `Study · 日本語`) instead of file names
 - **A control bar** on OK during playback: play/pause, seek, subtitles, audio, next episode
 - **Search** with an on-screen keyboard built for the remote (or just type on a keyboard)
-- **Settings** page in the style of Kodi: remote buttons during playback, sounds, account
+- **Settings** page in the style of Kodi: remote buttons during playback, sounds, size and account. ▲ ▼ move,
+  ◀ ▶ switch between the category and option panels, OK flips a switch or opens a list of
+  choices, so moving around never changes a setting by accident
 - **Soft interface sounds** when you move, select and go back (generated in code; can be
   turned off)
 - **Next episode plays by itself** after a 10-second countdown; any key stops it

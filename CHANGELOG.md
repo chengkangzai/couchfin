@@ -15,6 +15,10 @@ All notable changes are listed here. The format follows
   first). Image URLs carry Jellyfin's image tag, so a changed picture is fetched again
 - Posters are requested at 280×420 (was 168×252) so they stay sharp at larger sizes
 - Library header: Search button plus Sort ▾ and View ▾ dropdown menus, each sized to its label
+- Settings: ◀ ▶ only move between the panels; OK flips On/Off switches or opens a list of
+  choices (▲ ▼ to choose, OK to pick, Back to cancel), so browsing can't change a value
+- A stronger focus border: a blue halo outside and a white line inside the picture
+- The header no longer shows the Jellyfin user name next to the clock (it is in Settings → Account)
 - Showcase view is now Netflix-style: banner over the focused title's backdrop, and rows of
   16:9 cards (Continue watching, Newly added, Top rated, Not watched yet, genres, all titles)
 - Library sorting (A–Z, newly added, year, rating), remembered per library. A–Z orders

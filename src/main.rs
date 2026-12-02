@@ -39,6 +39,8 @@ fn set_scale(s: f32) {
 }
 /// Sizes chosen in Settings: (label, factor).
 const SIZES: [(&str, f32); 3] = [("Standard", 1.0), ("Large", 1.2), ("Extra large", 1.4)];
+/// Interface sound volumes: (label, level).
+const VOLUMES: [(&str, f32); 3] = [("Quiet", 0.15), ("Medium", 0.3), ("Loud", 0.6)];
 
 fn wide_w() -> f32 {
     288.0 * sc()
@@ -332,7 +334,7 @@ enum Page {
         item: Item,
         focus: usize,
     },
-    /// pane 0 = category list, 1 = options of `cat`
+    /// pane 0 = category list, 1 = options of `cat`, 2 = a choice list open over them
     Settings {
         cat: usize,
         focus: usize,
@@ -411,6 +413,8 @@ struct App {
     focus_row: usize,
     shelf_models: Vec<Rc<VecModel<Card>>>,
     shelves_model: Rc<VecModel<Shelf>>,
+    /// highlighted option in an open Settings choice list
+    settings_pick: usize,
     /// library Showcase rows
     show_models: Vec<Rc<VecModel<Card>>>,
     show_rows_model: Rc<VecModel<Shelf>>,
@@ -1278,7 +1282,7 @@ impl App {
             v if v < 0.45 => "Medium",
             _ => "Loud",
         };
-        let key_desc = "What this remote button does while a video plays. Use ◀ ▶ to choose.";
+        let key_desc = "What this remote button does while a video plays.";
         match cat {
             0 => vec![
                 (SettingId::Key(0), "Up button", player::action_label(&k.up).into(), key_desc),
@@ -1340,21 +1344,78 @@ impl App {
             cats.iter().map(|c| SharedString::from(*c)).collect::<Vec<_>>(),
         ))));
         let rows = self.settings_rows(cat);
-        let desc = if pane == 1 {
-            rows.get(focus).map_or("", |r| r.3)
-        } else {
-            "Choose a category with ▲ ▼, then press ▶ or OK."
+        let desc = match pane {
+            0 => "Choose a category with ▲ ▼, then press ▶ or OK.".to_string(),
+            2 => "▲ ▼ choose, OK to pick, Back to cancel.".to_string(),
+            _ => {
+                let (id, d) = rows.get(focus).map_or((None, ""), |r| (Some(r.0), r.3));
+                let how = match id {
+                    Some(SettingId::Sounds) => "  OK switches it on or off.",
+                    Some(SettingId::Key(_) | SettingId::Size | SettingId::Volume) => "  Press OK to change.",
+                    _ => "",
+                };
+                format!("{d}{how}")
+            }
         };
         self.ui.set_settings_desc(desc.into());
         self.ui.set_settings(ModelRc::from(Rc::new(VecModel::from(
-            rows.into_iter().map(|(_, l, v, _)| SettingRow { label: l.into(), value: v.into() }).collect::<Vec<_>>(),
+            rows.iter()
+                .map(|(id, l, v, _)| SettingRow {
+                    label: (*l).into(),
+                    value: v.clone().into(),
+                    kind: match id {
+                        SettingId::Sounds => "toggle",
+                        SettingId::SignOut => "action",
+                        SettingId::Info => "info",
+                        _ => "choice",
+                    }
+                    .into(),
+                })
+                .collect::<Vec<_>>(),
         ))));
+        if pane == 2
+            && let Some((id, label, _, _)) = rows.get(focus)
+            && let Some((opts, cur)) = self.setting_options(*id)
+        {
+            self.ui.set_settings_picker_title((*label).into());
+            self.ui.set_settings_pick(self.settings_pick as i32);
+            self.ui.set_settings_pick_cur(cur as i32);
+            self.ui.set_settings_picker(ModelRc::from(Rc::new(VecModel::from(
+                opts.into_iter().map(SharedString::from).collect::<Vec<_>>(),
+            ))));
+        }
         self.ui.set_settings_cat(cat as i32);
         self.ui.set_settings_pane(pane as i32);
         self.ui.set_settings_focus(focus as i32);
         self.ui.set_page("settings".into());
     }
 
+    /// The choices of a list setting, and which one is current. None for switches and buttons.
+    fn setting_options(&self, id: SettingId) -> Option<(Vec<String>, usize)> {
+        let c = &self.api.cfg;
+        let near = |v: f32, list: &[f32]| {
+            list.iter().enumerate().min_by(|a, b| (a.1 - v).abs().total_cmp(&(b.1 - v).abs())).map_or(0, |x| x.0)
+        };
+        Some(match id {
+            SettingId::Key(n) => {
+                let k = &c.player_keys;
+                let cur = [&k.up, &k.down, &k.left, &k.right, &k.ok][n as usize];
+                (
+                    player::ACTIONS.iter().map(|a| a.1.to_string()).collect(),
+                    player::ACTIONS.iter().position(|a| a.0 == cur.as_str()).unwrap_or(0),
+                )
+            }
+            SettingId::Volume => {
+                (VOLUMES.iter().map(|v| v.0.to_string()).collect(), near(c.sound_volume, &VOLUMES.map(|v| v.1)))
+            }
+            SettingId::Size => (SIZES.iter().map(|v| v.0.to_string()).collect(), near(c.ui_scale, &SIZES.map(|v| v.1))),
+            _ => return None,
+        })
+    }
+
+    /// Remote in Settings: ▲ ▼ move, ◀ ▶ move between the two panels only, OK acts on the
+    /// highlighted setting (flip a switch, or open its list of choices). Left/right never change
+    /// a value, so moving around can't change a setting by accident.
     fn settings_key(&mut self, k: &str) -> bool {
         let Page::Settings { cat, focus, pane } = self.page else { return false };
         const N_CATS: usize = 5;
@@ -1371,33 +1432,61 @@ impl App {
         }
         let rows = self.settings_rows(cat);
         let id = rows[focus].0;
-        let step: i32 = match k {
-            "up" if focus > 0 => {
-                self.page = Page::Settings { cat, focus: focus - 1, pane };
-                self.render_settings();
-                return true;
+        if pane == 2 {
+            let n = self.setting_options(id).map_or(0, |o| o.0.len());
+            match k {
+                "up" => self.settings_pick = self.settings_pick.saturating_sub(1),
+                "down" => self.settings_pick = (self.settings_pick + 1).min(n.saturating_sub(1)),
+                "pageup" => self.settings_pick = self.settings_pick.saturating_sub(5),
+                "pagedown" => self.settings_pick = (self.settings_pick + 5).min(n.saturating_sub(1)),
+                "back" | "left" => self.page = Page::Settings { cat, focus, pane: 1 },
+                "ok" => {
+                    self.set_option(id, self.settings_pick);
+                    self.page = Page::Settings { cat, focus, pane: 1 };
+                    self.after_setting_change();
+                    return true;
+                }
+                "right" => return true,
+                _ => return false,
             }
-            "down" if focus + 1 < rows.len() => {
-                self.page = Page::Settings { cat, focus: focus + 1, pane };
-                self.render_settings();
-                return true;
-            }
-            "back" => {
-                self.page = Page::Settings { cat, focus, pane: 0 };
-                self.render_settings();
-                return true;
-            }
-            // ◀ on a row that has nothing to change goes back to the categories, like Kodi
-            "left" if matches!(id, SettingId::Info | SettingId::SignOut) => {
-                self.page = Page::Settings { cat, focus, pane: 0 };
-                self.render_settings();
-                return true;
-            }
-            "left" => -1,
-            "right" | "ok" => 1,
-            "up" | "down" => return true,
+            self.render_settings();
+            return true;
+        }
+        match k {
+            "up" if focus > 0 => self.page = Page::Settings { cat, focus: focus - 1, pane },
+            "down" if focus + 1 < rows.len() => self.page = Page::Settings { cat, focus: focus + 1, pane },
+            "up" | "down" | "right" => return true,
+            "back" | "left" => self.page = Page::Settings { cat, focus, pane: 0 },
+            "ok" => match id {
+                SettingId::Sounds => {
+                    self.api.cfg.sounds = !self.api.cfg.sounds;
+                    self.after_setting_change();
+                    return true;
+                }
+                SettingId::SignOut => {
+                    let cfg = &mut self.api.cfg;
+                    cfg.token.clear();
+                    cfg.user_id.clear();
+                    cfg.user_name.clear();
+                    let _ = cfg.save();
+                    self.stack.clear();
+                    self.page = Page::Home;
+                    quick_connect(self);
+                    return true;
+                }
+                SettingId::Info => return true,
+                _ => {
+                    self.settings_pick = self.setting_options(id).map_or(0, |o| o.1);
+                    self.page = Page::Settings { cat, focus, pane: 2 };
+                }
+            },
             _ => return false,
-        };
+        }
+        self.render_settings();
+        true
+    }
+
+    fn set_option(&mut self, id: SettingId, i: usize) {
         let cfg = &mut self.api.cfg;
         match id {
             SettingId::Key(n) => {
@@ -1408,39 +1497,21 @@ impl App {
                     3 => &mut cfg.player_keys.right,
                     _ => &mut cfg.player_keys.ok,
                 };
-                let ids: Vec<&str> = player::ACTIONS.iter().map(|a| a.0).collect();
-                let cur = ids.iter().position(|x| *x == slot.as_str()).unwrap_or(0) as i32;
-                *slot = ids[(cur + step).rem_euclid(ids.len() as i32) as usize].to_string();
+                if let Some(a) = player::ACTIONS.get(i) {
+                    *slot = a.0.to_string();
+                }
             }
-            SettingId::Sounds => cfg.sounds = !cfg.sounds,
-            SettingId::Size => {
-                let cur = SIZES.iter().position(|z| (z.1 - cfg.ui_scale).abs() < 0.05).unwrap_or(0) as i32;
-                cfg.ui_scale = SIZES[(cur + step).clamp(0, SIZES.len() as i32 - 1) as usize].1;
-            }
-            SettingId::Volume => {
-                let levels = [0.15, 0.3, 0.6];
-                let cur = levels.iter().position(|v| (cfg.sound_volume - v).abs() < 0.05).unwrap_or(1) as i32;
-                cfg.sound_volume = levels[(cur + step).clamp(0, 2) as usize];
-            }
-            SettingId::SignOut if k == "ok" => {
-                cfg.token.clear();
-                cfg.user_id.clear();
-                cfg.user_name.clear();
-                let _ = cfg.save();
-                self.stack.clear();
-                self.page = Page::Home;
-                quick_connect(self);
-                return true;
-            }
-            SettingId::SignOut | SettingId::Info => return true,
+            SettingId::Volume => cfg.sound_volume = VOLUMES[i.min(VOLUMES.len() - 1)].1,
+            SettingId::Size => cfg.ui_scale = SIZES[i.min(SIZES.len() - 1)].1,
+            _ => {}
         }
-        if let Err(e) = self.api.cfg.save() {
-            self.status(format!("Couldn't save settings: {e:#}"));
-        }
+    }
+
+    fn after_setting_change(&mut self) {
+        self.save_cfg();
         self.sounds.set(self.api.cfg.sounds, self.api.cfg.sound_volume);
         self.apply_scale();
         self.render_settings();
-        true
     }
 
     /// Pushes Settings → Display → Size to the UI (sizes and how many columns fit).
@@ -2198,7 +2269,7 @@ impl App {
             return self.chooser_key(k);
         }
         // settings handles Back itself (options pane -> category list)
-        if matches!(self.page, Page::Settings { pane: 1, .. }) {
+        if matches!(self.page, Page::Settings { pane: 1 | 2, .. }) {
             return self.settings_key(k);
         }
         if k == "back" && matches!(self.page, Page::Grid { zone: Zone::Bar(_) | Zone::Menu(..) | Zone::Rail(_), .. }) {
@@ -2486,6 +2557,7 @@ fn main() -> anyhow::Result<()> {
         shelf_models: vec![],
         shelves_model,
         show_models: vec![],
+        settings_pick: 0,
         show_rows_model,
         grid_model,
         grid_window: (usize::MAX, 0),

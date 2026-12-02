@@ -35,6 +35,33 @@ Measured on a Raspberry Pi 4 (8 GB), 1080p, Debian 13:
 
 <sub>¹ Measured with Couchfin's mpv settings, run directly in mpv.</sub>
 
+## Why we built Couchfin
+
+We wanted a TV box that did three things well:
+
+1. **Ran on hardware we already had**: a Raspberry Pi 4 behind the TV, and no new purchases.
+2. **Worked with the TV remote alone**: arrows, OK and Back. No mouse, no keyboard.
+3. **Made subtitles easy**: open a video with the right subtitles already on, and switch
+   them while it plays. We watch with Chinese and Japanese subtitles (and our own
+   language-study subtitles), so CJK text has to look right.
+
+Before writing any code, we spent a night trying the Jellyfin clients that already run on
+Linux. Each is a good app made for different hardware or a different setup, and none fit
+all three goals on our Pi 4:
+
+| Client | What we liked | Why it didn't fit our Pi 4 setup |
+|---|---|---|
+| [Kodi](https://github.com/xbmc/xbmc) + [Jellyfin for Kodi](https://github.com/jellyfin/jellyfin-kodi) | Very complete, and works well with remotes | Felt slow to navigate on our Pi, and switching subtitles took many steps |
+| [Jellyfin Desktop](https://github.com/jellyfin/jellyfin-desktop) | The full official Jellyfin interface | It is the web interface in a browser engine; scrolling ran at about 12 fps on the Pi |
+| [Switchfin](https://github.com/dragonflylee/switchfin) | Beautiful console-style UI at a smooth 60 fps | On the Pi, playback was smooth only with software decoding (~145 % CPU); its Flatpak build had no sound in our session, and our remote's Back key wasn't recognised |
+| [Moonfin](https://github.com/Moonfin-Client/Moonfin-Core) | Runs on almost every platform, polished design | Menus ran at 24–37 fps on the Pi, Chinese titles showed as empty boxes, and we couldn't reach the player's subtitle menu with the remote |
+
+These results come from one Raspberry Pi 4 with one remote, tested in December 2026.
+On a stronger device, or with a different setup, these clients may work very well. Try them!
+
+So we built a small client that does only what a remote on a TV needs, and leaves the
+heavy lifting to the Pi's video hardware through mpv.
+
 ## Features
 
 - Home screen: Continue Watching, Next Up, your libraries, and the latest items in each library
@@ -48,8 +75,9 @@ Measured on a Raspberry Pi 4 (8 GB), 1080p, Debian 13:
 - Chooses the best mpv video path for each codec on the Raspberry Pi (see
   [docs/raspberry-pi.md](docs/raspberry-pi.md))
 
-Couchfin is young (v0.1). It has no search and no settings screen yet; see the
-[roadmap](#roadmap).
+> **Status: beta.** Couchfin is usable every day on our TV, but it's young. It has no search
+> and no settings screen yet. Beta releases (0.x) are marked "Pre-release" on GitHub; 1.0
+> will be the first feature-complete version. See the [roadmap](#roadmap).
 
 ## Remote controls
 
@@ -149,6 +177,14 @@ speed, HDMI-CEC remotes, and which mpv video output to use for each codec.
 
 ## Roadmap
 
+**0.x (beta).** Daily use on a TV, collecting feedback:
+
+- [x] Home, libraries, series and episodes, resume, next episode
+- [x] Hardware-decoded playback on the Raspberry Pi, subtitle and audio switching
+- [x] Server discovery, Quick Connect and password sign-in
+
+**1.0 (feature complete):**
+
 - [ ] Search
 - [ ] On-screen subtitle and audio picker (besides cycling with ↑/↓)
 - [ ] Settings screen (server, account, track preferences)
@@ -158,6 +194,28 @@ speed, HDMI-CEC remotes, and which mpv video output to use for each codec.
 - [ ] Packages (`.deb`, Flatpak)
 
 Ideas and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Credits
+
+Couchfin stands on the work of many people:
+
+- **[Jellyfin](https://github.com/jellyfin/jellyfin)**: the free media server that makes all
+  of this possible, and its well-documented API.
+- **[mpv](https://github.com/mpv-player/mpv)**: plays every video. Couchfin only tells it
+  what to play.
+- **[Slint](https://github.com/slint-ui/slint)**: the UI toolkit. It is fast enough to stay at
+  60 fps on a Raspberry Pi.
+- **[Swiftfin](https://github.com/jellyfin/Swiftfin), [Switchfin](https://github.com/dragonflylee/switchfin)
+  and [Moonfin](https://github.com/Moonfin-Client/Moonfin-Core)**: our name follows their
+  "-fin" tradition. Switchfin showed us how good a native, console-style Jellyfin UI can feel.
+- **[Jellyfin for Android TV](https://github.com/jellyfin/jellyfin-androidtv)** and
+  **[Jellyfin for Kodi](https://github.com/jellyfin/jellyfin-kodi)**: the home screen rows
+  (Continue Watching, Next Up, Latest) follow the layout their users already know.
+- The Rust crates underneath: [tokio](https://github.com/tokio-rs/tokio),
+  [reqwest](https://github.com/seanmonstar/reqwest), [serde](https://github.com/serde-rs/serde)
+  and [image](https://github.com/image-rs/image).
+
+Thank you to everyone who builds and maintains them.
 
 ## License
 

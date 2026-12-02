@@ -35,3 +35,5 @@ jobs:
         with:
           files: couchfin-*.tar.gz
           generate_release_notes: true
+          # 0.x versions and tags like v1.0.0-beta.1 are beta: mark them as pre-releases
+          prerelease: ${{ startsWith(github.ref_name, 'v0.') || contains(github.ref_name, '-') }}

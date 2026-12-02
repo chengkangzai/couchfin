@@ -2687,30 +2687,44 @@ impl App {
     /// the server, so every device agrees); a show's next episode is hidden on this TV, because
     /// Jellyfin can't hide Next Up episodes.
     fn remove_from_continue(&mut self, it: Item) {
+        eprintln!("[menu] remove from Continue Watching: {} ({}, progress {:.2})", it.title, it.kind, it.progress);
         if it.progress > 0.0 {
             let (api, id) = (self.api.clone(), it.id.clone());
-            spawn(async move { api.clear_resume(&id).await }, |app, r| match r {
+            let episode = it.kind == "Episode";
+            spawn(async move { api.clear_resume(&id).await }, move |app, r| match r {
                 Ok(()) => {
+                    // an episode without a resume point can come straight back as its show's
+                    // next episode: hide it there too
+                    if episode {
+                        app.hide_next_up(it.id.clone());
+                    }
                     app.status("Removed from Continue Watching");
                     app.load_home();
                 }
                 Err(e) => app.status(format!("Couldn't update: {e:#}")),
             });
         } else {
-            let hidden = &mut self.api.cfg.hidden_next_up;
-            hidden.push(it.id.clone());
-            // keep the list short: old entries are episodes you have long moved past
-            if hidden.len() > 200 {
-                hidden.remove(0);
-            }
-            self.save_cfg();
+            self.hide_next_up(it.id.clone());
             self.status("Removed from Continue Watching");
             self.load_home();
         }
     }
 
+    fn hide_next_up(&mut self, id: String) {
+        let hidden = &mut self.api.cfg.hidden_next_up;
+        if !hidden.contains(&id) {
+            hidden.push(id);
+        }
+        // keep the list short: old entries are episodes you have long moved past
+        if hidden.len() > 200 {
+            hidden.remove(0);
+        }
+        self.save_cfg();
+    }
+
     /// Takes a title off History; it stays marked as watched.
     fn remove_from_history(&mut self, it: Item, from: From) {
+        eprintln!("[menu] remove from History: {} ({})", it.title, it.kind);
         let (api, id) = (self.api.clone(), it.id.clone());
         spawn(async move { api.forget_played_date(&id).await }, move |app, r| match r {
             Ok(()) => {

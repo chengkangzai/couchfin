@@ -24,7 +24,8 @@ All notable changes are listed here. The format follows
 - Control bar "Aa" panel: subtitle size, height and timing. Size and height are saved
   (`subScale`, `subPos`)
 - Server conversion: Jellyfin converts videos the device can't play smoothly to H.264 (HLS).
-  On a Raspberry Pi that is anything but H.264 (8-bit) and HEVC above 720p. Settings →
+  On a Raspberry Pi that is RealVideo and AV1 above 720p (10-bit H.264 plays well enough
+  without it, and a conversion takes a while to start on a NAS without a GPU). Settings →
   Playback → Server conversion: Automatic, Always, Never. The conversion is stopped when you
   stop watching
 - Screensaver: backdrops of random titles with the clock (Settings → Display; off, or after

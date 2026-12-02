@@ -48,6 +48,9 @@ skip_overlay.res_x, skip_overlay.res_y = W, H
 local skip_seg = nil      -- index of the segment the Skip button is for
 local skip_bound = false
 local dismissed = {}
+local skip_timer = nil
+-- the Skip button (and its hold on OK) goes away after this long, so OK opens the bar again
+local SKIP_SHOWN_FOR = 10
 
 -- titles are plain text: make sure "{", "\\" etc. aren't read as overlay formatting
 local function esc(str)
@@ -377,6 +380,16 @@ local function update_skip(force)
         end
     end
     if found == skip_seg and not force then return end
+    if found ~= skip_seg then
+        if skip_timer then skip_timer:kill() end
+        if found then
+            local seg_index = found
+            skip_timer = mp.add_timeout(SKIP_SHOWN_FOR, function()
+                dismissed[seg_index] = true
+                update_skip(true)
+            end)
+        end
+    end
     skip_seg = found
     set_skip_binding(found ~= nil and not is_open)
     draw_skip()

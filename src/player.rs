@@ -43,9 +43,10 @@ fn is_raspberry_pi_wayland() -> bool {
 }
 
 /// Whether this device should have the server convert the video, and to how many lines.
-/// "auto" converts only what the Raspberry Pi can't play smoothly by itself: it decodes H.264
-/// (8-bit) and HEVC in hardware; anything else is decoded in software, which keeps up to about
-/// 720p (measured with RealVideo and 10-bit H.264).
+/// "auto" converts only what a Raspberry Pi is known not to manage by itself: RealVideo and
+/// AV1 above 720p. H.264 (8-bit) and HEVC are decoded in hardware, and 10-bit H.264 in software
+/// is mostly smooth at 1080p, so converting those would only add waiting: a software-only
+/// NAS took 26 s to start a 1080p conversion and then ran at about 2× real time (2026-12-02).
 pub fn conversion(p: &Playback, mode: &str) -> Option<i64> {
     if p.web {
         return None;
@@ -56,8 +57,8 @@ pub fn conversion(p: &Playback, mode: &str) -> Option<i64> {
         "never" => None,
         "always" => Some(max),
         _ => {
-            let hw = (p.video_codec == "h264" && p.bit_depth <= 8) || p.video_codec == "hevc";
-            (pi && !hw && p.height > 720).then_some(max)
+            let too_heavy = p.video_codec.starts_with("rv") || p.video_codec == "av1";
+            (pi && too_heavy && p.height > 720).then_some(max)
         }
     }
 }
@@ -650,6 +651,24 @@ mod tests {
 
     fn prefs(p: &[&str]) -> Vec<String> {
         p.iter().map(|s| s.to_string()).collect()
+    }
+
+    fn playback(codec: &str, height: i64) -> Playback {
+        let mut p = Playback::web(String::new(), String::new());
+        p.web = false;
+        p.video_codec = codec.into();
+        p.height = height;
+        p
+    }
+
+    #[test]
+    fn conversion_follows_the_setting() {
+        let p = playback("hevc", 1080);
+        assert_eq!(conversion(&p, "never"), None);
+        assert!(conversion(&p, "always").is_some());
+        // "auto" only converts on a Raspberry Pi (never in tests), and never web videos
+        assert_eq!(conversion(&playback("rv40", 1080), "auto"), None);
+        assert_eq!(conversion(&Playback::web(String::new(), String::new()), "always"), None);
     }
 
     #[test]

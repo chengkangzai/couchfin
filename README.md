@@ -102,9 +102,10 @@ heavy lifting to the Pi's video hardware through mpv.
   they are, such as one with the [Intro Skipper](https://github.com/intro-skipper/intro-skipper) plugin
 - **Subtitle size, height and timing** from the control bar's **Aa** button; size and height
   are kept for the next video
-- **Server conversion**: videos the device can't play smoothly by itself (on a Raspberry Pi:
-  anything other than H.264 and HEVC above 720p) are converted to H.264 by Jellyfin.
-  Automatic, Always or Never in Settings → Playback
+- **Server conversion**: videos the device can't play smoothly by itself are converted to
+  H.264 by Jellyfin.
+  Only RealVideo and AV1 above 720p are converted automatically on a Raspberry Pi; choose
+  Always or Never in Settings → Playback
 - **Screensaver**: a slideshow of backdrops with the clock after a few idle minutes
 - **More than one user**: everyone who signs in is remembered; switch in Settings → Account
 - **Search** with an on-screen keyboard built for the remote (or just type on a keyboard)

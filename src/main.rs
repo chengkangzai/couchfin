@@ -38,6 +38,9 @@ fn set_scale(s: f32) {
     SCALE.store(s.clamp(0.8, 2.0).to_bits(), std::sync::atomic::Ordering::Relaxed);
 }
 /// Sizes chosen in Settings: (label, factor).
+/// Settings → Display → Screensaver: (label, minutes; 0 = off).
+const SAVER_MINS: [(&str, u32); 5] =
+    [("Off", 0), ("After 5 minutes", 5), ("After 10 minutes", 10), ("After 20 minutes", 20), ("After 30 minutes", 30)];
 /// Settings → Playback → Server conversion: (config value, label).
 const CONVERSIONS: [(&str, &str); 3] = [("auto", "Automatic"), ("always", "Always"), ("never", "Never")];
 const SIZES: [(&str, f32); 3] = [("Standard", 1.0), ("Large", 1.2), ("Extra large", 1.4)];
@@ -414,6 +417,7 @@ enum DetailAction {
 enum SettingId {
     Key(u8),
     Conversion,
+    Screensaver,
     Size,
     Sounds,
     Volume,
@@ -516,7 +520,22 @@ struct App {
     hero_timer: slint::Timer,
     /// Backdrops are large (960×540), so they get their own small cache.
     backdrops: HashMap<String, Image>,
+    /// starts the screensaver when no key has been pressed for a while
+    idle_timer: slint::Timer,
+    saver: Option<Saver>,
+    saver_timer: slint::Timer,
 }
+
+/// The screensaver: backdrops of random titles, one after another.
+struct Saver {
+    items: Vec<Item>,
+    next: usize,
+    /// which of the two picture slots is showing (they cross-fade)
+    front_b: bool,
+}
+
+/// Seconds each screensaver picture stays.
+const SAVER_SECS: u64 = 12;
 
 /// "Today", "Yesterday", or "2 Dec" for a Jellyfin LastPlayedDate.
 fn played_label(rfc3339: &str) -> String {
@@ -1469,17 +1488,25 @@ impl App {
                 (SettingId::Sounds, "Interface sounds", on(c.sounds), "Soft clicks when you move, select and go back."),
                 (SettingId::Volume, "Sound volume", vol.into(), "How loud the interface sounds are."),
             ],
-            2 => vec![(
-                SettingId::Size,
-                "Size",
-                SIZES
-                    .iter()
-                    .min_by(|a, b| (a.1 - c.ui_scale).abs().total_cmp(&(b.1 - c.ui_scale).abs()))
-                    .unwrap()
-                    .0
-                    .into(),
-                "How big text and posters are. Choose Large or Extra large for a small TV or a far-away couch.",
-            )],
+            2 => vec![
+                (
+                    SettingId::Size,
+                    "Size",
+                    SIZES
+                        .iter()
+                        .min_by(|a, b| (a.1 - c.ui_scale).abs().total_cmp(&(b.1 - c.ui_scale).abs()))
+                        .unwrap()
+                        .0
+                        .into(),
+                    "How big text and posters are. Choose Large or Extra large for a small TV or a far-away couch.",
+                ),
+                (
+                    SettingId::Screensaver,
+                    "Screensaver",
+                    SAVER_MINS.iter().find(|m| m.1 == c.screensaver_min).map_or("Off", |m| m.0).into(),
+                    "Shows a slideshow of backdrops when the remote hasn't been touched for a while.",
+                ),
+            ],
             3 => vec![
                 (SettingId::Info, "Server", c.server.clone(), "The Jellyfin server Couchfin is connected to."),
                 (
@@ -1578,6 +1605,10 @@ impl App {
                 (VOLUMES.iter().map(|v| v.0.to_string()).collect(), near(c.sound_volume, &VOLUMES.map(|v| v.1)))
             }
             SettingId::Size => (SIZES.iter().map(|v| v.0.to_string()).collect(), near(c.ui_scale, &SIZES.map(|v| v.1))),
+            SettingId::Screensaver => (
+                SAVER_MINS.iter().map(|m| m.0.to_string()).collect(),
+                SAVER_MINS.iter().position(|m| m.1 == c.screensaver_min).unwrap_or(0),
+            ),
             SettingId::Conversion => (
                 CONVERSIONS.iter().map(|m| m.1.to_string()).collect(),
                 CONVERSIONS.iter().position(|m| m.0 == c.server_conversion).unwrap_or(0),
@@ -1677,12 +1708,14 @@ impl App {
             SettingId::Volume => cfg.sound_volume = VOLUMES[i.min(VOLUMES.len() - 1)].1,
             SettingId::Size => cfg.ui_scale = SIZES[i.min(SIZES.len() - 1)].1,
             SettingId::Conversion => cfg.server_conversion = CONVERSIONS[i.min(CONVERSIONS.len() - 1)].0.into(),
+            SettingId::Screensaver => cfg.screensaver_min = SAVER_MINS[i.min(SAVER_MINS.len() - 1)].1,
             _ => {}
         }
     }
 
     fn after_setting_change(&mut self) {
         self.save_cfg();
+        self.arm_saver();
         self.sounds.set(self.api.cfg.sounds, self.api.cfg.sound_volume);
         self.apply_scale();
         self.render_settings();
@@ -2764,11 +2797,99 @@ impl App {
         }
     }
 
+    // ---------------------------------------------------------------- screensaver
+    /// (Re)starts the wait before the screensaver; Settings → Display → Screensaver.
+    fn arm_saver(&mut self) {
+        let mins = self.api.cfg.screensaver_min;
+        if mins == 0 {
+            self.idle_timer.stop();
+            return;
+        }
+        self.idle_timer.start(slint::TimerMode::SingleShot, Duration::from_secs(mins as u64 * 60), || {
+            with_app(|a| a.start_saver())
+        });
+    }
+
+    fn start_saver(&mut self) {
+        // never over a video, the login screen, or a dialog waiting for an answer
+        if self.playing || self.saver.is_some() || self.chooser.is_some() || self.api.cfg.token.is_empty() {
+            self.arm_saver();
+            return;
+        }
+        let api = self.api.clone();
+        spawn(async move { api.random_backdrops(40).await }, |app, r| match r {
+            Ok(items) if !items.is_empty() && !app.playing && app.saver.is_none() => {
+                app.saver = Some(Saver { items, next: 0, front_b: false });
+                app.ui.set_saver_a(Image::default());
+                app.ui.set_saver_b(Image::default());
+                app.ui.set_saver_on(true);
+                app.saver_step();
+                app.saver_timer.start(slint::TimerMode::Repeated, Duration::from_secs(SAVER_SECS), || {
+                    with_app(|a| a.saver_step())
+                });
+            }
+            _ => app.arm_saver(),
+        });
+    }
+
+    /// Loads the next picture into the hidden slot; it fades in once loaded.
+    fn saver_step(&mut self) {
+        let Some(sv) = self.saver.as_mut() else { return };
+        let it = sv.items[sv.next % sv.items.len()].clone();
+        sv.next += 1;
+        let slot_b = !sv.front_b;
+        let url = it.backdrop.clone();
+        let title = it.title.clone();
+        let api = self.api.clone();
+        spawn(
+            async move {
+                let bytes = match imgcache::read(&url) {
+                    Some(b) => Some(b),
+                    None => api.image_bytes(&url).await.ok(),
+                };
+                let buf = bytes.and_then(|b| {
+                    let img = image::load_from_memory(&b).ok()?.to_rgb8();
+                    let (w, h) = img.dimensions();
+                    Some(SharedPixelBuffer::<Rgb8Pixel>::clone_from_slice(img.as_raw(), w, h))
+                });
+                (buf, title)
+            },
+            move |app, (buf, title)| {
+                let Some(sv) = app.saver.as_mut() else { return };
+                let Some(buf) = buf else { return };
+                let img = Image::from_rgb8(buf);
+                if slot_b {
+                    app.ui.set_saver_b(img);
+                } else {
+                    app.ui.set_saver_a(img);
+                }
+                sv.front_b = slot_b;
+                app.ui.set_saver_show_b(slot_b);
+                app.ui.set_saver_title(title.into());
+            },
+        );
+    }
+
+    fn stop_saver(&mut self) {
+        self.saver = None;
+        self.saver_timer.stop();
+        self.ui.set_saver_on(false);
+        self.ui.set_saver_a(Image::default());
+        self.ui.set_saver_b(Image::default());
+        self.arm_saver();
+    }
+
     // ---------------------------------------------------------------- keys
     fn key(&mut self, k: &str) -> bool {
         if self.playing {
             return true;
         }
+        // any key wakes the screensaver, and does nothing else
+        if self.saver.is_some() {
+            self.stop_saver();
+            return true;
+        }
+        self.arm_saver();
         if self.chooser.is_some() {
             return self.chooser_key(k);
         }
@@ -3087,9 +3208,15 @@ fn main() -> anyhow::Result<()> {
         hero_shown: false,
         hero_timer: slint::Timer::default(),
         backdrops: HashMap::new(),
+        idle_timer: slint::Timer::default(),
+        saver: None,
+        saver_timer: slint::Timer::default(),
     };
     APP.with(|a| *a.borrow_mut() = Some(app));
-    with_app(|a| a.apply_scale());
+    with_app(|a| {
+        a.apply_scale();
+        a.arm_saver();
+    });
 
     // clock
     let clock = slint::Timer::default();

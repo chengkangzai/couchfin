@@ -379,6 +379,12 @@ export component AppWindow inherits Window {
     in property <string> page: "loading";
     in property <string> status;
     in property <string> clock;
+    // screensaver: two picture slots that cross-fade
+    in property <bool> saver-on;
+    in property <image> saver-a;
+    in property <image> saver-b;
+    in property <bool> saver-show-b;
+    in property <string> saver-title;
     in property <string> user;
 
     // login
@@ -1523,6 +1529,48 @@ export component AppWindow inherits Window {
                     overflow: elide;
                 }
             }
+        }
+    }
+
+    // ---------------------------------------------------------------- screensaver
+    if root.saver-on: Rectangle {
+        background: black;
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: root.saver-a;
+            image-fit: cover;
+            opacity: root.saver-show-b ? 0 : 1;
+            animate opacity { duration: 1500ms; easing: ease-in-out; }
+        }
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: root.saver-b;
+            image-fit: cover;
+            opacity: root.saver-show-b ? 1 : 0;
+            animate opacity { duration: 1500ms; easing: ease-in-out; }
+        }
+        Rectangle {
+            y: parent.height - 200px;
+            height: 200px;
+            background: @linear-gradient(0deg, #000000c0 0%, #00000000 100%);
+        }
+        Text {
+            x: Theme.margin;
+            y: parent.height - 60px - self.height;
+            text: root.saver-title;
+            color: #ffffffd0;
+            font-size: 26px * Theme.scale;
+            font-weight: 600;
+        }
+        Text {
+            x: parent.width - Theme.margin - self.width;
+            y: parent.height - 52px - self.height;
+            text: root.clock;
+            color: white;
+            font-size: 64px * Theme.scale;
+            font-weight: 300;
         }
     }
 

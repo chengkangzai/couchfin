@@ -54,6 +54,9 @@ pub struct Config {
     /// to hide a Next Up episode, so this list is kept here; a card comes back when you watch on.
     #[serde(default, rename = "hiddenNextUp", skip_serializing_if = "Vec::is_empty")]
     pub hidden_next_up: Vec<String>,
+    /// Minutes without a key press before the screensaver starts (0 = never).
+    #[serde(default = "ten", rename = "screensaverMinutes")]
+    pub screensaver_min: u32,
     /// When the server converts a video for this device: "auto" (only what it can't play
     /// smoothly), "always" or "never".
     #[serde(default = "auto", rename = "serverConversion")]
@@ -71,6 +74,9 @@ fn one() -> f32 {
     1.0
 }
 
+fn ten() -> u32 {
+    10
+}
 fn auto() -> String {
     "auto".into()
 }
@@ -766,6 +772,26 @@ impl Jellyfin {
             )
             .await?;
         Ok(self.items(&d, false))
+    }
+
+    /// Random movies and shows that have a backdrop, for the screensaver.
+    pub async fn random_backdrops(&self, n: usize) -> Result<Vec<Item>> {
+        let uid = self.cfg.user_id.clone();
+        let limit = n.to_string();
+        let d = self
+            .get(
+                "/Items",
+                &[
+                    ("userId", uid.as_str()),
+                    ("recursive", "true"),
+                    ("includeItemTypes", "Movie,Series"),
+                    ("imageTypes", "Backdrop"),
+                    ("sortBy", "Random"),
+                    ("limit", &limit),
+                ],
+            )
+            .await?;
+        Ok(self.items(&d, false).into_iter().filter(|i| !i.backdrop.is_empty()).collect())
     }
 
     /// Everything this user has played, most recent first.

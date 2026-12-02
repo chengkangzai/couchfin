@@ -96,6 +96,8 @@ heavy lifting to the Pi's video hardware through mpv.
 - **Subtitles you can switch while the video plays**: press ↑ for a large on-screen menu
   (↓ for audio). External subtitle files get readable names (`中文`, `English · SDH`,
   `Study · 日本語`) instead of file names
+- **Each show remembers its subtitle**: switch once during an episode, and the next episodes
+  start with the same one
 - **A control bar** on OK during playback: play/pause, seek, subtitles, audio, next episode.
   Press ▲ for the timeline: move with ◀ ▶ (faster while held) and OK jumps there, with a
   preview picture of each moment when the server has made them (Jellyfin "trickplay" images)

@@ -64,6 +64,9 @@ pub struct Config {
     /// Profiles: a button on Home to switch between saved users (Settings → Account).
     #[serde(default)]
     pub profiles: bool,
+    /// The subtitle chosen during a show's episode, by series id: used for its next episodes.
+    #[serde(default, rename = "seriesSubtitles", skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub series_subs: std::collections::BTreeMap<String, SubPick>,
     /// Shell commands run on events, for wiring Couchfin to the rest of the box (an HDMI-CEC
     /// script, lights…): "play" (a video starts), "screensaver" (it starts), "wake" (a key
     /// press ends it). Run with `sh -c`, without waiting.
@@ -178,6 +181,22 @@ impl AppLauncher {
         }
         None
     }
+}
+
+/// A subtitle the viewer chose for a show, remembered so the next episodes use it too. Tracks
+/// are recognised by name and language, since their order can change between episodes.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct SubPick {
+    /// subtitles were turned off
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub off: bool,
+    #[serde(default)]
+    pub label: String,
+    #[serde(default)]
+    pub lang: String,
+    /// a subtitle file next to the video (not one inside it)
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub external: bool,
 }
 
 /// A saved sign-in on this server.
@@ -391,6 +410,8 @@ pub struct Playback {
     pub video_codec: String,
     pub bit_depth: i64,
     pub subtitle_prefs: Vec<String>,
+    /// The subtitle picked in an earlier episode of this show; wins over `subtitle_prefs`.
+    pub remembered_sub: Option<SubPick>,
     /// the top subtitle's preferences (empty = none)
     pub secondary_prefs: Vec<String>,
     pub audio_prefs: Vec<String>,
@@ -447,6 +468,7 @@ impl Playback {
             video_codec: "h264".into(),
             bit_depth: 8,
             subtitle_prefs: vec![],
+            remembered_sub: None,
             secondary_prefs: vec![],
             audio_prefs: vec![],
             subtitle_mode: "None".into(),
@@ -1190,6 +1212,7 @@ impl Jellyfin {
             runtime_sec: i(&it, "RunTimeTicks").unwrap_or(0) as f64 / TICKS,
             video_codec,
             bit_depth,
+            remembered_sub: None,
             subtitle_prefs: if self.cfg.subtitle_prefs.is_empty() {
                 user_subs
             } else {

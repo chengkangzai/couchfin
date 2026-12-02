@@ -8,6 +8,8 @@ All notable changes are listed here. The format follows
 
 ### Added
 
+- A show remembers the subtitle you switch to while watching (or turning subtitles off) and
+  starts its next episodes with it, even when their tracks are in another order
 - Hooks: shell commands run when a video starts, when the screensaver starts and when it
   ends (`"hooks"` in the config), for example to wake the TV over HDMI-CEC
 - A menu for every title (the Menu key, OK on an episode, or "Show options" on a show's

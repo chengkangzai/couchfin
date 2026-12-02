@@ -3213,6 +3213,10 @@ impl App {
         self.status(format!("Starting {}…", it.title));
         let api = self.api.clone();
         let id = it.id.clone();
+        // a show remembers the subtitle chosen in its earlier episodes
+        let series_id = if it.kind == "Episode" { it.series_id.clone() } else { String::new() };
+        let remembered = self.api.cfg.series_subs.get(&series_id).cloned();
+        let sid2 = series_id.clone();
         let sound: player::SoundHook = std::sync::Arc::new(|name: &str| {
             if let Some(sfx) = sound::Sfx::from_name(name) {
                 let _ = slint::invoke_from_event_loop(move || with_app(|a| a.sounds.play(sfx)));
@@ -3222,6 +3226,7 @@ impl App {
             async move {
                 let (p, next) = tokio::join!(api.playback(&id), api.next_episode(&id));
                 let mut p = p?;
+                p.remembered_sub = remembered;
                 if let Some(max) = player::conversion(&p, &api.cfg.server_conversion) {
                     eprintln!("[player] asking the server to convert {} {}p", p.video_codec, p.height);
                     if let Err(e) = api.convert(&mut p, max).await {
@@ -3239,7 +3244,7 @@ impl App {
                 let next = if out.ended || out.next_requested { next } else { None };
                 Ok::<_, anyhow::Error>((out, next))
             },
-            |app, r| {
+            move |app, r| {
                 app.playing = false;
                 let _ = app.ui.show();
                 if app.fullscreen {
@@ -3250,6 +3255,11 @@ impl App {
                         if let Some((scale, pos)) = out.sub_style {
                             app.api.cfg.sub_scale = scale;
                             app.api.cfg.sub_pos = pos;
+                            app.save_cfg();
+                        }
+                        if let Some(pick) = out.sub_pick.filter(|_| !sid2.is_empty()) {
+                            eprintln!("[player] remembering subtitle {pick:?} for series {sid2}");
+                            app.api.cfg.series_subs.insert(sid2.clone(), pick);
                             app.save_cfg();
                         }
                         app.refresh_current();

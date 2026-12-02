@@ -6,7 +6,7 @@
 //!   anything else: wlshm + fast software decode          -> RV40 0 drops; H.264 10-bit ~4 drops/27s
 //!   (vo=gpu with any hwdec dropped ~15 fps at 1080p — never use it on the Pi.)
 
-use crate::api::{Jellyfin, Playback, PlayerKeys, SubTrack};
+use crate::api::{Jellyfin, Playback, PlayerKeys, SubPick, SubTrack};
 use anyhow::{Context, Result};
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
@@ -119,6 +119,8 @@ pub struct Outcome {
     pub next_requested: bool,
     /// Subtitle size and height chosen in the control bar, to keep for the next video.
     pub sub_style: Option<(f32, i32)>,
+    /// The subtitle the viewer switched to while watching, if they did.
+    pub sub_pick: Option<SubPick>,
 }
 
 /// Called with "move" / "select" / "back" when the control bar wants an interface sound.
@@ -424,12 +426,14 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
     let mut ended = false;
     let mut next_requested = false;
     let mut sub_style = None;
+    let mut sub_pick = None;
     if let Some(stream) = stream {
         let (r, w) = stream.into_split();
         let mut ipc = Ipc { w, next: 0, broken: false };
         let mut lines = BufReader::new(r).lines();
         ipc.cmd(json!(["observe_property", 1, "time-pos"])).await;
         ipc.cmd(json!(["observe_property", 2, "pause"])).await;
+        ipc.cmd(json!(["observe_property", 3, "sid"])).await;
         ipc.cmd(json!(["loadfile", p.url, "replace"])).await;
         // External subs get readable titles (the URL would otherwise show, api key and all).
         // They can only be added once the file is loaded, and the track pick must wait until
@@ -438,6 +442,9 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
         let mut subs_added = false;
         let mut pending_adds: Vec<u64> = vec![];
         let mut tracklist_req: Option<u64> = None;
+        let mut our_sid: Option<Value> = None;
+        let mut chose_at = Instant::now();
+        let mut sub_tracks: Vec<Value> = vec![];
         let mut paused = false;
         let mut started = false;
         let mut chose = false;
@@ -498,7 +505,9 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
                 } else if Some(rid) == tracklist_req && !chose {
                     chose = true;
                     if let Some(tracks) = ev["data"].as_array() {
-                        choose_tracks(&mut ipc, tracks, &ext_titles, &p).await;
+                        our_sid = Some(choose_tracks(&mut ipc, tracks, &ext_titles, &p).await);
+                        chose_at = Instant::now();
+                        sub_tracks = tracks.iter().filter(|t| t["type"] == "sub").cloned().collect();
                     }
                 }
                 continue;
@@ -571,6 +580,18 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
                         }
                     }
                 }
+                // the viewer changed the subtitle: remembered for the show's next episodes
+                (Some("property-change"), Some("sid")) if chose => {
+                    let now = &ev["data"];
+                    // mpv's own start-up changes (and our pick) arrive just after the pick
+                    if chose_at.elapsed() < Duration::from_millis(1500) {
+                        our_sid = Some(now.clone());
+                    } else if our_sid.as_ref() != Some(now) {
+                        let t = sub_tracks.iter().find(|t| &t["id"] == now).cloned().unwrap_or(Value::Bool(false));
+                        sub_pick = Some(track_pick(&t, &ext_titles));
+                        our_sid = Some(now.clone());
+                    }
+                }
                 (Some("property-change"), Some("pause")) => {
                     paused = ev["data"].as_bool().unwrap_or(false);
                     if started {
@@ -591,7 +612,7 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
     }
     let report_pos = if ended && p.runtime_sec > 0.0 { p.runtime_sec } else { pos };
     api.report("stop", &p, report_pos, false).await;
-    Ok(Outcome { ended: ended && !next_requested, next_requested, sub_style })
+    Ok(Outcome { ended: ended && !next_requested, next_requested, sub_style, sub_pick })
 }
 
 /// Writes seek preview picture `n` as raw BGRA (what mpv's overlay-add reads) and returns the
@@ -664,22 +685,72 @@ fn best_sub(subs: &[&Value], ext: &[(String, &SubTrack)], prefs: &[String], skip
     best
 }
 
-async fn choose_tracks(ipc: &mut Ipc, tracks: &[Value], ext: &[(String, &SubTrack)], p: &Playback) {
+/// How a subtitle track is recognised in the next episode (`false` / null: subtitles off).
+fn track_pick(t: &Value, ext: &[(String, &SubTrack)]) -> SubPick {
+    if !t.is_object() {
+        return SubPick { off: true, ..Default::default() };
+    }
+    if t["external"].as_bool().unwrap_or(false) {
+        let file = t["external-filename"].as_str().unwrap_or("");
+        if let Some((label, s)) = ext.iter().find(|(_, s)| s.url == file) {
+            return SubPick { label: label.clone(), lang: s.lang.clone(), external: true, off: false };
+        }
+    }
+    SubPick {
+        label: t["title"].as_str().unwrap_or("").into(),
+        lang: t["lang"].as_str().unwrap_or("").into(),
+        ..Default::default()
+    }
+}
+
+/// The track in this episode that is the remembered one: same name (and language), else the
+/// same language. None when nothing is like it.
+fn find_pick(subs: &[&Value], ext: &[(String, &SubTrack)], pick: &SubPick) -> Option<i64> {
+    let mut best: Option<(i32, i64)> = None;
+    for t in subs {
+        let this = track_pick(t, ext);
+        let same_lang = !pick.lang.is_empty() && lang_key(&this.lang) == lang_key(&pick.lang);
+        let same_label = !pick.label.is_empty() && this.label == pick.label;
+        let score = match (same_label, same_lang) {
+            (true, true) => 4,
+            (true, false) => 3,
+            (false, true) => 1,
+            _ => 0,
+        } + i32::from(this.external == pick.external);
+        if score > 1 && best.is_none_or(|(b, _)| score > b) {
+            best = t["id"].as_i64().map(|id| (score, id));
+        }
+    }
+    best.map(|b| b.1)
+}
+
+/// Picks the subtitle and audio tracks; returns the subtitle track then on (mpv's `sid`:
+/// an id, or false for none), so a later change by the viewer can be told apart.
+async fn choose_tracks(ipc: &mut Ipc, tracks: &[Value], ext: &[(String, &SubTrack)], p: &Playback) -> Value {
     let subs: Vec<&Value> = tracks.iter().filter(|t| t["type"] == "sub").collect();
-    if p.subtitle_mode == "None" {
+    let mut sid: Value =
+        subs.iter().find(|t| t["selected"].as_bool().unwrap_or(false)).map_or(Value::Bool(false), |t| t["id"].clone());
+    // what the viewer chose in an earlier episode of this show comes first
+    let remembered =
+        p.remembered_sub.as_ref().and_then(|r| if r.off { Some(None) } else { find_pick(&subs, ext, r).map(Some) });
+    if let Some(r) = remembered {
+        eprintln!("[player] subtitle from an earlier episode: {r:?}");
+        sid = r.map_or(Value::Bool(false), Value::from);
+        ipc.cmd(json!(["set_property", "sid", r.map_or(json!("no"), Value::from)])).await;
+    } else if p.subtitle_mode == "None" {
+        sid = Value::Bool(false);
         ipc.cmd(json!(["set_property", "sid", "no"])).await;
     } else {
         let best = best_sub(&subs, ext, &p.subtitle_prefs, None);
         eprintln!("[player] subtitle pick: {best:?} from {} sub tracks", subs.len());
         // No match: leave mpv's own choice (the file's default/forced flags) alone.
         if let Some((_, id)) = best {
+            sid = Value::from(id);
             ipc.cmd(json!(["set_property", "sid", id])).await;
         }
         // a second subtitle on top (Settings → Playback → Second subtitle), never the same track
         if !p.secondary_prefs.is_empty() {
-            let primary = best.map(|b| b.1).or_else(|| {
-                subs.iter().find(|t| t["selected"].as_bool().unwrap_or(false)).and_then(|t| t["id"].as_i64())
-            });
+            let primary = sid.as_i64();
             let top = best_sub(&subs, ext, &p.secondary_prefs, primary);
             eprintln!("[player] second subtitle pick: {top:?}");
             if let Some((_, id)) = top {
@@ -697,6 +768,7 @@ async fn choose_tracks(ipc: &mut Ipc, tracks: &[Value], ext: &[(String, &SubTrac
             break;
         }
     }
+    sid
 }
 
 #[cfg(test)]
@@ -724,6 +796,108 @@ mod tests {
         assert_eq!(best_sub(&subs, &[], &prefs(&["ja"]), Some(1)).map(|b| b.1), Some(2));
         // only Japanese is wanted on top, and it is already the bottom line: no top line
         assert_eq!(best_sub(&subs, &[], &prefs(&["ja"]), Some(2)), None);
+    }
+
+    fn sub(id: i64, title: &str, lang: &str) -> Value {
+        json!({ "id": id, "type": "sub", "lang": lang, "title": title })
+    }
+
+    #[test]
+    fn a_picked_subtitle_is_found_again_in_the_next_episode() {
+        // episode 1: the viewer picked "Chinese (Traditional)" (embedded, track 3)
+        let e1 = [sub(1, "English", "eng"), sub(2, "简体中文", "chi"), sub(3, "繁體中文", "chi")];
+        let picked = track_pick(&e1[2], &[]);
+        assert_eq!(picked, SubPick { label: "繁體中文".into(), lang: "chi".into(), ..Default::default() });
+        // episode 2 lists the tracks in another order: the same track is found by its name
+        let e2 = [sub(1, "繁體中文", "chi"), sub(2, "English", "eng"), sub(3, "简体中文", "chi")];
+        let refs: Vec<&Value> = e2.iter().collect();
+        assert_eq!(find_pick(&refs, &[], &picked), Some(1));
+    }
+
+    #[test]
+    fn a_picked_subtitle_falls_back_to_its_language() {
+        let picked = SubPick { label: "Dialogue".into(), lang: "jpn".into(), ..Default::default() };
+        let e2 = [sub(1, "English", "eng"), sub(2, "Full", "jpn")];
+        let refs: Vec<&Value> = e2.iter().collect();
+        assert_eq!(find_pick(&refs, &[], &picked), Some(2));
+        let none = [sub(1, "English", "eng")];
+        let refs: Vec<&Value> = none.iter().collect();
+        assert_eq!(find_pick(&refs, &[], &picked), None, "nothing like it: keep the usual choice");
+    }
+
+    #[test]
+    fn subtitles_off_is_remembered_as_off() {
+        let off = SubPick { off: true, ..Default::default() };
+        assert!(off.off);
+        assert_eq!(track_pick(&Value::Bool(false), &[]), off);
+    }
+
+    /// Talks to the running mpv as a second IPC client (mpv accepts several).
+    async fn mpv_cmd(sock: &std::path::Path, cmd: Value) -> Value {
+        let s = UnixStream::connect(sock).await.expect("mpv socket");
+        let (r, mut w) = s.into_split();
+        w.write_all((json!({ "command": cmd, "request_id": 9 }).to_string() + "\n").as_bytes()).await.unwrap();
+        let mut lines = BufReader::new(r).lines();
+        while let Ok(Some(l)) = lines.next_line().await {
+            let v: Value = serde_json::from_str(&l).unwrap_or_default();
+            if v["request_id"] == 9 {
+                return v;
+            }
+        }
+        Value::Null
+    }
+
+    /// Real mpv: change the subtitle during one "episode", then check the next one starts with
+    /// it. Needs mpv and ffmpeg: `cargo test -- --ignored real_mpv`.
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore]
+    async fn real_mpv_remembers_a_changed_subtitle() {
+        let dir = std::env::temp_dir().join(format!("couchfin-subtest-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let srt = |name: &str, text: &str| {
+            let f = dir.join(name);
+            std::fs::write(&f, format!("1\n00:00:00,000 --> 00:00:30,000\n{text}\n")).unwrap();
+            f
+        };
+        let (en, zh) = (srt("en.srt", "Hello"), srt("zh.srt", "你好"));
+        let video = dir.join("ep.mkv");
+        let ok = std::process::Command::new("ffmpeg")
+            .args(["-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=duration=30:size=320x240:rate=10"])
+            .args(["-i".as_ref(), en.as_os_str(), "-i".as_ref(), zh.as_os_str()])
+            .args(["-map", "0", "-map", "1", "-map", "2", "-c:v", "libx264", "-c:s", "srt"])
+            .args(["-metadata:s:s:0", "language=eng", "-metadata:s:s:0", "title=English"])
+            .args(["-metadata:s:s:1", "language=chi", "-metadata:s:s:1", "title=繁體中文"])
+            .arg(&video)
+            .status()
+            .unwrap();
+        assert!(ok.success());
+        unsafe { std::env::set_var("COUCHFIN_MPV_ARGS", "--vo=null --ao=null") };
+        let api = Jellyfin::new(crate::api::Config { server: "http://127.0.0.1:9".into(), ..Default::default() });
+        let mut p = Playback::web(String::new(), video.display().to_string());
+        p.web = false;
+        let sock = run_dir().unwrap().join("mpv.sock");
+        let quiet: SoundHook = std::sync::Arc::new(|_: &str| {});
+
+        // episode 1: English is picked by default; the viewer switches to track 2
+        let run = tokio::spawn(play(api.clone(), p.clone(), 0.0, None, quiet.clone()));
+        tokio::time::sleep(Duration::from_secs(3)).await;
+        mpv_cmd(&sock, json!(["set_property", "sid", 2])).await;
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        mpv_cmd(&sock, json!(["quit"])).await;
+        let out = run.await.unwrap().unwrap();
+        let pick = out.sub_pick.expect("the change is noticed");
+        assert_eq!(pick.label, "繁體中文");
+
+        // episode 2: starts on the remembered subtitle, and nothing new to remember
+        p.remembered_sub = Some(pick);
+        let run = tokio::spawn(play(api.clone(), p.clone(), 0.0, None, quiet));
+        tokio::time::sleep(Duration::from_secs(3)).await;
+        let sid = mpv_cmd(&sock, json!(["get_property", "sid"])).await;
+        mpv_cmd(&sock, json!(["quit"])).await;
+        let out = run.await.unwrap().unwrap();
+        assert_eq!(sid["data"], 2, "{sid}");
+        assert_eq!(out.sub_pick, None);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

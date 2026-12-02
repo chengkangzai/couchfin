@@ -54,6 +54,10 @@ pub struct Config {
     /// to hide a Next Up episode, so this list is kept here; a card comes back when you watch on.
     #[serde(default, rename = "hiddenNextUp", skip_serializing_if = "Vec::is_empty")]
     pub hidden_next_up: Vec<String>,
+    /// When the server converts a video for this device: "auto" (only what it can't play
+    /// smoothly), "always" or "never".
+    #[serde(default = "auto", rename = "serverConversion")]
+    pub server_conversion: String,
     /// Subtitle size (1.0 = as made) and height (100 = bottom) from the control bar.
     #[serde(default = "one", rename = "subScale")]
     pub sub_scale: f32,
@@ -67,6 +71,9 @@ fn one() -> f32 {
     1.0
 }
 
+fn auto() -> String {
+    "auto".into()
+}
 fn hundred() -> i32 {
     100
 }
@@ -306,6 +313,11 @@ pub struct Playback {
     pub segments: Vec<Segment>,
     /// Seek preview pictures, if the server made them.
     pub trickplay: Option<Trickplay>,
+    pub height: i64,
+    /// audio tracks: (Jellyfin stream index, language)
+    pub audio_streams: Vec<(i64, String)>,
+    /// Set when the server is converting the video (HLS); the session to stop afterwards.
+    pub play_session_id: String,
 }
 
 /// A part of a video that can be skipped.
@@ -350,6 +362,9 @@ impl Playback {
             web: true,
             segments: vec![],
             trickplay: None,
+            height: 1080,
+            audio_streams: vec![],
+            play_session_id: String::new(),
         }
     }
 }
@@ -1023,12 +1038,16 @@ impl Jellyfin {
         let mut subs = vec![];
         let mut video_codec = String::new();
         let mut bit_depth = 8;
+        let mut height = 0;
+        let mut audio_streams = vec![];
         for st in ms["MediaStreams"].as_array().cloned().unwrap_or_default() {
             match s(&st, "Type").as_str() {
                 "Video" if video_codec.is_empty() => {
                     video_codec = s(&st, "Codec").to_lowercase();
                     bit_depth = i(&st, "BitDepth").unwrap_or(8);
+                    height = i(&st, "Height").unwrap_or(0);
                 }
+                "Audio" => audio_streams.push((i(&st, "Index").unwrap_or(0), s(&st, "Language"))),
                 "Subtitle" if st.get("IsExternal").and_then(Value::as_bool).unwrap_or(false) => {
                     let idx = i(&st, "Index").unwrap_or(0);
                     let codec = s(&st, "Codec").to_lowercase();
@@ -1069,7 +1088,103 @@ impl Jellyfin {
             subtitle_mode,
             segments,
             trickplay,
+            height,
+            audio_streams,
+            play_session_id: String::new(),
         })
+    }
+
+    /// Asks the server to convert the video to H.264 (HLS, at most `max_height` lines) and
+    /// points `p` at the converted stream. Text subtitles stay separate files, so they can
+    /// still be switched while playing.
+    pub async fn convert(&self, p: &mut Playback, max_height: i64) -> Result<()> {
+        let uid = self.cfg.user_id.clone();
+        // the audio track the viewer prefers: only one goes through the conversion
+        let audio = p
+            .audio_prefs
+            .iter()
+            .find_map(|want| {
+                p.audio_streams.iter().find(|(_, l)| crate::player::lang_key(l) == crate::player::lang_key(want))
+            })
+            .map(|a| a.0);
+        let text_subs: Vec<Value> = ["srt", "subrip", "ass", "ssa", "vtt", "webvtt"]
+            .iter()
+            .map(|f| json!({ "Format": f, "Method": "External" }))
+            .collect();
+        let body = json!({
+            "UserId": uid,
+            "MediaSourceId": p.media_source_id,
+            "MaxStreamingBitrate": 12_000_000,
+            "AudioStreamIndex": audio,
+            "EnableDirectPlay": false,
+            "EnableDirectStream": false,
+            "EnableTranscoding": true,
+            "AllowVideoStreamCopy": false,
+            "AllowAudioStreamCopy": true,
+            "DeviceProfile": {
+                "Name": "Couchfin",
+                "MaxStreamingBitrate": 12_000_000,
+                "DirectPlayProfiles": [],
+                "TranscodingProfiles": [{
+                    "Container": "ts", "Type": "Video", "VideoCodec": "h264",
+                    "AudioCodec": "aac,ac3,mp3", "Protocol": "hls", "Context": "Streaming",
+                    "MaxAudioChannels": "6", "BreakOnNonKeyFrames": false
+                }],
+                "SubtitleProfiles": text_subs,
+            },
+        });
+        let d = self.post(&format!("/Items/{}/PlaybackInfo?userId={uid}", p.id), body).await?;
+        let ms = d["MediaSources"].get(0).ok_or_else(|| anyhow!("no media source"))?;
+        let url = s(ms, "TranscodingUrl");
+        if url.is_empty() {
+            return Err(anyhow!("the server can't convert this video"));
+        }
+        let tok = &self.cfg.token;
+        let mut full = format!("{}{url}&MaxHeight={max_height}", self.server());
+        if !url.contains("ApiKey=") && !url.contains("api_key=") {
+            full.push_str(&format!("&api_key={tok}"));
+        }
+        // subtitles inside the file now come as separate files too
+        for st in ms["MediaStreams"].as_array().cloned().unwrap_or_default() {
+            let delivery = s(&st, "DeliveryUrl");
+            let is_file = st.get("IsExternal").and_then(Value::as_bool).unwrap_or(false);
+            if s(&st, "Type") == "Subtitle"
+                && s(&st, "DeliveryMethod") == "External"
+                && !is_file
+                && !delivery.is_empty()
+            {
+                let sep = if delivery.contains('?') { '&' } else { '?' };
+                p.subs.push(SubTrack {
+                    url: format!("{}{delivery}{sep}api_key={tok}", self.server()),
+                    title: s(&st, "Title"),
+                    lang: s(&st, "Language"),
+                    path: String::new(),
+                });
+            }
+        }
+        p.url = full;
+        p.play_session_id = s(&d, "PlaySessionId");
+        // what mpv will now get
+        p.video_codec = "h264".into();
+        p.bit_depth = 8;
+        p.height = p.height.min(max_height);
+        Ok(())
+    }
+
+    /// Tells the server to stop converting (it would otherwise keep going for a while).
+    pub async fn stop_conversion(&self, p: &Playback) {
+        if p.play_session_id.is_empty() {
+            return;
+        }
+        let url = format!(
+            "{}/Videos/ActiveEncodings?deviceId={}&playSessionId={}",
+            self.server(),
+            self.cfg.device_id,
+            p.play_session_id
+        );
+        if let Err(e) = self.http.delete(url).header("Authorization", self.auth()).send().await {
+            eprintln!("stop conversion: {e:#}");
+        }
     }
 
     /// One JPEG tile of seek preview pictures.
@@ -1100,7 +1215,8 @@ impl Jellyfin {
         let body = json!({
             "ItemId": p.id, "MediaSourceId": p.media_source_id,
             "PositionTicks": (pos_sec * TICKS) as i64, "IsPaused": paused,
-            "PlayMethod": "DirectPlay", "CanSeek": true,
+            "PlayMethod": if p.play_session_id.is_empty() { "DirectPlay" } else { "Transcode" },
+            "PlaySessionId": p.play_session_id, "CanSeek": true,
         });
         if let Err(e) = self.post(path, body).await {
             eprintln!("report {kind}: {e:#}"); // best effort: never break playback over it

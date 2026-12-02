@@ -38,6 +38,8 @@ fn set_scale(s: f32) {
     SCALE.store(s.clamp(0.8, 2.0).to_bits(), std::sync::atomic::Ordering::Relaxed);
 }
 /// Sizes chosen in Settings: (label, factor).
+/// Settings → Playback → Server conversion: (config value, label).
+const CONVERSIONS: [(&str, &str); 3] = [("auto", "Automatic"), ("always", "Always"), ("never", "Never")];
 const SIZES: [(&str, f32); 3] = [("Standard", 1.0), ("Large", 1.2), ("Extra large", 1.4)];
 /// Interface sound volumes: (label, level).
 const VOLUMES: [(&str, f32); 3] = [("Quiet", 0.15), ("Medium", 0.3), ("Loud", 0.6)];
@@ -411,6 +413,7 @@ enum DetailAction {
 #[derive(Clone, Copy, PartialEq)]
 enum SettingId {
     Key(u8),
+    Conversion,
     Size,
     Sounds,
     Volume,
@@ -1455,6 +1458,12 @@ impl App {
                     player::action_label(&k.ok).into(),
                     "\"Show controls\" opens a bar with play/pause, seek, subtitles, audio and next episode.",
                 ),
+                (
+                    SettingId::Conversion,
+                    "Server conversion",
+                    CONVERSIONS.iter().find(|m| m.0 == c.server_conversion).map_or("Automatic", |m| m.1).into(),
+                    "Automatic: the server converts only videos this device can't play smoothly by itself.",
+                ),
             ],
             1 => vec![
                 (SettingId::Sounds, "Interface sounds", on(c.sounds), "Soft clicks when you move, select and go back."),
@@ -1569,6 +1578,10 @@ impl App {
                 (VOLUMES.iter().map(|v| v.0.to_string()).collect(), near(c.sound_volume, &VOLUMES.map(|v| v.1)))
             }
             SettingId::Size => (SIZES.iter().map(|v| v.0.to_string()).collect(), near(c.ui_scale, &SIZES.map(|v| v.1))),
+            SettingId::Conversion => (
+                CONVERSIONS.iter().map(|m| m.1.to_string()).collect(),
+                CONVERSIONS.iter().position(|m| m.0 == c.server_conversion).unwrap_or(0),
+            ),
             _ => return None,
         })
     }
@@ -1663,6 +1676,7 @@ impl App {
             }
             SettingId::Volume => cfg.sound_volume = VOLUMES[i.min(VOLUMES.len() - 1)].1,
             SettingId::Size => cfg.ui_scale = SIZES[i.min(SIZES.len() - 1)].1,
+            SettingId::Conversion => cfg.server_conversion = CONVERSIONS[i.min(CONVERSIONS.len() - 1)].0.into(),
             _ => {}
         }
     }
@@ -2641,12 +2655,21 @@ impl App {
         spawn(
             async move {
                 let (p, next) = tokio::join!(api.playback(&id), api.next_episode(&id));
-                let p = p?;
+                let mut p = p?;
+                if let Some(max) = player::conversion(&p, &api.cfg.server_conversion) {
+                    eprintln!("[player] asking the server to convert {} {}p", p.video_codec, p.height);
+                    if let Err(e) = api.convert(&mut p, max).await {
+                        // still try the original: mpv may manage, just less smoothly
+                        eprintln!("[player] conversion: {e:#}");
+                    }
+                }
                 let next = next.ok().flatten();
                 let label =
                     next.as_ref().map(|n| if n.subtitle.is_empty() { n.title.clone() } else { n.subtitle.clone() });
                 let start = if resume { p.resume_sec } else { 0.0 };
-                let out = player::play(api.clone(), p, start, label, sound).await?;
+                let out = player::play(api.clone(), p.clone(), start, label, sound).await;
+                api.stop_conversion(&p).await;
+                let out = out?;
                 let next = if out.ended || out.next_requested { next } else { None };
                 Ok::<_, anyhow::Error>((out, next))
             },

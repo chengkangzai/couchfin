@@ -42,6 +42,26 @@ fn is_raspberry_pi_wayland() -> bool {
         && std::fs::read_to_string("/proc/device-tree/model").is_ok_and(|m| m.contains("Raspberry Pi"))
 }
 
+/// Whether this device should have the server convert the video, and to how many lines.
+/// "auto" converts only what the Raspberry Pi can't play smoothly by itself: it decodes H.264
+/// (8-bit) and HEVC in hardware; anything else is decoded in software, which keeps up to about
+/// 720p (measured with RealVideo and 10-bit H.264).
+pub fn conversion(p: &Playback, mode: &str) -> Option<i64> {
+    if p.web {
+        return None;
+    }
+    let pi = is_raspberry_pi_wayland();
+    let max = if pi { 1080 } else { 2160 };
+    match mode {
+        "never" => None,
+        "always" => Some(max),
+        _ => {
+            let hw = (p.video_codec == "h264" && p.bit_depth <= 8) || p.video_codec == "hevc";
+            (pi && !hw && p.height > 720).then_some(max)
+        }
+    }
+}
+
 /// Web videos (YouTube trailers) need yt-dlp, which mpv runs by itself.
 pub fn can_play_web() -> bool {
     static FOUND: std::sync::OnceLock<bool> = std::sync::OnceLock::new();

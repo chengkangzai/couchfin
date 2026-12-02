@@ -258,6 +258,13 @@ fn passes(it: &Item, id: &str) -> bool {
     }
 }
 
+/// What a library page shows under filter `id`, from everything loaded: (titles, filter in
+/// force). When nothing matches any more, the filter is dropped rather than leave an empty page.
+fn refilter(all: &[Item], id: &str) -> (Vec<Item>, String) {
+    let shown: Vec<Item> = all.iter().filter(|it| passes(it, id)).cloned().collect();
+    if shown.is_empty() { (all.to_vec(), "all".into()) } else { (shown, id.into()) }
+}
+
 /// Where the remote is on a library page.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Zone {
@@ -484,6 +491,45 @@ struct PinPad {
     mode: PinMode,
     digits: String,
     cur: u8,
+}
+
+#[derive(Debug, PartialEq)]
+enum PinStep {
+    Typing,
+    /// four digits entered (the pad is cleared for the next try)
+    Done(String),
+    Cancel,
+}
+
+impl PinPad {
+    /// ▲ ▼ pick the digit at the cursor, OK (or ▶) takes it, ◀ / Delete removes the last one,
+    /// number keys type directly; Back with nothing typed cancels.
+    fn press(&mut self, k: &str) -> PinStep {
+        let k = k.strip_prefix("char:").unwrap_or(k);
+        match k {
+            "up" => self.cur = (self.cur + 1) % 10,
+            "down" => self.cur = (self.cur + 9) % 10,
+            "ok" | "right" => {
+                self.digits.push(char::from(b'0' + self.cur));
+                self.cur = 0;
+            }
+            d if d.len() == 1 && d.as_bytes()[0].is_ascii_digit() => {
+                self.digits.push_str(d);
+                self.cur = 0;
+            }
+            "left" | "back" | "delete" if !self.digits.is_empty() => {
+                self.digits.pop();
+                self.cur = 0;
+            }
+            "back" | "home" => return PinStep::Cancel,
+            _ => {}
+        }
+        if self.digits.len() < 4 {
+            return PinStep::Typing;
+        }
+        self.cur = 0;
+        PinStep::Done(std::mem::take(&mut self.digits))
+    }
 }
 
 /// A profile's colour: the same name always gets the same one.
@@ -822,7 +868,7 @@ impl App {
     fn load_home(&mut self) {
         let (api, nav) = (self.api.clone(), self.nav_gen);
         spawn(async move { api.home().await }, move |app, r| match r {
-            _ if app.nav_gen != nav || !matches!(app.page, Page::Home) => {} // you've moved on
+            _ if app.nav_gen != nav || !matches!(app.page, Page::Home) || app.ui.get_page() == "login" => {} // you've moved on
             Ok(shelves) => app.show_home(shelves),
             Err(e) => app.status(format!("Couldn't load home: {e:#}")),
         });
@@ -1329,10 +1375,11 @@ impl App {
         self.render_detail();
         // library lists don't carry the description and genres: fetch the full item, and the
         // cast, similar titles and trailers
-        let (api, want) = (self.api.clone(), id.clone());
+        let (api, want, uid) = (self.api.clone(), id.clone(), self.api.cfg.user_id.clone());
         spawn(async move { tokio::join!(api.get_item(&want), api.extras(&want)) }, move |app, (full, extras)| {
             if let Page::Detail { item, extras: ex, .. } = &mut app.page
                 && item.id == id
+                && app.api.cfg.user_id == uid
             {
                 if let Ok(full) = full {
                     *item = full;
@@ -1839,28 +1886,19 @@ impl App {
     /// Back with nothing typed cancels.
     fn pin_key(&mut self, k: &str) -> bool {
         let Some(p) = self.pin.as_mut() else { return false };
-        match k {
-            "up" => p.cur = (p.cur + 1) % 10,
-            "down" => p.cur = (p.cur + 9) % 10,
-            "ok" | "right" => p.digits.push(char::from(b'0' + p.cur)),
-            d if d.len() == 1 && d.as_bytes()[0].is_ascii_digit() => p.digits.push_str(d),
-            "left" | "back" | "del" if !p.digits.is_empty() => {
-                p.digits.pop();
-            }
-            "back" | "home" => {
+        let typed = match p.press(k) {
+            PinStep::Cancel => {
                 self.close_pin();
                 return true;
             }
-            _ => return true,
-        }
-        if p.digits.len() < 4 {
-            p.cur = 0;
-            self.ui.set_pin_error("".into());
-            self.render_pin();
-            return true;
-        }
-        let (mode, typed) = (p.mode.clone(), std::mem::take(&mut p.digits));
-        p.cur = 0;
+            PinStep::Typing => {
+                self.ui.set_pin_error("".into());
+                self.render_pin();
+                return true;
+            }
+            PinStep::Done(d) => d,
+        };
+        let mode = p.mode.clone();
         match mode {
             PinMode::Unlock(i) => {
                 let ok = self.api.cfg.accounts.get(i).is_some_and(|a| a.pin == a.pin_hash(&typed));
@@ -2865,15 +2903,14 @@ impl App {
                 Page::Grid { items, all, filter, sort, letters, rows, focus, row, .. } => {
                     fix(items);
                     fix(all);
-                    // a title that no longer matches the filter (unfavourited under Favourites,
-                    // watched under Not watched) leaves the page
-                    if items.iter().any(|it| !passes(it, filter)) {
+                    // titles join or leave the page as they start or stop matching the filter (favourited,
+                    // unfavourited, watched under Not watched)
+                    let (shown, f) = refilter(all, filter);
+                    let same = shown.len() == items.len() && shown.iter().all(|s| items.iter().any(|i| i.id == s.id));
+                    if !same {
                         let cur = items.get(*focus).map(|it| it.id.clone());
-                        items.retain(|it| passes(it, filter));
-                        if items.is_empty() {
-                            *items = all.clone();
-                            *filter = "all".into();
-                        }
+                        *items = shown;
+                        *filter = f;
                         *letters = sort_items(items, *sort);
                         rows.clear();
                         *row = 0;
@@ -3171,11 +3208,12 @@ impl App {
                 });
             }
             Page::Detail { item, .. } => {
-                let (api, id) = (self.api.clone(), item.id.clone());
+                let (api, id, uid) = (self.api.clone(), item.id.clone(), self.api.cfg.user_id.clone());
                 let want = id.clone();
                 spawn(async move { api.get_item(&want).await }, move |app, r| {
                     if let (Ok(fresh), Page::Detail { item, .. }) = (r, &mut app.page)
                         && item.id == id
+                        && app.api.cfg.user_id == uid
                     {
                         *item = fresh;
                         app.render_detail();
@@ -3410,6 +3448,7 @@ fn start(ui_weak: slint::Weak<AppWindow>) {
 }
 
 fn quick_connect(app: &mut App) {
+    app.nav_gen += 1; // pages still loading must not replace the sign-in screen
     app.ui.set_page("login".into());
     app.ui.set_server(app.api.cfg.server.clone().into());
     app.ui.set_login_code("".into());
@@ -3428,7 +3467,14 @@ fn quick_connect(app: &mut App) {
             let (code, secret) = api.quick_connect_start().await?;
             eprintln!("[login] quick connect code {code}");
             let code2 = code.clone();
-            let _ = slint::invoke_from_event_loop(move || with_app(|a| a.ui.set_login_code(code2.into())));
+            let _ = slint::invoke_from_event_loop(move || {
+                with_app(|a| {
+                    // a code asked for before Back (or before a newer code) is not shown
+                    if a.login_gen == gen_now {
+                        a.ui.set_login_code(code2.into())
+                    }
+                })
+            });
             for _ in 0..600 {
                 tokio::time::sleep(Duration::from_secs(1)).await;
                 if LOGIN_GEN.load(std::sync::atomic::Ordering::Relaxed) != gen_now {
@@ -3687,4 +3733,71 @@ fn main() -> anyhow::Result<()> {
     ui.show()?;
     slint::run_event_loop_until_quit()?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pad() -> PinPad {
+        PinPad { mode: PinMode::Set, digits: String::new(), cur: 0 }
+    }
+
+    fn press_all(p: &mut PinPad, keys: &str) -> PinStep {
+        let mut last = PinStep::Typing;
+        for k in keys.split_whitespace() {
+            last = p.press(k);
+        }
+        last
+    }
+
+    #[test]
+    fn pin_digits_chosen_with_the_arrows() {
+        let mut p = pad();
+        // 1, then 9 (down from 0), then 0, then 2
+        let step = press_all(&mut p, "up ok down ok ok up up ok");
+        assert_eq!(step, PinStep::Done("1902".into()));
+    }
+
+    #[test]
+    fn pin_typed_with_number_keys() {
+        let mut p = pad();
+        assert_eq!(press_all(&mut p, "char:4 char:3 char:2 char:1"), PinStep::Done("4321".into()));
+    }
+
+    #[test]
+    fn pin_left_deletes_and_back_on_empty_cancels() {
+        let mut p = pad();
+        assert_eq!(press_all(&mut p, "char:1 char:2 left delete"), PinStep::Typing);
+        assert!(p.digits.is_empty());
+        assert_eq!(p.press("back"), PinStep::Cancel);
+    }
+
+    fn item(id: &str, fav: bool) -> Item {
+        Item { id: id.into(), title: id.into(), favorite: fav, ..Default::default() }
+    }
+
+    #[test]
+    fn refilter_adds_titles_that_now_match_and_drops_the_rest() {
+        // Favourites filter shows a; b was favourited elsewhere, a was unfavourited
+        let all = vec![item("a", false), item("b", true), item("c", false)];
+        let (items, filter) = refilter(&all, "favorites");
+        assert_eq!(filter, "favorites");
+        assert_eq!(items.iter().map(|i| i.id.as_str()).collect::<Vec<_>>(), ["b"]);
+    }
+
+    #[test]
+    fn refilter_falls_back_to_everything_when_nothing_matches() {
+        let all = vec![item("a", false), item("b", false)];
+        let (items, filter) = refilter(&all, "favorites");
+        assert_eq!(filter, "all");
+        assert_eq!(items.len(), 2);
+    }
+
+    #[test]
+    fn pin_ignores_other_keys() {
+        let mut p = pad();
+        assert_eq!(press_all(&mut p, "char:a menu pageup"), PinStep::Typing);
+        assert!(p.digits.is_empty());
+    }
 }

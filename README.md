@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/icon.svg" alt="" width="112">
+
 # Couchfin
 
 **A fast Jellyfin client for the TV that you drive with a remote, built for the Raspberry Pi.**

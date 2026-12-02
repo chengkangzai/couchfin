@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Couchfin — Finback</title>
+  <desc id="desc">A lavender and blue sofa with a sweeping dorsal fin rising from its back, on a midnight tile.</desc>
+  <defs>
+    <linearGradient id="back" x1="155" y1="134" x2="357" y2="291" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#C8ADFF"/><stop offset="1" stop-color="#7D88FF"/>
+    </linearGradient>
+    <linearGradient id="seat" x1="111" y1="236" x2="393" y2="359" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#A396FF"/><stop offset="1" stop-color="#68D8F3"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#11172D"/>
+  <path d="M148 272V216Q148 188 176 188H216Q255 142 318 112Q298 158 311 188H336Q364 188 364 216V272Z" fill="url(#back)"/>
+  <path d="M122 226Q96 226 96 252V310Q96 362 148 362H364Q416 362 416 310V252Q416 226 390 226Q364 226 364 252V296H148V252Q148 226 122 226Z" fill="url(#seat)"/>
+  <path d="M146 362H182V386H158Q146 386 146 374ZM330 362H366V374Q366 386 354 386H330Z" fill="#68D8F3"/>
+</svg>

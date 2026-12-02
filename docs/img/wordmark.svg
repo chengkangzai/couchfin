@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="320" viewBox="0 0 1080 320" role="img" aria-labelledby="title desc">
+  <title id="title">Couchfin — Finback wordmark</title>
+  <desc id="desc">The Finback app icon beside custom rounded Couchfin lettering in pale lavender. Transparent surrounding canvas, designed for dark backgrounds.</desc>
+  <defs>
+    <linearGradient id="back" x1="155" y1="134" x2="357" y2="291" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#C8ADFF"/><stop offset="1" stop-color="#7D88FF"/>
+    </linearGradient>
+    <linearGradient id="seat" x1="111" y1="236" x2="393" y2="359" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#A396FF"/><stop offset="1" stop-color="#68D8F3"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(48 48) scale(.4375)">
+    <rect width="512" height="512" rx="112" fill="#11172D"/>
+    <path d="M148 272V216Q148 188 176 188H216Q255 142 318 112Q298 158 311 188H336Q364 188 364 216V272Z" fill="url(#back)"/>
+    <path d="M122 226Q96 226 96 252V310Q96 362 148 362H364Q416 362 416 310V252Q416 226 390 226Q364 226 364 252V296H148V252Q148 226 122 226Z" fill="url(#seat)"/>
+    <path d="M146 362H182V386H158Q146 386 146 374ZM330 362H366V374Q366 386 354 386H330Z" fill="#68D8F3"/>
+  </g>
+  <!-- Custom vector lettering: C o u c h f i n. No font dependency. -->
+  <g fill="none" stroke="#F0EEFF" stroke-width="18" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M413 119C399 104 375 103 358 115C339 129 337 151 337 160C337 184 346 204 366 212C382 219 402 215 415 202"/>
+    <path d="M480 140C458 140 446 155 446 177C446 200 458 215 480 215C502 215 514 200 514 177C514 155 502 140 480 140Z"/>
+    <path d="M548 142V183Q548 215 578 215Q608 215 608 183V142M608 184V213"/>
+    <path d="M704 149C694 140 681 138 669 142C650 148 642 163 642 178C642 200 657 215 678 215Q693 215 704 205"/>
+    <path d="M741 106V213M741 174Q741 140 771 140Q801 140 801 173V213"/>
+    <path d="M846 213V133Q846 107 871 107H883M831 146H878"/>
+    <path d="M916 146V213"/>
+    <path d="M957 213V142M957 174Q957 140 987 140Q1017 140 1017 173V213"/>
+  </g>
+  <circle cx="916" cy="112" r="11" fill="#F0EEFF"/>
+</svg>

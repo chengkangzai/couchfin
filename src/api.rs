@@ -30,6 +30,16 @@ pub struct Config {
     /// Ordered audio language preferences. Empty = the Jellyfin user's audio language setting.
     #[serde(default, rename = "audioPrefs", skip_serializing_if = "Vec::is_empty")]
     pub audio_prefs: Vec<String>,
+    /// Extra apps shown in an "Apps" row on the home screen (for kiosk setups).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub apps: Vec<AppLauncher>,
+}
+
+/// An entry in the home screen's "Apps" row: `command` runs with `sh -c` when chosen.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct AppLauncher {
+    pub name: String,
+    pub command: String,
 }
 
 impl Config {
@@ -366,6 +376,21 @@ impl Jellyfin {
         )
         .await;
         shelves.push(Shelf { title: "Libraries".into(), wide: true, items: views_v });
+        if !self.cfg.apps.is_empty() {
+            let apps = self
+                .cfg
+                .apps
+                .iter()
+                .enumerate()
+                .map(|(n, a)| Item {
+                    id: n.to_string(),
+                    kind: "App".into(),
+                    title: a.name.clone(),
+                    ..Default::default()
+                })
+                .collect();
+            shelves.push(Shelf { title: "Apps".into(), wide: true, items: apps });
+        }
         for l in latest.into_iter().flatten() {
             if !l.items.is_empty() {
                 shelves.push(l);

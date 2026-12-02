@@ -147,7 +147,11 @@ sign-in itself; you only edit the file to change track preferences:
   // profile's "preferred subtitle language".
   "subtitlePrefs": ["en"],
   // Audio languages, in order of preference. Leave it out to use your Jellyfin profile's setting.
-  "audioPrefs": ["ja", "en"]
+  "audioPrefs": ["ja", "en"],
+  // Optional "Apps" row on the home screen, for kiosk setups. Each command runs with sh -c.
+  "apps": [
+    { "name": "Kodi", "command": "touch /tmp/want-kodi; swaymsg exit" }
+  ]
 }
 ```
 

@@ -428,7 +428,22 @@ impl App {
                 });
             }
             "Episode" | "Movie" | "Video" | "MusicVideo" => self.open_chooser(it),
+            "App" => self.launch_app(&it),
             _ => self.open_grid(it), // libraries, collections, folders
+        }
+    }
+
+    /// Runs a configured app (`apps` in config.json). Couchfin keeps running; kiosk setups
+    /// usually make the command end the session so the app can take over the screen.
+    fn launch_app(&mut self, it: &Item) {
+        let Some(app) = it.id.parse::<usize>().ok().and_then(|n| self.api.cfg.apps.get(n)) else { return };
+        eprintln!("[apps] {}: {}", app.name, app.command);
+        match std::process::Command::new("sh").arg("-c").arg(&app.command).spawn() {
+            Ok(mut child) => {
+                std::thread::spawn(move || child.wait()); // reap it, no zombie
+                self.status(format!("Opening {}…", app.name))
+            }
+            Err(e) => self.status(format!("Couldn't open {}: {e}", app.name)),
         }
     }
 

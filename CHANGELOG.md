@@ -4,6 +4,13 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Optional "Apps" row on the home screen (`apps` in config.json): launch other programs,
+  for example to hand the TV over to Kodi or a YouTube app in a kiosk setup
+
 ## [0.2.0] - 2026-12-02
 
 ### Added

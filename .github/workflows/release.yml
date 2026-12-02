@@ -20,7 +20,7 @@ jobs:
     # Build on Debian bookworm so the binary runs on Raspberry Pi OS bookworm (glibc 2.36) and newer.
     container: debian:bookworm
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: apt-get update && apt-get install -y curl build-essential pkg-config libfontconfig-dev libxkbcommon-dev libasound2-dev
       - run: curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
       - run: |

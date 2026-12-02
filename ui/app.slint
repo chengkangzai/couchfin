@@ -1432,6 +1432,25 @@ export component AppWindow inherits Window {
                 }
             }
         }
+        // the show's options, under the seasons
+        Rectangle {
+            x: Theme.margin;
+            y: 76px + min(root.seasons.length, 9) * 52px + 8px;
+            width: 230px;
+            height: 46px;
+            border-radius: 23px;
+            background: root.series-pane == 2 ? Theme.accent : #ffffff14;
+            border-width: root.series-pane == 2 ? 3px : 0px;
+            border-color: white;
+            Text {
+                text: "Show options";
+                color: root.series-pane == 2 ? white : Theme.dim;
+                font-size: 17px * Theme.scale;
+                font-weight: root.series-pane == 2 ? 700 : 500;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
         // episodes list
         Flickable {
             x: Theme.margin + 250px;

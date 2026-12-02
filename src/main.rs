@@ -2322,6 +2322,19 @@ impl App {
                 *season += 1;
                 self.season_changed();
             }
+            // under the seasons: the show's options (favourite, mark watched)
+            (0, "down") => {
+                *pane = 2;
+                self.ui.set_series_pane(2);
+            }
+            (2, "up" | "back") => {
+                *pane = 0;
+                self.ui.set_series_pane(0);
+            }
+            (2, "ok") => {
+                return self.open_focused_menu();
+            }
+            (2, _) => {}
             (0, "right" | "ok") if !eps.is_empty() => {
                 *pane = 1;
                 self.ui.set_series_pane(1);
@@ -2446,7 +2459,7 @@ impl App {
                 Some((items.get(*focus)?.clone(), From { continue_row: false, history: key == "history" }))
             }
             Page::Search { results, area: 1, res, .. } => Some((results.get(*res)?.clone(), From::default())),
-            Page::Series { series, pane: 0, .. } => Some((series.clone(), From::default())),
+            Page::Series { series, pane: 0 | 2, .. } => Some((series.clone(), From::default())),
             Page::Series { eps, ep, pane: 1, .. } => Some((eps.get(*ep)?.clone(), From::default())),
             Page::Detail { item, .. } => Some((item.clone(), From::default())),
             _ => None,

@@ -96,6 +96,8 @@ heavy lifting to the Pi's video hardware through mpv.
 - **Subtitles you can switch while the video plays**: press ↑ for a large on-screen menu
   (↓ for audio). External subtitle files get readable names (`中文`, `English · SDH`,
   `Study · 日本語`) instead of file names
+- **Up next**: when the end credits start, a card counts down to the next episode (Play now,
+  or Cancel to watch the credits); both the card and autoplay can be switched off
 - **Each show remembers its subtitle**: switch once during an episode, and the next episodes
   start with the same one
 - **A control bar** on OK during playback: play/pause, seek, subtitles, audio, next episode.

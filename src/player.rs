@@ -113,6 +113,7 @@ pub fn input_conf(keys: &PlayerKeys) -> String {
     conf
 }
 
+#[derive(Default)]
 pub struct Outcome {
     pub ended: bool,
     /// The viewer chose "Next episode" in the control bar.
@@ -121,7 +122,12 @@ pub struct Outcome {
     pub sub_style: Option<(f32, i32)>,
     /// The subtitle the viewer switched to while watching, if they did.
     pub sub_pick: Option<SubPick>,
+    /// Cancel was chosen on the "Up next" card: don't start the next episode by itself.
+    pub autoplay_cancelled: bool,
 }
+
+/// Seconds the "Up next" card counts down (in playback time) before the next episode starts.
+pub const UP_NEXT_SECS: u32 = 10;
 
 /// Called with "move" / "select" / "back" when the control bar wants an interface sound.
 pub type SoundHook = std::sync::Arc<dyn Fn(&str) + Send + Sync>;
@@ -427,6 +433,7 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
     let mut next_requested = false;
     let mut sub_style = None;
     let mut sub_pick = None;
+    let mut autoplay_cancelled = false;
     if let Some(stream) = stream {
         let (r, w) = stream.into_split();
         let mut ipc = Ipc { w, next: 0, broken: false };
@@ -517,6 +524,7 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
                     ev["args"].as_array().map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
                 match args.as_slice() {
                     ["couchfin-sound", name] => sound(name),
+                    ["couchfin-no-autoplay"] => autoplay_cancelled = true,
                     ["couchfin-next"] => {
                         next_requested = true;
                         ipc.cmd(json!(["quit"])).await;
@@ -539,6 +547,18 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
                 subs_added = true;
                 if let Some(label) = &next {
                     ipc.cmd(json!(["script-message-to", "couchfin", "set-next", label])).await;
+                    // the Up next card: on/off, whether it counts down, and for how long
+                    let (on, auto) = (api.cfg.up_next as u8, api.cfg.autoplay as u8);
+                    let secs = UP_NEXT_SECS.to_string();
+                    ipc.cmd(json!([
+                        "script-message-to",
+                        "couchfin",
+                        "set-upnext",
+                        on.to_string(),
+                        auto.to_string(),
+                        secs
+                    ]))
+                    .await;
                 }
                 if !p.segments.is_empty() {
                     let segs = serde_json::to_string(&p.segments).unwrap_or_default();
@@ -612,7 +632,7 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
     }
     let report_pos = if ended && p.runtime_sec > 0.0 { p.runtime_sec } else { pos };
     api.report("stop", &p, report_pos, false).await;
-    Ok(Outcome { ended: ended && !next_requested, next_requested, sub_style, sub_pick })
+    Ok(Outcome { ended: ended && !next_requested, next_requested, sub_style, sub_pick, autoplay_cancelled })
 }
 
 /// Writes seek preview picture `n` as raw BGRA (what mpv's overlay-add reads) and returns the
@@ -848,7 +868,8 @@ mod tests {
     }
 
     /// Real mpv: change the subtitle during one "episode", then check the next one starts with
-    /// it. Needs mpv and ffmpeg: `cargo test -- --ignored real_mpv`.
+    /// it. Needs mpv and ffmpeg:
+    /// `cargo test -- --ignored real_mpv --test-threads=1` (the real-mpv tests share one socket).
     #[tokio::test(flavor = "multi_thread")]
     #[ignore]
     async fn real_mpv_remembers_a_changed_subtitle() {
@@ -897,6 +918,48 @@ mod tests {
         let out = run.await.unwrap().unwrap();
         assert_eq!(sid["data"], 2, "{sid}");
         assert_eq!(out.sub_pick, None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Real mpv: the Up next card appears when the credits start and plays the next episode
+    /// when its countdown ends; Back on the card cancels autoplay. Needs mpv and ffmpeg.
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore]
+    async fn real_mpv_up_next_card() {
+        let dir = std::env::temp_dir().join(format!("couchfin-upnext-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let video = dir.join("ep.mkv");
+        let ok = std::process::Command::new("ffmpeg")
+            .args(["-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=duration=20:size=320x240:rate=10"])
+            .args(["-c:v", "libx264"])
+            .arg(&video)
+            .status()
+            .unwrap();
+        assert!(ok.success());
+        unsafe { std::env::set_var("COUCHFIN_MPV_ARGS", "--vo=null --ao=null") };
+        let api = Jellyfin::new(crate::api::Config { server: "http://127.0.0.1:9".into(), ..Default::default() });
+        let mut p = Playback::web(String::new(), video.display().to_string());
+        p.web = false;
+        p.runtime_sec = 20.0;
+        p.segments = vec![crate::api::Segment { kind: "Outro".into(), start: 3.0, end: 20.0 }];
+        let quiet: SoundHook = std::sync::Arc::new(|_: &str| {});
+        let next = Some("Episode 2".to_string());
+
+        // the card appears at 3 s and counts down 10 s: the next episode is asked for at ~13 s
+        let t0 = Instant::now();
+        let out = play(api.clone(), p.clone(), 0.0, next.clone(), quiet.clone()).await.unwrap();
+        assert!(out.next_requested, "autoplay from the card");
+        assert!(t0.elapsed() < Duration::from_secs(18), "before the video's end: {:?}", t0.elapsed());
+        assert!(!out.autoplay_cancelled);
+
+        // Back on the card: the video plays to its end, and autoplay is off for this time
+        let sock = run_dir().unwrap().join("mpv.sock");
+        let run = tokio::spawn(play(api.clone(), p.clone(), 0.0, next, quiet));
+        tokio::time::sleep(Duration::from_secs(6)).await;
+        mpv_cmd(&sock, json!(["keypress", "BS"])).await;
+        let out = run.await.unwrap().unwrap();
+        assert!(out.autoplay_cancelled);
+        assert!(!out.next_requested);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

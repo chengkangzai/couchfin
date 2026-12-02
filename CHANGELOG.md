@@ -8,6 +8,9 @@ All notable changes are listed here. The format follows
 
 ### Added
 
+- Up next: when an episode's end credits start (or 30 s before the end, without credit
+  markers), a card counts down to the next episode, with Play now and Cancel. Settings →
+  Playback has switches for the card and for autoplay
 - A show remembers the subtitle you switch to while watching (or turning subtitles off) and
   starts its next episodes with it, even when their tracks are in another order
 - Hooks: shell commands run when a video starts, when the screensaver starts and when it

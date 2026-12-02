@@ -64,6 +64,12 @@ pub struct Config {
     /// Profiles: a button on Home to switch between saved users (Settings → Account).
     #[serde(default)]
     pub profiles: bool,
+    /// "Up next" card during an episode's end credits, counting down to the next episode.
+    #[serde(default = "yes", rename = "upNext")]
+    pub up_next: bool,
+    /// The next episode starts by itself (after the credits countdown, or when one ends).
+    #[serde(default = "yes")]
+    pub autoplay: bool,
     /// The subtitle chosen during a show's episode, by series id: used for its next episodes.
     #[serde(default, rename = "seriesSubtitles", skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub series_subs: std::collections::BTreeMap<String, SubPick>,

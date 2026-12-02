@@ -506,6 +506,8 @@ enum SettingId {
     SecondSub,
     Screensaver,
     SwitchUser,
+    UpNext,
+    Autoplay,
     Profiles,
     Pin,
     Size,
@@ -1671,6 +1673,18 @@ impl App {
                     CONVERSIONS.iter().find(|m| m.0 == c.server_conversion).map_or("Automatic", |m| m.1).into(),
                     "Automatic: the server converts only videos this device can't play smoothly by itself.",
                 ),
+                (
+                    SettingId::UpNext,
+                    "Up next during credits",
+                    on(c.up_next),
+                    "When an episode's end credits start, a card shows the next episode, with Play now and Cancel.",
+                ),
+                (
+                    SettingId::Autoplay,
+                    "Autoplay next episode",
+                    on(c.autoplay),
+                    "The next episode starts by itself after a short countdown. Cancel stops it for that time.",
+                ),
             ],
             1 => vec![
                 (SettingId::Sounds, "Interface sounds", on(c.sounds), "Soft clicks when you move, select and go back."),
@@ -1772,7 +1786,7 @@ impl App {
                     label: (*l).into(),
                     value: v.clone().into(),
                     kind: match id {
-                        SettingId::Sounds | SettingId::Profiles => "toggle",
+                        SettingId::Sounds | SettingId::Profiles | SettingId::UpNext | SettingId::Autoplay => "toggle",
                         SettingId::SignOut => "action",
                         SettingId::Info => "info",
                         _ => "choice",
@@ -2120,6 +2134,16 @@ impl App {
             "ok" => match id {
                 SettingId::Sounds => {
                     self.api.cfg.sounds = !self.api.cfg.sounds;
+                    self.after_setting_change();
+                    return true;
+                }
+                SettingId::UpNext => {
+                    self.api.cfg.up_next = !self.api.cfg.up_next;
+                    self.after_setting_change();
+                    return true;
+                }
+                SettingId::Autoplay => {
+                    self.api.cfg.autoplay = !self.api.cfg.autoplay;
                     self.after_setting_change();
                     return true;
                 }
@@ -3252,27 +3276,35 @@ impl App {
                 }
                 match r {
                     Ok((out, next)) => {
-                        if let Some((scale, pos)) = out.sub_style {
-                            app.api.cfg.sub_scale = scale;
-                            app.api.cfg.sub_pos = pos;
-                            app.save_cfg();
-                        }
-                        if let Some(pick) = out.sub_pick.filter(|_| !sid2.is_empty()) {
+                        if let Some(pick) = out.sub_pick.clone().filter(|_| !sid2.is_empty()) {
                             eprintln!("[player] remembering subtitle {pick:?} for series {sid2}");
                             app.api.cfg.series_subs.insert(sid2.clone(), pick);
                             app.save_cfg();
                         }
-                        app.refresh_current();
-                        match next {
-                            Some(n) if out.next_requested => app.play(n, false),
-                            Some(n) => app.open_next_episode(n), // plays by itself after a countdown
-                            None => {}
-                        }
+                        app.after_playback(out, next);
                     }
                     Err(e) => app.status(format!("Playback failed: {e:#}")),
                 }
             },
         );
+    }
+
+    /// After a video: keep the subtitle style, refresh the page, and offer (or start) the next
+    /// episode: at once after "Play now", after a countdown if autoplay is on and wasn't
+    /// cancelled, otherwise just offered.
+    fn after_playback(&mut self, out: player::Outcome, next: Option<Item>) {
+        if let Some((scale, pos)) = out.sub_style {
+            self.api.cfg.sub_scale = scale;
+            self.api.cfg.sub_pos = pos;
+            self.save_cfg();
+        }
+        self.refresh_current();
+        match next {
+            Some(n) if out.next_requested => self.play(n, false),
+            Some(n) if self.api.cfg.autoplay && !out.autoplay_cancelled => self.open_next_episode(n),
+            Some(n) => self.open_chooser(n),
+            None => {}
+        }
     }
 
     /// Plays a web video (a YouTube trailer) through mpv and yt-dlp.
@@ -4010,6 +4042,51 @@ mod tests {
         a.saver = Some(Saver { items: vec![item("b", false)], next: 0, front_b: false });
         keys(&mut a, "ok");
         assert!(HOOKS_RUN.with(|h| h.borrow().is_empty()));
+    }
+
+    fn outcome(ended: bool, cancelled: bool) -> player::Outcome {
+        player::Outcome { ended, autoplay_cancelled: cancelled, ..Default::default() }
+    }
+
+    fn next_ep() -> Item {
+        Item { kind: "Episode".into(), ..item("e2", false) }
+    }
+
+    #[test]
+    fn after_an_episode_the_next_one_counts_down() {
+        let mut a = app(cfg(false));
+        a.after_playback(outcome(true, false), Some(next_ep()));
+        let ch = a.chooser.as_ref().expect("next episode offered");
+        assert_eq!(ch.item.id, "e2");
+        assert_eq!(ch.countdown, Some(AUTOPLAY_SECS));
+    }
+
+    #[test]
+    fn no_countdown_with_autoplay_off_or_after_cancel() {
+        let mut c = cfg(false);
+        c.autoplay = false;
+        let mut a = app(c);
+        a.after_playback(outcome(true, false), Some(next_ep()));
+        assert_eq!(a.chooser.as_ref().map(|c| c.countdown), Some(None), "offered, not started");
+        let mut a = app(cfg(false));
+        a.after_playback(outcome(true, true), Some(next_ep()));
+        assert_eq!(a.chooser.as_ref().map(|c| c.countdown), Some(None), "Cancel in Up next stops autoplay");
+    }
+
+    #[test]
+    fn play_now_starts_the_next_episode_at_once() {
+        let mut a = app(cfg(false));
+        let out = player::Outcome { next_requested: true, ..Default::default() };
+        a.after_playback(out, Some(next_ep()));
+        assert!(a.playing);
+        assert!(a.chooser.is_none());
+    }
+
+    #[test]
+    fn up_next_and_autoplay_are_playback_settings() {
+        let a = app(cfg(false));
+        let ids: Vec<_> = a.settings_rows(0).iter().map(|r| r.0).collect();
+        assert!(ids.contains(&SettingId::UpNext) && ids.contains(&SettingId::Autoplay));
     }
 
     #[test]

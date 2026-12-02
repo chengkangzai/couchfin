@@ -6,10 +6,12 @@
 -- Couchfin listens for the script messages it sends:
 --   couchfin-sound <move|select|back>   play an interface sound
 --   couchfin-next                       play the next episode now
+--   couchfin-no-autoplay                Cancel on the Up next card: no autoplay this time
 --   couchfin-thumb <n>                  wants seek preview picture n
 --   couchfin-sub-style <scale> <pos>    subtitle size and height were changed
 -- and tells it things with `script-message-to couchfin`:
 --   set-next <label>                    the next episode
+--   set-upnext <on> <autoplay> <secs>   the Up next card during the credits (1/0, 1/0, s)
 --   set-segments <json>                 [{kind, start, end}] parts that can be skipped
 --   set-trickplay <json>                {count, interval}: seek preview pictures exist
 --   thumb <n> <file> <w> <h>            preview picture n is ready (raw BGRA)
@@ -51,6 +53,15 @@ local dismissed = {}
 local skip_timer = nil
 -- the Skip button (and its hold on OK) goes away after this long, so OK opens the bar again
 local SKIP_SHOWN_FOR = 10
+-- the Up next card: shown when the credits start (or near the end without credit markers)
+local upnext = { on = false, autoplay = true, secs = 10 }
+local card = nil          -- {from = playback time it appeared, focus = 1 Play now | 2 Cancel}
+local card_cancelled = false
+local card_bound = false
+local card_overlay = mp.create_osd_overlay("ass-events")
+card_overlay.res_x, card_overlay.res_y = W, H
+-- without credit markers, the card comes this long before the end
+local UP_NEXT_BEFORE_END = 30
 
 -- titles are plain text: make sure "{", "\\" etc. aren't read as overlay formatting
 local function esc(str)
@@ -412,7 +423,8 @@ local function update_skip(force)
     if t then
         for i, seg in ipairs(segments) do
             -- not in the last second, so a skip never lands just before the end of the part
-            if not dismissed[i] and SKIP_LABEL[seg.kind] and t >= seg.start and t < seg["end"] - 1 then
+            local card_does_it = seg.kind == "Outro" and next_label and upnext.on
+            if not dismissed[i] and not card_does_it and SKIP_LABEL[seg.kind] and t >= seg.start and t < seg["end"] - 1 then
                 found = i
                 break
             end
@@ -433,6 +445,117 @@ local function update_skip(force)
     set_skip_binding(found ~= nil and not is_open)
     draw_skip()
 end
+
+-- ---------------------------------------------------------------- Up next card
+-- When the end credits start: "Up next <episode>", counting down (in playback time, so a
+-- pause stops it) to the next episode, with Play now and Cancel. ◀ ▶ choose, OK presses,
+-- Back cancels. Cancel lets the credits play and stops autoplay for this episode.
+
+local function card_starts_at()
+    for _, seg in ipairs(segments) do
+        if seg.kind == "Outro" then return seg.start end
+    end
+    local dur = mp.get_property_number("duration", 0)
+    if dur > 5 * 60 then return dur - UP_NEXT_BEFORE_END end
+    return nil
+end
+
+local update_card -- forward declaration
+
+local function card_left(t)
+    return math.max(0, math.ceil(card.from + upnext.secs - t))
+end
+
+local function draw_card()
+    if not card or is_open then
+        card_overlay:remove()
+        return
+    end
+    local t = mp.get_property_number("time-pos", card.from)
+    local a = assdraw.ass_new()
+    local x1, y1 = W - 96, H - 110
+    local w, h = 640, 250
+    local x0, y0 = x1 - w, y1 - h
+    box(a, x0, y0, x1, y1, 26, "221B16", "10")
+    text(a, x0 + 40, y0 + 52, 4, 26, DIM, "Up next", false)
+    text(a, x0 + 40, y0 + 98, 4, 36, TEXT, esc(next_label or ""), true)
+    local labels = { upnext.autoplay and ("Play now (" .. card_left(t) .. ")") or "Play now", "Cancel" }
+    local bx = x0 + 40
+    for i, l in ipairs(labels) do
+        local bw = 70 + #l * 15
+        local sel = (i == card.focus)
+        box(a, bx, y0 + 150, bx + bw, y0 + 214, 32, sel and "FFFFFF" or "FFFFFF", sel and "00" or "D8")
+        text(a, bx + bw / 2, y0 + 182, 5, 30, sel and "17110D" or TEXT, l, sel)
+        bx = bx + bw + 24
+    end
+    card_overlay.data = a.text
+    card_overlay:update()
+end
+
+local function card_play()
+    sound("select")
+    card = nil
+    draw_card()
+    mp.commandv("script-message", "couchfin-next")
+end
+
+local function card_cancel()
+    sound("back")
+    card_cancelled = true
+    card = nil
+    mp.commandv("script-message", "couchfin-no-autoplay")
+    update_card(true)
+end
+
+local CARD_KEYS = {
+    LEFT = function() if card and card.focus ~= 1 then card.focus = 1; sound("move"); draw_card() end end,
+    RIGHT = function() if card and card.focus ~= 2 then card.focus = 2; sound("move"); draw_card() end end,
+    ENTER = function() if card and card.focus == 2 then card_cancel() else card_play() end end,
+    BS = card_cancel,
+    ESC = card_cancel,
+    GO_BACK = card_cancel,
+}
+CARD_KEYS.KP_ENTER = CARD_KEYS.ENTER
+
+local function set_card_binding(on)
+    if on == card_bound then return end
+    card_bound = on
+    for k, fn in pairs(CARD_KEYS) do
+        if on then
+            mp.add_forced_key_binding(k, "couchfin-card-" .. k, fn)
+        else
+            mp.remove_key_binding("couchfin-card-" .. k)
+        end
+    end
+end
+
+update_card = function(force)
+    local t = mp.get_property_number("time-pos")
+    local want = upnext.on and next_label and not card_cancelled and t ~= nil
+    local at = want and card_starts_at()
+    if want and at and t >= at then
+        if not card then
+            card = { from = t, focus = 1 }
+            sound("move")
+        elseif upnext.autoplay and card_left(t) <= 0 then
+            card_play()
+            return
+        end
+    elseif card and (not want or (at and t < at - 1)) then
+        card = nil -- seeked back before the credits, or switched off
+    elseif not force then
+        return
+    end
+    set_card_binding(card ~= nil and not is_open)
+    draw_card()
+end
+
+mp.register_script_message("set-upnext", function(on, auto, secs)
+    upnext.on = (on == "1")
+    upnext.autoplay = (auto == "1")
+    upnext.secs = tonumber(secs) or 10
+    update_card(true)
+end)
 
 -- ---------------------------------------------------------------- keys
 local close -- forward declaration
@@ -622,6 +745,7 @@ close = function(silent)
     if hide_timer then hide_timer:kill() end
     render()
     update_skip(true)
+    update_card(true)
 end
 
 local function open()
@@ -632,6 +756,8 @@ local function open()
     sound("select")
     set_skip_binding(false)
     skip_overlay:remove()
+    set_card_binding(false)
+    card_overlay:remove()
     for k, fn in pairs(KEYS) do
         mp.add_forced_key_binding(k, "couchfin-bar-" .. k, fn, { repeatable = (k == "LEFT" or k == "RIGHT") })
     end
@@ -669,6 +795,7 @@ end)
 
 mp.observe_property("time-pos", "number", function()
     if #segments > 0 then update_skip() end
+    if upnext.on and next_label then update_card() end
 end)
 
 mp.observe_property("pause", "bool", function(_, paused)

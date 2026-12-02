@@ -1065,8 +1065,18 @@ impl App {
     }
 
     fn home_key(&mut self, k: &str) -> bool {
-        if self.shelves.is_empty() {
-            return false;
+        // no rows (the home request failed, or this user has nothing yet): the header still
+        // works, and OK on nothing tries again
+        if self.shelves.is_empty() && self.header_focus.is_none() {
+            match k {
+                "up" => {
+                    self.header_focus = Some(0);
+                    self.ui.set_header_focus(0);
+                }
+                "ok" => self.load_home(),
+                _ => {}
+            }
+            return true;
         }
         if let Some(h) = self.header_focus {
             let nh = match k {
@@ -1994,8 +2004,9 @@ impl App {
                         a.pin = a.pin_hash(&typed);
                     }
                     self.close_pin();
-                    self.save_cfg();
-                    self.status("PIN set: it is asked before switching to this profile");
+                    if self.save_cfg() {
+                        self.status("PIN set: it is asked before switching to this profile");
+                    }
                     self.render_settings();
                     return true;
                 }
@@ -2010,7 +2021,14 @@ impl App {
         self.stack.clear();
         self.nav_gen += 1;
         self.page = Page::Home;
-        self.shelves.clear();
+        // nothing of the previous user stays on screen while the new home loads
+        self.show_home(vec![]);
+        self.ui.set_hero_title("".into());
+        self.ui.set_hero_subtitle("".into());
+        self.ui.set_hero_meta("".into());
+        self.ui.set_hero_overview("".into());
+        self.ui.set_hero_has_backdrop(false);
+        self.hero_url.clear();
         self.focus_row = 0;
         self.header_focus = None;
         self.ui.set_header_focus(-1);
@@ -2589,9 +2607,14 @@ impl App {
         true
     }
 
-    fn save_cfg(&mut self) {
-        if let Err(e) = self.api.cfg.save() {
-            self.status(format!("Couldn't save: {e:#}"));
+    /// Saves the config; false (and a message on screen) if it couldn't be written.
+    fn save_cfg(&mut self) -> bool {
+        match self.api.cfg.save() {
+            Ok(()) => true,
+            Err(e) => {
+                self.status(format!("Couldn't save: {e:#}"));
+                false
+            }
         }
     }
 
@@ -2970,7 +2993,9 @@ impl App {
                     // titles join or leave the page as they start or stop matching the filter (favourited,
                     // unfavourited, watched under Not watched)
                     let (shown, f) = refilter(all, filter);
-                    let same = shown.len() == items.len() && shown.iter().all(|s| items.iter().any(|i| i.id == s.id));
+                    let now: std::collections::HashSet<&str> = items.iter().map(|i| i.id.as_str()).collect();
+                    let same =
+                        f == *filter && shown.len() == now.len() && shown.iter().all(|s| now.contains(s.id.as_str()));
                     if !same {
                         let cur = items.get(*focus).map(|it| it.id.clone());
                         *items = shown;
@@ -3409,6 +3434,14 @@ impl App {
         if self.chooser.is_some() {
             return self.chooser_key(k);
         }
+        if k == "home" && !matches!(self.page, Page::Home) {
+            self.stack.clear();
+            self.nav_gen += 1; // a page still loading must not open over Home
+            self.page = Page::Home;
+            self.ui.set_page("home".into());
+            self.load_home();
+            return true;
+        }
         // settings handles Back itself (options pane -> category list)
         if matches!(self.page, Page::Settings { pane: 1 | 2, .. }) {
             return self.settings_key(k);
@@ -3421,13 +3454,6 @@ impl App {
         }
         if matches!(self.page, Page::Settings { .. }) {
             return self.settings_key(k);
-        }
-        if k == "home" && !matches!(self.page, Page::Home) {
-            self.stack.clear();
-            self.page = Page::Home;
-            self.ui.set_page("home".into());
-            self.load_home();
-            return true;
         }
         if matches!(k, "menu" | "info") {
             return self.open_focused_menu();
@@ -3832,8 +3858,12 @@ mod tests {
     fn setting_a_pin_needs_it_twice() {
         let mut a = app(cfg(true));
         a.open_pin(PinMode::Set, String::new());
-        keys(&mut a, "char:4 char:4 char:4 char:4 char:5 char:5 char:5 char:5");
+        let stored = |a: &App| a.api.cfg.accounts.iter().find(|x| x.user_id == "ck").unwrap().pin.clone();
+        keys(&mut a, "char:4 char:4 char:4 char:4");
+        assert!(stored(&a).is_empty(), "nothing saved after the first entry");
+        keys(&mut a, "char:5 char:5 char:5 char:5");
         assert!(a.pin.is_some(), "different second PIN: start again");
+        assert!(stored(&a).is_empty(), "nothing saved after a mismatch");
         keys(&mut a, "char:4 char:4 char:4 char:4 char:4 char:4 char:4 char:4");
         assert!(a.pin.is_none());
         let me = a.api.cfg.accounts.iter().find(|x| x.user_id == "ck").unwrap();
@@ -3888,6 +3918,46 @@ mod tests {
     }
 
     #[test]
+    fn unfavouriting_the_only_favourite_drops_the_filter() {
+        let mut a = app(cfg(false));
+        grid(&mut a, vec![item("a", true)], "favorites");
+        a.patch_item("a", |i| i.favorite = false);
+        assert!(matches!(&a.page, Page::Grid { filter, .. } if filter == "all"));
+        assert_eq!(shown_ids(&a), ["a"]);
+    }
+
+    #[test]
+    fn header_still_works_when_home_failed_to_load() {
+        let mut a = app(cfg(true));
+        a.show_home(vec![]); // e.g. the new profile's home request failed
+        keys(&mut a, "up right right");
+        assert_eq!(a.header_focus, Some(2));
+        keys(&mut a, "ok");
+        assert!(matches!(a.page, Page::Settings { .. }), "Settings reachable");
+    }
+
+    #[test]
+    fn home_key_leaves_settings() {
+        let mut a = app(cfg(false));
+        keys(&mut a, "up right right ok");
+        assert!(matches!(a.page, Page::Settings { .. }));
+        keys(&mut a, "right home");
+        assert!(matches!(a.page, Page::Home));
+        let mut a = app(cfg(false));
+        keys(&mut a, "up right right ok home");
+        assert!(matches!(a.page, Page::Home));
+    }
+
+    #[test]
+    fn switching_profile_clears_the_old_profiles_rows() {
+        let mut a = app(cfg(true));
+        assert!(a.shelves_model.row_count() > 0);
+        a.switch_user(2);
+        assert_eq!(a.shelves_model.row_count(), 0, "no rows of the previous profile on screen");
+        assert_eq!(a.ui.get_hero_title(), "");
+    }
+
+    #[test]
     fn ok_on_any_episode_opens_its_menu() {
         let mut a = app(cfg(false));
         let ep = Item { kind: "Episode".into(), ..item("e1", false) };
@@ -3910,7 +3980,9 @@ mod tests {
         let extras = api::Extras { similar: vec![item("other", false)], ..Default::default() };
         a.page =
             Page::Detail { item: item("movie", false), focus: 0, extras: Rc::new(extras), zone: 2, cast: 0, sim: 0 };
-        assert_eq!(a.focused_item().map(|f| f.0.id), Some("other".into()));
+        keys(&mut a, "menu");
+        assert_eq!(a.chooser.as_ref().map(|c| c.item.id.as_str()), Some("other"), "the menu is for the recommendation");
+        a.close_chooser();
         a.page = Page::Detail { item: item("movie", false), focus: 0, extras: Rc::default(), zone: 1, cast: 0, sim: 0 };
         assert!(a.focused_item().is_none(), "no title menu on a person");
     }

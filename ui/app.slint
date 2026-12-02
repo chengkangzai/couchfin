@@ -400,12 +400,13 @@ export component AppWindow inherits Window {
     in property <int> grid-cols: 6;
     in property <string> grid-view: "grid"; // grid | list | showcase
     in property <string> grid-zone: "items"; // items | bar | rail
-    in property <int> grid-chip: -1;         // header button in focus: 0 Search, 1 Sort, 2-4 views
+    in property <int> grid-chip: -1;         // header button in focus: 0 Search, 1 Filter, 2 Sort, 3 View
+    in property <string> grid-filter;        // the Filter button's choice ("" = no Filter button)
     in property <string> grid-sort;          // "A–Z", "Newly added"…; "" = no Sort button
     in property <[string]> grid-letters;     // A–Z rail
     in property <int> grid-letter;           // rail letter of the focused item
     in property <string> search-title: "Search";
-    in property <int> grid-menu: -1;         // open dropdown: 1 Sort, 2 View
+    in property <int> grid-menu: -1;         // open dropdown: 1 Filter, 2 Sort, 3 View
     in property <[string]> grid-menu-items;
     in property <int> grid-menu-sel;         // highlighted option
     in property <int> grid-menu-cur;         // current choice (ticked)
@@ -637,7 +638,7 @@ export component AppWindow inherits Window {
         color: Theme.text;
         font-size: 24px * Theme.scale;
         font-weight: 700;
-        width: parent.width - 2 * Theme.margin - (root.page == "grid" ? 212px + 16px + 276px * Theme.scale + (root.grid-sort == "" ? 0px : 210px * Theme.scale + 8px) : root.page == "home" ? 1000px : 200px);
+        width: parent.width - 2 * Theme.margin - (root.page == "grid" ? 212px + 16px + 276px * Theme.scale + (root.grid-sort == "" ? 0px : 210px * Theme.scale + 8px) + (root.grid-filter == "" ? 0px : 190px * Theme.scale + 8px) : root.page == "home" ? 1000px : 200px);
         overflow: elide;
     }
     Text {
@@ -1077,7 +1078,9 @@ export component AppWindow inherits Window {
         property <length> search-w: search-t.preferred-width + 2 * pad;
         property <length> view-x: right - view-w;
         property <length> sort-x: view-x - (root.grid-sort == "" ? 0px : gap + sort-w);
-        property <length> search-x: sort-x - gap - search-w;
+        property <length> filter-w: root.grid-filter == "" ? 0px : filter-t.preferred-width + 2 * pad;
+        property <length> filter-x: sort-x - (root.grid-filter == "" ? 0px : gap + filter-w);
+        property <length> search-x: filter-x - gap - search-w;
         property <length> chip-h: 36px * Theme.scale;
         x: 0;
         y: 0;
@@ -1106,11 +1109,11 @@ export component AppWindow inherits Window {
             width: sort-w;
             height: chip-h;
             border-radius: chip-h / 2;
-            background: root.grid-zone == "bar" && root.grid-chip == 1 ? Theme.accent : #161b22d0;
+            background: root.grid-zone == "bar" && root.grid-chip == 2 ? Theme.accent : #161b22d0;
             sort-t := Text {
                 horizontal-alignment: center;
                 text: "Sort: " + root.grid-sort + "  ▾";
-                color: root.grid-zone == "bar" && root.grid-chip == 1 ? white : #c9d1d9;
+                color: root.grid-zone == "bar" && root.grid-chip == 2 ? white : #c9d1d9;
                 font-size: 15px * Theme.scale;
                 font-weight: 600;
                 vertical-alignment: center;
@@ -1122,11 +1125,29 @@ export component AppWindow inherits Window {
             width: view-w;
             height: chip-h;
             border-radius: chip-h / 2;
-            background: root.grid-zone == "bar" && root.grid-chip == 2 ? Theme.accent : #161b22d0;
+            background: root.grid-zone == "bar" && root.grid-chip == 3 ? Theme.accent : #161b22d0;
             view-t := Text {
                 horizontal-alignment: center;
                 text: "View: " + (root.grid-view == "grid" ? "Grid" : root.grid-view == "list" ? "List" : "Showcase") + "  ▾";
-                color: root.grid-zone == "bar" && root.grid-chip == 2 ? white : #c9d1d9;
+                color: root.grid-zone == "bar" && root.grid-chip == 3 ? white : #c9d1d9;
+                font-size: 15px * Theme.scale;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+        }
+        Rectangle {
+            visible: root.grid-filter != "";
+            x: filter-x;
+            y: 16px;
+            width: filter-w;
+            height: chip-h;
+            border-radius: chip-h / 2;
+            // a filter that hides titles is shown in the accent colour, so it isn't forgotten
+            background: root.grid-zone == "bar" && root.grid-chip == 1 ? Theme.accent : root.grid-filter != "All" ? #1f6feb60 : #161b22d0;
+            filter-t := Text {
+                horizontal-alignment: center;
+                text: (root.grid-filter == "All" ? "Filter" : root.grid-filter) + "  ▾";
+                color: root.grid-zone == "bar" && root.grid-chip == 1 ? white : #c9d1d9;
                 font-size: 15px * Theme.scale;
                 font-weight: 600;
                 vertical-alignment: center;
@@ -1135,10 +1156,14 @@ export component AppWindow inherits Window {
         // the open dropdown, under its button
         if root.grid-menu >= 0: Rectangle {
             property <length> opt-h: 44px * Theme.scale;
-            x: root.grid-menu == 1 ? sort-x : view-x;
+            // long lists (genres) show 9 rows at a time and scroll with the highlight
+            property <int> shown: min(root.grid-menu-items.length, 9);
+            property <int> first: max(0, min(root.grid-menu-items.length - shown, root.grid-menu-sel - 4));
+            x: root.grid-menu == 1 ? filter-x : root.grid-menu == 2 ? sort-x : view-x;
             y: 16px + 36px * Theme.scale + 8px;
-            width: max(root.grid-menu == 1 ? sort-w : view-w, 200px * Theme.scale);
-            height: root.grid-menu-items.length * opt-h + 12px;
+            width: max(root.grid-menu == 1 ? filter-w : root.grid-menu == 2 ? sort-w : view-w, 220px * Theme.scale);
+            height: shown * opt-h + 12px;
+            clip: true;
             border-radius: 14px;
             background: #1c2330;
             border-width: 1px;
@@ -1147,7 +1172,8 @@ export component AppWindow inherits Window {
             drop-shadow-color: #000000a0;
             for o[j] in root.grid-menu-items: Rectangle {
                 x: 6px;
-                y: 6px + j * parent.opt-h;
+                y: 6px + (j - parent.first) * parent.opt-h;
+                visible: j >= parent.first && j < parent.first + parent.shown;
                 width: parent.width - 12px;
                 height: parent.opt-h;
                 border-radius: 10px;

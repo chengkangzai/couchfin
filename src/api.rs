@@ -235,6 +235,8 @@ pub struct Item {
     /// A landscape (16:9) picture for wide cards: the item's Thumb, else its backdrop.
     pub thumb: String,
     pub favorite: bool,
+    /// how much of a show has been watched, 0–100
+    pub played_pct: f32,
 }
 
 /// Someone in the cast or crew.
@@ -605,6 +607,7 @@ impl Jellyfin {
             genres,
             thumb,
             favorite: ud.get("IsFavorite").and_then(Value::as_bool).unwrap_or(false),
+            played_pct: ud.get("PlayedPercentage").and_then(Value::as_f64).unwrap_or(0.0) as f32,
         }
     }
 
@@ -753,7 +756,8 @@ impl Jellyfin {
                         ("sortBy", "SortName"),
                         ("sortOrder", "Ascending"),
                         ("limit", "5000"),
-                        ("fields", "Overview,Genres,SortName,DateCreated"),
+                        // RecursiveItemCount also makes Jellyfin fill in a show's PlayedPercentage
+                        ("fields", "Overview,Genres,SortName,DateCreated,RecursiveItemCount"),
                     ],
                 )
                 .await?

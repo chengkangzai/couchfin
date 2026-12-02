@@ -205,13 +205,51 @@ fn build_rows(items: &[Item], sort: Sort, history: bool) -> Vec<ShowRow> {
     rows
 }
 
+/// A library page's Filter choices: (id, label). Genres come from the library itself, most
+/// common first.
+fn filter_options(all: &[Item]) -> Vec<(String, String)> {
+    let mut o: Vec<(String, String)> = [
+        ("all", "All"),
+        ("unwatched", "Not watched"),
+        ("progress", "In progress"),
+        ("watched", "Watched"),
+        ("favorites", "Favourites"),
+    ]
+    .iter()
+    .map(|(a, b)| (a.to_string(), b.to_string()))
+    .collect();
+    let mut count: std::collections::HashMap<&str, usize> = Default::default();
+    for it in all {
+        for g in &it.genres {
+            *count.entry(g.as_str()).or_default() += 1;
+        }
+    }
+    let mut genres: Vec<(&str, usize)> = count.into_iter().collect();
+    genres.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+    o.extend(genres.into_iter().take(30).map(|(g, _)| (format!("g:{g}"), g.to_string())));
+    o
+}
+
+/// Whether a title is shown under the filter `id`.
+fn passes(it: &Item, id: &str) -> bool {
+    let in_progress = it.progress > 0.01 && it.progress < 0.95;
+    match id {
+        "unwatched" => !it.played && (it.kind != "Series" || it.unplayed > 0),
+        "watched" => it.played,
+        // a show counts as in progress once some of it has been watched
+        "progress" => in_progress || (it.kind == "Series" && it.played_pct > 0.0 && it.played_pct < 100.0),
+        "favorites" => it.favorite,
+        g => g.strip_prefix("g:").is_none_or(|g| it.genres.iter().any(|x| x == g)),
+    }
+}
+
 /// Where the remote is on a library page.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Zone {
     Items,
-    /// header buttons: 0 Search, 1 Sort, 2 View
+    /// header buttons: 0 Search, 1 Filter, 2 Sort, 3 View
     Bar(usize),
-    /// a header dropdown open: (1 Sort / 2 View, highlighted option)
+    /// a header dropdown open: (1 Filter / 2 Sort / 3 View, highlighted option)
     Menu(usize, usize),
     /// the A–Z rail, on this letter
     Rail(usize),
@@ -310,7 +348,11 @@ enum Page {
         title: String,
         /// remembers the chosen view: a library id, or "history"
         key: String,
+        /// what is shown: `all` narrowed by `filter`, in `sort` order
         items: Vec<Item>,
+        all: Vec<Item>,
+        /// a filter id (see `filter_options`); "all" shows everything
+        filter: String,
         focus: usize,
         view: View,
         sort: Sort,
@@ -1184,7 +1226,9 @@ impl App {
                 app.page = Page::Grid {
                     title: "History".into(),
                     key: "history".into(),
+                    all: items.clone(),
                     items,
+                    filter: "all".into(),
                     focus: 0,
                     view,
                     sort: Sort::Added, // unused: History stays in watched order
@@ -1656,7 +1700,9 @@ impl App {
                 app.page = Page::Grid {
                     title,
                     key,
+                    all: items.clone(),
                     items,
+                    filter: "all".into(),
                     focus: 0,
                     view,
                     sort,
@@ -1679,8 +1725,20 @@ impl App {
         let view = self.view_for(&key);
         let sort = self.api.cfg.library_sorts.get(&key).map(|v| Sort::from_id(v)).unwrap_or(default_sort);
         let letters = sort_items(&mut items, sort);
-        self.page =
-            Page::Grid { title, key, items, focus: 0, view, sort, letters, zone: Zone::Items, rows: vec![], row: 0 };
+        self.page = Page::Grid {
+            title,
+            key,
+            all: items.clone(),
+            items,
+            filter: "all".into(),
+            focus: 0,
+            view,
+            sort,
+            letters,
+            zone: Zone::Items,
+            rows: vec![],
+            row: 0,
+        };
         self.render_grid();
     }
 
@@ -1693,6 +1751,14 @@ impl App {
         let Page::Grid { title, key, items, focus, view, sort, letters, zone, .. } = &self.page else { return };
         let (title, n, focus, view, zone) = (title.clone(), items.len(), *focus, *view, *zone);
         let sort_label = if key == "history" { "" } else { sort.label() };
+        let filter_label = match &self.page {
+            Page::Grid { key, .. } if key == "history" => String::new(),
+            Page::Grid { all, filter, .. } => {
+                filter_options(all).into_iter().find(|f| &f.0 == filter).map(|f| f.1).unwrap_or_default()
+            }
+            _ => String::new(),
+        };
+        self.ui.set_grid_filter(filter_label.into());
         let letter_model: Vec<SharedString> = letters.iter().map(|l| l.0.clone().into()).collect();
         self.ui.set_grid_title(title.into());
         self.ui.set_grid_count(n as i32);
@@ -1796,18 +1862,22 @@ impl App {
         };
         self.ui.set_grid_zone(name.into());
         self.ui.set_grid_chip(chip);
-        let (menu, sel, cur, opts): (i32, usize, usize, Vec<&str>) = match (zone, &self.page) {
-            (Zone::Menu(1, sel), Page::Grid { sort, .. }) => (
-                1,
-                sel,
-                Sort::ALL.iter().position(|x| x == sort).unwrap_or(0),
-                Sort::ALL.iter().map(|x| x.label()).collect(),
-            ),
-            (Zone::Menu(_, sel), Page::Grid { view, .. }) => (
+        let (menu, sel, cur, opts): (i32, usize, usize, Vec<String>) = match (zone, &self.page) {
+            (Zone::Menu(1, sel), Page::Grid { all, filter, .. }) => {
+                let f = filter_options(all);
+                (1, sel, f.iter().position(|x| &x.0 == filter).unwrap_or(0), f.into_iter().map(|x| x.1).collect())
+            }
+            (Zone::Menu(2, sel), Page::Grid { sort, .. }) => (
                 2,
                 sel,
+                Sort::ALL.iter().position(|x| x == sort).unwrap_or(0),
+                Sort::ALL.iter().map(|x| x.label().to_string()).collect(),
+            ),
+            (Zone::Menu(_, sel), Page::Grid { view, .. }) => (
+                3,
+                sel,
                 View::ALL.iter().position(|x| x == view).unwrap_or(0),
-                View::ALL.iter().map(|x| x.label()).collect(),
+                View::ALL.iter().map(|x| x.label().to_string()).collect(),
             ),
             _ => (-1, 0, 0, vec![]),
         };
@@ -1861,27 +1931,31 @@ impl App {
     }
 
     fn grid_key(&mut self, k: &str) -> bool {
-        let Page::Grid { key, items, focus, view, sort, letters, zone, rows, row, .. } = &mut self.page else {
+        let Page::Grid { key, items, all, filter, focus, view, sort, letters, zone, rows, row, .. } = &mut self.page
+        else {
             return false;
         };
         let history = key == "history";
         match *zone {
             Zone::Bar(c) => {
-                // History has no Sort button
-                let skip = |c: usize| history && c == 1;
+                // History has no Filter or Sort button
+                let skip = |c: usize| history && (c == 1 || c == 2);
                 let nz = match k {
                     "left" => (0..c).rev().find(|&x| !skip(x)).map(Zone::Bar),
-                    "right" => (c + 1..3).find(|&x| !skip(x)).map(Zone::Bar),
+                    "right" => (c + 1..4).find(|&x| !skip(x)).map(Zone::Bar),
                     "down" | "back" => Some(Zone::Items),
                     "up" => None,
                     "ok" if c == 0 => {
-                        let scope = Scope { title: self.ui.get_grid_title().to_string(), items: items.clone() };
+                        let scope = Scope { title: self.ui.get_grid_title().to_string(), items: all.clone() };
                         self.open_search_in(String::new(), Some(Rc::new(scope)));
                         return true;
                     }
                     // open the dropdown on the current choice
-                    "ok" if c == 1 => Some(Zone::Menu(1, Sort::ALL.iter().position(|x| x == sort).unwrap_or(0))),
-                    "ok" => Some(Zone::Menu(2, View::ALL.iter().position(|x| x == view).unwrap_or(0))),
+                    "ok" if c == 1 => {
+                        Some(Zone::Menu(1, filter_options(all).iter().position(|x| &x.0 == filter).unwrap_or(0)))
+                    }
+                    "ok" if c == 2 => Some(Zone::Menu(2, Sort::ALL.iter().position(|x| x == sort).unwrap_or(0))),
+                    "ok" => Some(Zone::Menu(3, View::ALL.iter().position(|x| x == view).unwrap_or(0))),
                     _ => return false,
                 };
                 if let Some(z) = nz {
@@ -1891,14 +1965,37 @@ impl App {
                 return true;
             }
             Zone::Menu(c, sel) => {
-                let n_opts = if c == 1 { Sort::ALL.len() } else { View::ALL.len() };
+                let n_opts = match c {
+                    1 => filter_options(all).len(),
+                    2 => Sort::ALL.len(),
+                    _ => View::ALL.len(),
+                };
                 match k {
                     "up" => *zone = Zone::Menu(c, sel.saturating_sub(1)),
                     "down" => *zone = Zone::Menu(c, (sel + 1).min(n_opts - 1)),
+                    "pageup" => *zone = Zone::Menu(c, sel.saturating_sub(6)),
+                    "pagedown" => *zone = Zone::Menu(c, (sel + 6).min(n_opts - 1)),
                     "back" | "left" | "right" => *zone = Zone::Bar(c),
                     "ok" => {
                         *zone = Zone::Items;
                         if c == 1 {
+                            let (next, label) = filter_options(all).swap_remove(sel);
+                            let shown: Vec<Item> = all.iter().filter(|it| passes(it, &next)).cloned().collect();
+                            if shown.is_empty() {
+                                // an empty page has nothing to focus: keep what is shown
+                                self.set_grid_zone(Zone::Items);
+                                self.status(format!("No titles match “{label}”"));
+                                return true;
+                            }
+                            if next != *filter {
+                                *items = shown;
+                                *filter = next;
+                                *letters = sort_items(items, *sort);
+                                rows.clear();
+                                *focus = 0;
+                                *row = 0;
+                            }
+                        } else if c == 2 {
                             let next = Sort::ALL[sel];
                             if next != *sort {
                                 *sort = next;
@@ -1960,8 +2057,8 @@ impl App {
                 "pagedown" => cur.col = (cur.col + 5).min(cur.idx.len() - 1),
                 "up" if *row > 0 => *row -= 1,
                 "up" => {
-                    *zone = Zone::Bar(2);
-                    self.set_grid_zone(Zone::Bar(2));
+                    *zone = Zone::Bar(3);
+                    self.set_grid_zone(Zone::Bar(3));
                     return true;
                 }
                 "down" if *row + 1 < rows.len() => *row += 1,
@@ -1991,7 +2088,7 @@ impl App {
             }
             "up" if f >= cols => f - cols,
             "up" => {
-                let z = Zone::Bar(2);
+                let z = Zone::Bar(3);
                 *zone = z;
                 self.set_grid_zone(z);
                 return true;
@@ -2376,7 +2473,10 @@ impl App {
         let fix = |items: &mut Vec<Item>| items.iter_mut().filter(|i| i.id == id).for_each(&f);
         for page in std::iter::once(&mut self.page).chain(self.stack.iter_mut()) {
             match page {
-                Page::Grid { items, .. } => fix(items),
+                Page::Grid { items, all, .. } => {
+                    fix(items);
+                    fix(all);
+                }
                 Page::Search { results, .. } => fix(results),
                 Page::Series { series, eps, .. } => {
                     fix(eps);
@@ -2497,10 +2597,11 @@ impl App {
                 if !from.history {
                     return;
                 }
-                if let Page::Grid { items, focus, rows, key, .. } = &mut app.page
+                if let Page::Grid { items, all, focus, rows, key, .. } = &mut app.page
                     && key == "history"
                 {
                     items.retain(|i| i.id != it.id);
+                    all.retain(|i| i.id != it.id);
                     *focus = (*focus).min(items.len().saturating_sub(1));
                     rows.clear(); // Showcase rows are rebuilt from the new list
                     if items.is_empty() {
@@ -2678,10 +2779,10 @@ impl App {
             }
             if c.chars().count() == 1 && c.chars().all(char::is_alphanumeric) {
                 // on a library page, typing searches that library
-                if let Page::Grid { items, key, .. } = &self.page
+                if let Page::Grid { all, key, .. } = &self.page
                     && key != "history"
                 {
-                    let scope = Scope { title: self.ui.get_grid_title().to_string(), items: items.clone() };
+                    let scope = Scope { title: self.ui.get_grid_title().to_string(), items: all.clone() };
                     self.open_search_in(c.to_lowercase(), Some(Rc::new(scope)));
                 } else {
                     self.open_search(c.to_lowercase());

@@ -225,6 +225,10 @@ sign-in itself; you only edit the file to change track preferences:
   // Subtitle size (1.0 = as made) and height (100 = bottom), set from the control bar
   "subScale": 1.0,
   "subPos": 100,
+  // Shell commands run (sh -c, not waited for) when something happens, to wire Couchfin to
+  // the rest of a TV box: "play" (a video starts), "screensaver" (it starts), "wake" (a key
+  // press ends it). For example, wake the TV over HDMI-CEC when a video starts:
+  "hooks": { "play": "cec-ctl --to 0 --image-view-on" },
   "apps": [
     { "name": "Kodi", "command": "touch /tmp/want-kodi; swaymsg exit" },
     { "name": "AirPlay", "command": "touch /tmp/want-airplay; swaymsg exit", "icon": "~/Pictures/airplay.svg" }

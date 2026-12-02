@@ -64,6 +64,11 @@ pub struct Config {
     /// Profiles: a button on Home to switch between saved users (Settings → Account).
     #[serde(default)]
     pub profiles: bool,
+    /// Shell commands run on events, for wiring Couchfin to the rest of the box (an HDMI-CEC
+    /// script, lights…): "play" (a video starts), "screensaver" (it starts), "wake" (a key
+    /// press ends it). Run with `sh -c`, without waiting.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub hooks: std::collections::BTreeMap<String, String>,
     /// Minutes without a key press before the screensaver starts (0 = never).
     #[serde(default = "ten", rename = "screensaverMinutes")]
     pub screensaver_min: u32,

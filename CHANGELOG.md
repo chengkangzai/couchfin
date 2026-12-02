@@ -8,6 +8,8 @@ All notable changes are listed here. The format follows
 
 ### Added
 
+- Hooks: shell commands run when a video starts, when the screensaver starts and when it
+  ends (`"hooks"` in the config), for example to wake the TV over HDMI-CEC
 - A menu for every title (the Menu key, OK on an episode, or "Show options" on a show's
   page): play or resume, start over, Favourites, mark watched or unwatched, go to the series,
   remove from Continue Watching or from History. Removing a half-watched title forgets its

@@ -337,6 +337,9 @@ static RT: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
 static IMG_SEM: OnceLock<Arc<Semaphore>> = OnceLock::new();
 /// Mirror of `App::search_seq` readable from tokio tasks (for search debouncing).
 static SEARCH_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+#[cfg(test)]
+thread_local!(static HOOKS_RUN: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) });
+
 /// mirrors `App::login_gen` for the Quick Connect poll, which runs off the UI thread
 static LOGIN_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
@@ -2016,6 +2019,20 @@ impl App {
         true
     }
 
+    /// Runs the command configured for `event` in "hooks" (see `Config::hooks`), if any.
+    fn hook(&self, event: &str) {
+        let Some(cmd) = self.api.cfg.hooks.get(event).filter(|c| !c.trim().is_empty()).cloned() else { return };
+        eprintln!("[hook] {event}: {cmd}");
+        #[cfg(test)]
+        HOOKS_RUN.with(|h| h.borrow_mut().push(cmd));
+        #[cfg(not(test))]
+        std::thread::spawn(move || {
+            if let Err(e) = std::process::Command::new("sh").arg("-c").arg(&cmd).status() {
+                eprintln!("[hook] {cmd}: {e}");
+            }
+        });
+    }
+
     /// Back to a fresh home screen (after the user changed).
     fn go_home(&mut self) {
         self.stack.clear();
@@ -3188,6 +3205,7 @@ impl App {
         if self.playing {
             return;
         }
+        self.hook("play");
         self.playing = true;
         // Hide our window while mpv plays: under sway our surface was composited over mpv's
         // dmabuf video (video invisible). The event loop keeps running (run_event_loop_until_quit).
@@ -3344,6 +3362,7 @@ impl App {
                     && app.ui.get_page() != "login" =>
             {
                 app.saver = Some(Saver { items, next: 0, front_b: false });
+                app.hook("screensaver");
                 app.ui.set_saver_a(Image::default());
                 app.ui.set_saver_b(Image::default());
                 app.ui.set_saver_on(true);
@@ -3395,7 +3414,9 @@ impl App {
     }
 
     fn stop_saver(&mut self) {
-        self.saver = None;
+        if self.saver.take().is_some() {
+            self.hook("wake");
+        }
         self.saver_timer.stop();
         self.ui.set_saver_on(false);
         self.ui.set_saver_a(Image::default());
@@ -3955,6 +3976,30 @@ mod tests {
         a.switch_user(2);
         assert_eq!(a.shelves_model.row_count(), 0, "no rows of the previous profile on screen");
         assert_eq!(a.ui.get_hero_title(), "");
+    }
+
+    #[test]
+    fn hooks_run_on_play_and_on_waking_from_the_screensaver() {
+        let mut c = cfg(false);
+        c.hooks.insert("play".into(), "tv-cec-power on".into());
+        c.hooks.insert("wake".into(), "tv-cec-power on".into());
+        let mut a = app(c);
+        HOOKS_RUN.with(|h| h.borrow_mut().clear());
+        a.play(Item { kind: "Movie".into(), ..item("m", false) }, false);
+        a.playing = false; // the video has ended (no player runs in tests)
+        a.saver = Some(Saver { items: vec![item("b", false)], next: 0, front_b: false });
+        keys(&mut a, "ok"); // any key wakes the screensaver
+        assert!(a.saver.is_none());
+        assert_eq!(HOOKS_RUN.with(|h| h.borrow().clone()), ["tv-cec-power on", "tv-cec-power on"]);
+    }
+
+    #[test]
+    fn no_hook_configured_runs_nothing() {
+        let mut a = app(cfg(false));
+        HOOKS_RUN.with(|h| h.borrow_mut().clear());
+        a.saver = Some(Saver { items: vec![item("b", false)], next: 0, front_b: false });
+        keys(&mut a, "ok");
+        assert!(HOOKS_RUN.with(|h| h.borrow().is_empty()));
     }
 
     #[test]

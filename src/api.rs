@@ -10,7 +10,7 @@ pub const TICKS: f64 = 10_000_000.0; // Jellyfin ticks per second
 const CLIENT: &str = "Couchfin";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-#[derive(Clone, Default, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Config {
     #[serde(default)]
     pub server: String,
@@ -30,9 +30,48 @@ pub struct Config {
     /// Ordered audio language preferences. Empty = the Jellyfin user's audio language setting.
     #[serde(default, rename = "audioPrefs", skip_serializing_if = "Vec::is_empty")]
     pub audio_prefs: Vec<String>,
+    /// Interface sounds (move / select / back).
+    #[serde(default = "yes")]
+    pub sounds: bool,
+    /// Interface sound volume, 0.0–1.0.
+    #[serde(default = "default_sound_volume", rename = "soundVolume")]
+    pub sound_volume: f32,
+    /// What each remote button does during playback.
+    #[serde(default, rename = "playerKeys")]
+    pub player_keys: PlayerKeys,
     /// Extra apps shown in an "Apps" row on the home screen (for kiosk setups).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub apps: Vec<AppLauncher>,
+}
+
+fn yes() -> bool {
+    true
+}
+fn default_sound_volume() -> f32 {
+    0.3
+}
+
+/// Remote buttons during playback → action ids from `player::ACTIONS`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PlayerKeys {
+    pub up: String,
+    pub down: String,
+    pub left: String,
+    pub right: String,
+    pub ok: String,
+}
+
+impl Default for PlayerKeys {
+    fn default() -> Self {
+        PlayerKeys {
+            up: "subtitles".into(),
+            down: "audio".into(),
+            left: "seek-back".into(),
+            right: "seek-forward".into(),
+            ok: "controls".into(),
+        }
+    }
 }
 
 /// An entry in the home screen's "Apps" row: `command` runs with `sh -c` when chosen.
@@ -40,6 +79,13 @@ pub struct Config {
 pub struct AppLauncher {
     pub name: String,
     pub command: String,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        // an empty JSON object gets every serde default
+        serde_json::from_str("{}").expect("defaults")
+    }
 }
 
 impl Config {

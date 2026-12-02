@@ -71,15 +71,18 @@ heavy lifting to the Pi's video hardware through mpv.
 - **Subtitles you can switch while the video plays**: press ↑ for a large on-screen menu
   (↓ for audio). External subtitle files get readable names (`中文`, `English · SDH`,
   `Study · 日本語`) instead of file names
+- **A control bar** on OK during playback: play/pause, seek, subtitles, audio, next episode
 - **Search** with an on-screen keyboard built for the remote (or just type on a keyboard)
+- **Settings** page in the style of Kodi: remote buttons during playback, sounds, account
+- **Soft interface sounds** when you move, select and go back (generated in code; can be
+  turned off)
 - **Next episode plays by itself** after a 10-second countdown; any key stops it
 - Picks subtitle and audio tracks from your Jellyfin language settings or your own ordered list
 - Finds Jellyfin servers on your network by itself; sign in with Quick Connect (no typing)
 - Chooses the best mpv video path for each codec on the Raspberry Pi (see
   [docs/raspberry-pi.md](docs/raspberry-pi.md))
 
-> **Status: beta.** Couchfin is usable every day on our TV, but it's young. It has no
-> settings screen yet. Beta releases (0.x) are marked "Pre-release" on GitHub; 1.0
+> **Status: beta.** Couchfin is usable every day on our TV, but it's young. Beta releases (0.x) are marked "Pre-release" on GitHub; 1.0
 > will be the first feature-complete version. See the [roadmap](#roadmap).
 
 ## Remote controls
@@ -87,13 +90,15 @@ heavy lifting to the Pi's video hardware through mpv.
 | Key | Browsing | During playback |
 |---|---|---|
 | Arrows | Move | ← back 10 s, → forward 30 s, ↑ subtitle menu, ↓ audio menu |
-| OK / Enter | Open or play | Pause / resume |
+| OK / Enter | Open or play | Control bar (play/pause, seek, subtitles, audio, next episode, stop) |
 | Back / Esc / Backspace | Go back | Stop and go back |
 | Home | Go to the home screen | |
 | Letters, or ↑ on the top row then OK | Search | |
-| Menu / Info | | Show the title and position |
+| Menu | | Control bar |
+| Info | | Show the title and position |
 
-HDMI-CEC TV remotes, "air mouse" remotes and keyboards all work. Some remotes send an
+The arrows and OK during playback can be changed in **Settings → Playback**, for example to
+make ↑ / ↓ change the volume. HDMI-CEC TV remotes, "air mouse" remotes and keyboards all work. Some remotes send an
 Android-style **Back** key that desktop toolkits ignore; the Raspberry Pi guide shows how to
 map it to Esc.
 
@@ -107,7 +112,7 @@ Couchfin runs on Linux (Wayland or X11) and macOS. You need:
 
 ```sh
 # Debian / Ubuntu / Raspberry Pi OS
-sudo apt install mpv libfontconfig-dev libxkbcommon-dev build-essential pkg-config
+sudo apt install mpv libfontconfig-dev libxkbcommon-dev libasound2-dev build-essential pkg-config
 
 git clone https://github.com/chengkangzai/couchfin
 cd couchfin
@@ -148,6 +153,13 @@ sign-in itself; you only edit the file to change track preferences:
   "subtitlePrefs": ["en"],
   // Audio languages, in order of preference. Leave it out to use your Jellyfin profile's setting.
   "audioPrefs": ["ja", "en"],
+  // Remote buttons during playback (also in Settings → Playback). Actions: controls,
+  // subtitles, audio, cycle-subtitles, cycle-audio, play-pause, seek-back, seek-forward,
+  // volume-up, volume-down, chapter-next, chapter-prev, none.
+  "playerKeys": { "up": "subtitles", "down": "audio", "left": "seek-back", "right": "seek-forward", "ok": "controls" },
+  // Interface sounds (also in Settings → Sound)
+  "sounds": true,
+  "soundVolume": 0.3,
   // Optional "Apps" row on the home screen, for kiosk setups. Each command runs with sh -c.
   "apps": [
     { "name": "Kodi", "command": "touch /tmp/want-kodi; swaymsg exit" }
@@ -193,13 +205,17 @@ speed, HDMI-CEC remotes, and which mpv video output to use for each codec.
 - [x] Search (0.2)
 - [x] On-screen subtitle and audio menu during playback (0.2)
 - [x] Play the next episode automatically, with a countdown (0.2)
+- [x] Control bar during playback, configurable remote buttons, settings page, interface sounds (0.3)
 
 **1.0 (feature complete):**
 
-- [ ] Settings screen (server, account, track preferences)
+- [ ] Subtitle and audio language preferences in Settings
 - [ ] Movie detail page
 - [ ] Music libraries
 - [ ] Packages (`.deb`, Flatpak)
+
+**Ideas (not planned yet):** themes, so the whole UI can look like Kodi, Netflix or Windows
+Metro.
 
 Ideas and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
 

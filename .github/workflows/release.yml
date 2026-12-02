@@ -21,7 +21,7 @@ jobs:
     container: debian:bookworm
     steps:
       - uses: actions/checkout@v4
-      - run: apt-get update && apt-get install -y curl build-essential pkg-config libfontconfig-dev libxkbcommon-dev
+      - run: apt-get update && apt-get install -y curl build-essential pkg-config libfontconfig-dev libxkbcommon-dev libasound2-dev
       - run: curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
       - run: |
           . "$HOME/.cargo/env"

@@ -6,7 +6,7 @@
 //!   anything else: wlshm + fast software decode          -> RV40 0 drops; H.264 10-bit ~4 drops/27s
 //!   (vo=gpu with any hwdec dropped ~15 fps at 1080p — never use it on the Pi.)
 
-use crate::api::{Jellyfin, Playback, SubTrack};
+use crate::api::{Jellyfin, Playback, PlayerKeys, SubTrack};
 use anyhow::{Context, Result};
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
@@ -16,10 +16,58 @@ use tokio::process::Command;
 
 const SOCK: &str = "/tmp/couchfin-mpv.sock";
 const INPUT_CONF: &str = include_str!("../assets/mpv-input.conf");
+const CONTROLS_LUA: &str = include_str!("../assets/couchfin.lua");
+
+/// What a remote button can do during playback: (id, label shown in Settings, mpv command).
+pub const ACTIONS: &[(&str, &str, &str)] = &[
+    ("controls", "Show controls", "script-binding couchfin/controls"),
+    ("subtitles", "Subtitle menu", "script-binding select/select-sid"),
+    ("audio", "Audio menu", "script-binding select/select-aid"),
+    ("cycle-subtitles", "Next subtitle", "cycle sub; show-text \"Subtitle: ${current-tracks/sub/title:off}\""),
+    (
+        "cycle-audio",
+        "Next audio track",
+        "cycle audio; show-text \"Audio: ${current-tracks/audio/lang:?} ${current-tracks/audio/title:}\"",
+    ),
+    ("play-pause", "Play / pause", "cycle pause; show-progress"),
+    ("seek-back", "Back 10 s", "seek -10; show-progress"),
+    ("seek-forward", "Forward 30 s", "seek 30; show-progress"),
+    ("volume-up", "Volume up", "add volume 5; show-text \"Volume ${volume}%\""),
+    ("volume-down", "Volume down", "add volume -5; show-text \"Volume ${volume}%\""),
+    ("chapter-next", "Next chapter", "add chapter 1"),
+    ("chapter-prev", "Previous chapter", "add chapter -1"),
+    ("none", "Nothing", "ignore"),
+];
+
+pub fn action_label(id: &str) -> &'static str {
+    ACTIONS.iter().find(|a| a.0 == id).map_or("Nothing", |a| a.1)
+}
+
+/// The input.conf mpv gets: fixed keys plus the user's choice for the D-pad and OK.
+pub fn input_conf(keys: &PlayerKeys) -> String {
+    let cmd = |id: &str| ACTIONS.iter().find(|a| a.0 == id).map_or("ignore", |a| a.2);
+    let mut conf = INPUT_CONF.to_string();
+    for (key, id) in [
+        ("UP", &keys.up),
+        ("DOWN", &keys.down),
+        ("LEFT", &keys.left),
+        ("RIGHT", &keys.right),
+        ("ENTER", &keys.ok),
+        ("KP_ENTER", &keys.ok),
+    ] {
+        conf.push_str(&format!("{key:<11} {}\n", cmd(id)));
+    }
+    conf
+}
 
 pub struct Outcome {
     pub ended: bool,
+    /// The viewer chose "Next episode" in the control bar.
+    pub next_requested: bool,
 }
+
+/// Called with "move" / "select" / "back" when the control bar wants an interface sound.
+pub type SoundHook = std::sync::Arc<dyn Fn(&str) + Send + Sync>;
 
 /// Normalises language codes so `zh`, `chi`, `zho`, `chs`, `zh-Hans`… compare equal.
 pub fn lang_key(code: &str) -> String {
@@ -189,7 +237,7 @@ fn unique_labels(subs: &[SubTrack]) -> Vec<(String, &SubTrack)> {
     out
 }
 
-fn mpv_args(p: &Playback, start: f64) -> Vec<String> {
+fn mpv_args(p: &Playback, start: f64, keys: &PlayerKeys) -> Vec<String> {
     let mut a: Vec<String> = vec![
         "--fullscreen".into(),
         "--force-window=immediate".into(),
@@ -215,8 +263,12 @@ fn mpv_args(p: &Playback, start: f64) -> Vec<String> {
         ),
     ];
     let conf = std::env::temp_dir().join("couchfin-mpv-input.conf");
-    let _ = std::fs::write(&conf, INPUT_CONF);
+    let _ = std::fs::write(&conf, input_conf(keys));
     a.push(format!("--input-conf={}", conf.display()));
+    // the control bar; its file name ("couchfin") is the script name for script-binding
+    let lua = std::env::temp_dir().join("couchfin.lua");
+    let _ = std::fs::write(&lua, CONTROLS_LUA);
+    a.push(format!("--script={}", lua.display()));
 
     if cfg!(target_os = "linux") {
         let hw = (p.video_codec == "h264" && p.bit_depth <= 8) || p.video_codec == "hevc";
@@ -255,10 +307,10 @@ impl Ipc {
 }
 
 /// Plays one item to completion. Reports start/progress/stop to Jellyfin.
-pub async fn play(api: Jellyfin, p: Playback, start: f64) -> Result<Outcome> {
+pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, sound: SoundHook) -> Result<Outcome> {
     let _ = std::fs::remove_file(SOCK);
     let mut child = Command::new("mpv")
-        .args(mpv_args(&p, start))
+        .args(mpv_args(&p, start, &api.cfg.player_keys))
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::fs::File::create(std::env::temp_dir().join("couchfin-mpv.log"))?)
@@ -280,6 +332,7 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64) -> Result<Outcome> {
     }
     let mut pos = start;
     let mut ended = false;
+    let mut next_requested = false;
     if let Some(stream) = stream {
         let (r, w) = stream.into_split();
         let mut ipc = Ipc { w, next: 0 };
@@ -319,8 +372,24 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64) -> Result<Outcome> {
                 }
                 continue;
             }
+            if ev["event"] == "client-message" {
+                let args: Vec<&str> =
+                    ev["args"].as_array().map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+                match args.as_slice() {
+                    ["couchfin-sound", name] => sound(name),
+                    ["couchfin-next"] => {
+                        next_requested = true;
+                        ipc.cmd(json!(["quit"])).await?;
+                    }
+                    _ => {}
+                }
+                continue;
+            }
             if ev["event"] == "file-loaded" && !subs_added {
                 subs_added = true;
+                if let Some(label) = &next {
+                    ipc.cmd(json!(["script-message-to", "couchfin", "set-next", label])).await?;
+                }
                 for (title, s) in &ext_titles {
                     pending_adds.push(ipc.cmd(json!(["sub-add", s.url, "auto", title, s.lang])).await?);
                 }
@@ -363,7 +432,7 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64) -> Result<Outcome> {
     }
     let report_pos = if ended && p.runtime_sec > 0.0 { p.runtime_sec } else { pos };
     api.report("stop", &p, report_pos, false).await;
-    Ok(Outcome { ended })
+    Ok(Outcome { ended: ended && !next_requested, next_requested })
 }
 
 async fn choose_tracks(ipc: &mut Ipc, tracks: &[Value], ext: &[(String, &SubTrack)], p: &Playback) -> Result<()> {
@@ -408,6 +477,17 @@ mod tests {
 
     fn prefs(p: &[&str]) -> Vec<String> {
         p.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn player_keys_become_mpv_bindings() {
+        let conf = input_conf(&PlayerKeys::default());
+        assert!(conf.contains("UP          script-binding select/select-sid"));
+        assert!(conf.contains("ENTER       script-binding couchfin/controls"));
+        let custom = PlayerKeys { up: "volume-up".into(), down: "bogus".into(), ..PlayerKeys::default() };
+        let conf = input_conf(&custom);
+        assert!(conf.contains("UP          add volume 5"));
+        assert!(conf.contains("DOWN        ignore"), "unknown actions do nothing");
     }
 
     #[test]

@@ -4,10 +4,17 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-02
 
 ### Added
 
+- Control bar during playback (OK or Menu): title, progress, « 10 s, play/pause, 30 s »,
+  subtitles, audio, next episode, stop. Hides after 6 seconds unless paused
+- Remote buttons during playback are configurable (`playerKeys`, Settings → Playback):
+  control bar, subtitle/audio menus, cycle tracks, volume, seek, play/pause, chapters
+- Settings page in the style of Kodi: categories on the left, options on the right
+- Interface sounds for move, select and back, synthesised in code; on/off and volume in Settings
+- "Search" and "Settings" buttons in the home screen header (↑ from the top row)
 - Optional "Apps" row on the home screen (`apps` in config.json): launch other programs,
   for example to hand the TV over to Kodi or a YouTube app in a kiosk setup
 
@@ -40,5 +47,6 @@ First public release.
 - Server discovery on the local network, Quick Connect, and `--user` password sign-in
 - Progress reporting to Jellyfin
 
+[0.3.0]: https://github.com/chengkangzai/couchfin/releases/tag/v0.3.0
 [0.2.0]: https://github.com/chengkangzai/couchfin/releases/tag/v0.2.0
 [0.1.0]: https://github.com/chengkangzai/couchfin/releases/tag/v0.1.0

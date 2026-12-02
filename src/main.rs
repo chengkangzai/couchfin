@@ -8,6 +8,7 @@
 
 mod api;
 mod player;
+mod sound;
 
 use api::{Item, Jellyfin, Shelf as ApiShelf};
 use slint::{Image, Model, ModelRc, Rgb8Pixel, SharedPixelBuffer, SharedString, VecModel};
@@ -85,6 +86,12 @@ enum Page {
         ep: usize,
         pane: u8,
     },
+    /// pane 0 = category list, 1 = options of `cat`
+    Settings {
+        cat: usize,
+        focus: usize,
+        pane: u8,
+    },
     /// area 0 = on-screen keyboard, 1 = results
     Search {
         query: String,
@@ -93,6 +100,15 @@ enum Page {
         kb: usize,
         res: usize,
     },
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum SettingId {
+    Key(u8),
+    Sounds,
+    Volume,
+    SignOut,
+    Info,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -148,10 +164,11 @@ struct App {
     playing: bool,
     fullscreen: bool,
     search_model: Rc<VecModel<Card>>,
-    search_seq: u64,    // bumps on every query change; stale results are dropped
-    header_focus: bool, // home page: the header "Search" button has focus
+    search_seq: u64,             // bumps on every query change; stale results are dropped
+    header_focus: Option<usize>, // home page header: Some(0) = Search, Some(1) = Settings
     status_timer: slint::Timer,
     countdown_timer: slint::Timer,
+    sounds: sound::Sounds,
 }
 
 fn fmt_time(sec: f64) -> String {
@@ -371,22 +388,34 @@ impl App {
         if self.shelves.is_empty() {
             return false;
         }
-        if self.header_focus {
-            match k {
-                "down" => {
-                    self.header_focus = false;
-                    self.ui.set_search_button_focused(false);
+        if let Some(h) = self.header_focus {
+            let nh = match k {
+                "left" => Some(0),
+                "right" => Some(1),
+                "down" => None,
+                "ok" => {
+                    if h == 0 {
+                        self.open_search(String::new())
+                    } else {
+                        self.open_settings()
+                    }
+                    return true;
                 }
-                "ok" => self.open_search(String::new()),
-                _ => {}
+                _ => Some(h),
+            };
+            self.header_focus = nh;
+            self.ui.set_header_focus(nh.map_or(-1, |n| n as i32));
+            if nh.is_none() {
+                self.ui.set_focus_row(self.focus_row as i32); // focus back on the shelves
             }
             return true;
         }
         let r = self.focus_row;
         match k {
             "up" if r == 0 => {
-                self.header_focus = true;
-                self.ui.set_search_button_focused(true);
+                self.header_focus = Some(0);
+                self.ui.set_header_focus(0);
+                self.ui.set_focus_row(-1); // only one thing looks focused
                 return true;
             }
             "up" if r > 0 => self.focus_row -= 1,
@@ -463,6 +492,7 @@ impl App {
                 Page::Grid { .. } => self.render_grid(),
                 Page::Series { .. } => self.render_series(),
                 Page::Search { .. } => self.render_search(),
+                Page::Settings { .. } => self.render_settings(),
             }
             true
         } else {
@@ -472,8 +502,8 @@ impl App {
 
     // ---------------------------------------------------------------- search
     fn open_search(&mut self, first: String) {
-        self.header_focus = false;
-        self.ui.set_search_button_focused(false);
+        self.header_focus = None;
+        self.ui.set_header_focus(-1);
         self.push();
         self.page = Page::Search { query: String::new(), results: vec![], area: 0, kb: 0, res: 0 };
         self.ui.set_search_keys(ModelRc::from(Rc::new(VecModel::from(
@@ -629,6 +659,174 @@ impl App {
         self.ui.set_search_kb_focus(kb as i32);
         self.ui.set_search_res_focus(res as i32);
         self.ui.set_search_scroll(((res / RES_COLS) as f32 * RES_ROW_H - RES_ROW_H).max(0.0));
+        true
+    }
+
+    // ---------------------------------------------------------------- settings
+    fn open_settings(&mut self) {
+        self.header_focus = None;
+        self.ui.set_header_focus(-1);
+        self.push();
+        self.page = Page::Settings { cat: 0, focus: 0, pane: 0 };
+        self.render_settings();
+    }
+
+    /// Rows of one settings category: (id, label, value, description).
+    fn settings_rows(&self, cat: usize) -> Vec<(SettingId, &'static str, String, &'static str)> {
+        let c = &self.api.cfg;
+        let k = &c.player_keys;
+        let on = |b: bool| if b { "On" } else { "Off" }.to_string();
+        let vol = match c.sound_volume {
+            v if v < 0.2 => "Quiet",
+            v if v < 0.45 => "Medium",
+            _ => "Loud",
+        };
+        let key_desc = "What this remote button does while a video plays. Use ◀ ▶ to choose.";
+        match cat {
+            0 => vec![
+                (SettingId::Key(0), "Up button", player::action_label(&k.up).into(), key_desc),
+                (SettingId::Key(1), "Down button", player::action_label(&k.down).into(), key_desc),
+                (SettingId::Key(2), "Left button", player::action_label(&k.left).into(), key_desc),
+                (SettingId::Key(3), "Right button", player::action_label(&k.right).into(), key_desc),
+                (
+                    SettingId::Key(4),
+                    "OK button",
+                    player::action_label(&k.ok).into(),
+                    "\"Show controls\" opens a bar with play/pause, seek, subtitles, audio and next episode.",
+                ),
+            ],
+            1 => vec![
+                (SettingId::Sounds, "Interface sounds", on(c.sounds), "Soft clicks when you move, select and go back."),
+                (SettingId::Volume, "Sound volume", vol.into(), "How loud the interface sounds are."),
+            ],
+            2 => vec![
+                (SettingId::Info, "Server", c.server.clone(), "The Jellyfin server Couchfin is connected to."),
+                (
+                    SettingId::SignOut,
+                    "Sign out",
+                    c.user_name.clone(),
+                    "Press OK to sign out and show a new Quick Connect code.",
+                ),
+            ],
+            _ => vec![
+                (
+                    SettingId::Info,
+                    "Version",
+                    env!("CARGO_PKG_VERSION").into(),
+                    "Couchfin, a remote-first Jellyfin client.",
+                ),
+                (
+                    SettingId::Info,
+                    "Project",
+                    "github.com/chengkangzai/couchfin".into(),
+                    "Free and open source (MIT or Apache-2.0). Bug reports and ideas welcome.",
+                ),
+            ],
+        }
+    }
+
+    fn render_settings(&mut self) {
+        let Page::Settings { cat, focus, pane } = self.page else { return };
+        let cats = ["Playback", "Sound", "Account", "About"];
+        self.ui.set_settings_cats(ModelRc::from(Rc::new(VecModel::from(
+            cats.iter().map(|c| SharedString::from(*c)).collect::<Vec<_>>(),
+        ))));
+        let rows = self.settings_rows(cat);
+        let desc = if pane == 1 {
+            rows.get(focus).map_or("", |r| r.3)
+        } else {
+            "Choose a category with ▲ ▼, then press ▶ or OK."
+        };
+        self.ui.set_settings_desc(desc.into());
+        self.ui.set_settings(ModelRc::from(Rc::new(VecModel::from(
+            rows.into_iter().map(|(_, l, v, _)| SettingRow { label: l.into(), value: v.into() }).collect::<Vec<_>>(),
+        ))));
+        self.ui.set_settings_cat(cat as i32);
+        self.ui.set_settings_pane(pane as i32);
+        self.ui.set_settings_focus(focus as i32);
+        self.ui.set_page("settings".into());
+    }
+
+    fn settings_key(&mut self, k: &str) -> bool {
+        let Page::Settings { cat, focus, pane } = self.page else { return false };
+        const N_CATS: usize = 4;
+        if pane == 0 {
+            match k {
+                "up" if cat > 0 => self.page = Page::Settings { cat: cat - 1, focus: 0, pane },
+                "down" if cat + 1 < N_CATS => self.page = Page::Settings { cat: cat + 1, focus: 0, pane },
+                "right" | "ok" => self.page = Page::Settings { cat, focus: 0, pane: 1 },
+                "up" | "down" | "left" => return true,
+                _ => return false,
+            }
+            self.render_settings();
+            return true;
+        }
+        let rows = self.settings_rows(cat);
+        let id = rows[focus].0;
+        let step: i32 = match k {
+            "up" if focus > 0 => {
+                self.page = Page::Settings { cat, focus: focus - 1, pane };
+                self.render_settings();
+                return true;
+            }
+            "down" if focus + 1 < rows.len() => {
+                self.page = Page::Settings { cat, focus: focus + 1, pane };
+                self.render_settings();
+                return true;
+            }
+            "back" => {
+                self.page = Page::Settings { cat, focus, pane: 0 };
+                self.render_settings();
+                return true;
+            }
+            // ◀ on a row that has nothing to change goes back to the categories, like Kodi
+            "left" if matches!(id, SettingId::Info | SettingId::SignOut) => {
+                self.page = Page::Settings { cat, focus, pane: 0 };
+                self.render_settings();
+                return true;
+            }
+            "left" => -1,
+            "right" | "ok" => 1,
+            "up" | "down" => return true,
+            _ => return false,
+        };
+        let cfg = &mut self.api.cfg;
+        match id {
+            SettingId::Key(n) => {
+                let slot = match n {
+                    0 => &mut cfg.player_keys.up,
+                    1 => &mut cfg.player_keys.down,
+                    2 => &mut cfg.player_keys.left,
+                    3 => &mut cfg.player_keys.right,
+                    _ => &mut cfg.player_keys.ok,
+                };
+                let ids: Vec<&str> = player::ACTIONS.iter().map(|a| a.0).collect();
+                let cur = ids.iter().position(|x| *x == slot.as_str()).unwrap_or(0) as i32;
+                *slot = ids[(cur + step).rem_euclid(ids.len() as i32) as usize].to_string();
+            }
+            SettingId::Sounds => cfg.sounds = !cfg.sounds,
+            SettingId::Volume => {
+                let levels = [0.15, 0.3, 0.6];
+                let cur = levels.iter().position(|v| (cfg.sound_volume - v).abs() < 0.05).unwrap_or(1) as i32;
+                cfg.sound_volume = levels[(cur + step).clamp(0, 2) as usize];
+            }
+            SettingId::SignOut if k == "ok" => {
+                cfg.token.clear();
+                cfg.user_id.clear();
+                cfg.user_name.clear();
+                let _ = cfg.save();
+                self.stack.clear();
+                self.page = Page::Home;
+                quick_connect(self);
+                return true;
+            }
+            SettingId::SignOut | SettingId::Info => return true,
+        }
+        if let Err(e) = self.api.cfg.save() {
+            self.status(format!("Couldn't save settings: {e:#}"));
+        }
+        self.sounds.set(self.api.cfg.sounds, self.api.cfg.sound_volume);
+        self.render_settings();
         true
     }
 
@@ -989,12 +1187,21 @@ impl App {
         self.status(format!("Starting {}…", it.title));
         let api = self.api.clone();
         let id = it.id.clone();
+        let sound: player::SoundHook = std::sync::Arc::new(|name: &str| {
+            if let Some(sfx) = sound::Sfx::from_name(name) {
+                let _ = slint::invoke_from_event_loop(move || with_app(|a| a.sounds.play(sfx)));
+            }
+        });
         spawn(
             async move {
-                let p = api.playback(&id).await?;
+                let (p, next) = tokio::join!(api.playback(&id), api.next_episode(&id));
+                let p = p?;
+                let next = next.ok().flatten();
+                let label =
+                    next.as_ref().map(|n| if n.subtitle.is_empty() { n.title.clone() } else { n.subtitle.clone() });
                 let start = if resume { p.resume_sec } else { 0.0 };
-                let out = player::play(api.clone(), p, start).await?;
-                let next = if out.ended { api.next_episode(&id).await.ok().flatten() } else { None };
+                let out = player::play(api.clone(), p, start, label, sound).await?;
+                let next = if out.ended || out.next_requested { next } else { None };
                 Ok::<_, anyhow::Error>((out, next))
             },
             |app, r| {
@@ -1004,10 +1211,12 @@ impl App {
                     app.ui.window().set_fullscreen(true);
                 }
                 match r {
-                    Ok((_out, next)) => {
+                    Ok((out, next)) => {
                         app.refresh_current();
-                        if let Some(n) = next {
-                            app.open_next_episode(n); // plays by itself after a countdown
+                        match next {
+                            Some(n) if out.next_requested => app.play(n, false),
+                            Some(n) => app.open_next_episode(n), // plays by itself after a countdown
+                            None => {}
                         }
                     }
                     Err(e) => app.status(format!("Playback failed: {e:#}")),
@@ -1043,7 +1252,7 @@ impl App {
                     }
                 });
             }
-            Page::Grid { .. } | Page::Search { .. } => {}
+            Page::Grid { .. } | Page::Search { .. } | Page::Settings { .. } => {}
         }
     }
 
@@ -1055,8 +1264,15 @@ impl App {
         if self.chooser.is_some() {
             return self.chooser_key(k);
         }
+        // settings handles Back itself (options pane -> category list)
+        if matches!(self.page, Page::Settings { pane: 1, .. }) {
+            return self.settings_key(k);
+        }
         if k == "back" {
             return self.back();
+        }
+        if matches!(self.page, Page::Settings { .. }) {
+            return self.settings_key(k);
         }
         if k == "home" && !matches!(self.page, Page::Home) {
             self.stack.clear();
@@ -1068,6 +1284,7 @@ impl App {
         if matches!(self.page, Page::Search { .. }) {
             return self.search_key(k);
         }
+
         // typing a letter anywhere starts a search ("/" opens it empty)
         if let Some(c) = k.strip_prefix("char:") {
             if c == "/" {
@@ -1084,7 +1301,7 @@ impl App {
             Page::Home => self.home_key(k),
             Page::Grid { .. } => self.grid_key(k),
             Page::Series { .. } => self.series_key(k),
-            Page::Search { .. } => unreachable!(),
+            Page::Search { .. } | Page::Settings { .. } => unreachable!(),
         }
     }
 }
@@ -1280,11 +1497,26 @@ fn main() -> anyhow::Result<()> {
     ui.set_seasons(ModelRc::from(season_model.clone()));
     ui.on_key(|k| {
         let mut handled = false;
-        with_app(|a| handled = a.key(k.as_str()));
+        with_app(|a| {
+            let was_playing = a.playing;
+            handled = a.key(k.as_str());
+            if handled && !was_playing {
+                let sfx = match k.as_str() {
+                    "ok" => Some(sound::Sfx::Select),
+                    "back" | "home" => Some(sound::Sfx::Back),
+                    "up" | "down" | "left" | "right" | "pageup" | "pagedown" => Some(sound::Sfx::Move),
+                    _ => None,
+                };
+                if let Some(sfx) = sfx {
+                    a.sounds.play(sfx);
+                }
+            }
+        });
         handled
     });
 
     let weak = ui.as_weak();
+    let cfg_sounds = (cfg.sounds, cfg.sound_volume);
     let app = App {
         ui: ui.clone_strong(),
         api: Jellyfin::new(cfg),
@@ -1308,9 +1540,10 @@ fn main() -> anyhow::Result<()> {
         fullscreen,
         search_model,
         search_seq: 0,
-        header_focus: false,
+        header_focus: None,
         status_timer: slint::Timer::default(),
         countdown_timer: slint::Timer::default(),
+        sounds: sound::Sounds::new(cfg_sounds.0, cfg_sounds.1),
     };
     APP.with(|a| *a.borrow_mut() = Some(app));
 

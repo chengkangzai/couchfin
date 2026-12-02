@@ -14,7 +14,7 @@ Open an [issue](https://github.com/chengkangzai/couchfin/issues/new/choose) and 
 ## Development
 
 You need Rust 1.88+, mpv, and on Linux the fontconfig and xkbcommon headers
-(`sudo apt install libfontconfig-dev libxkbcommon-dev`).
+(`sudo apt install libfontconfig-dev libxkbcommon-dev libasound2-dev`).
 
 ```sh
 cargo run -- --server https://demo.jellyfin.org/stable --user demo   # password: empty (press Enter)

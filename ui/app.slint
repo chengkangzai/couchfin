@@ -14,6 +14,11 @@ export struct Card {
     pos: int,          // absolute index (grids/lists are windowed by Rust)
 }
 
+export struct SettingRow {
+    label: string,
+    value: string,
+}
+
 export struct Shelf {
     title: string,
     wide: bool,
@@ -250,7 +255,15 @@ export component AppWindow inherits Window {
     in property <length> ep-scroll;
 
     // search page: on-screen keyboard (left) + results (right)
-    in property <bool> search-button-focused;   // header "Search" button on the home page
+    in property <int> header-focus: -1;         // home page header: 0 = Search, 1 = Settings
+
+    // settings page
+    in property <[string]> settings-cats;
+    in property <int> settings-cat;
+    in property <int> settings-pane;           // 0 = categories, 1 = options
+    in property <[SettingRow]> settings;
+    in property <int> settings-focus;
+    in property <string> settings-desc;
     in property <string> search-query;
     in property <string> search-hint;
     in property <[string]> search-keys;
@@ -294,7 +307,7 @@ export component AppWindow inherits Window {
     Text {
         x: Theme.margin;
         y: 18px;
-        text: root.page == "home" ? "Couchfin" : root.page == "grid" ? root.grid-title : root.page == "series" ? root.series-title : root.page == "search" ? "Search" : "Couchfin";
+        text: root.page == "home" ? "Couchfin" : root.page == "grid" ? root.grid-title : root.page == "series" ? root.series-title : root.page == "search" ? "Search" : root.page == "settings" ? "Settings" : "Couchfin";
         color: Theme.text;
         font-size: 24px;
         font-weight: 700;
@@ -381,21 +394,112 @@ export component AppWindow inherits Window {
         }
     }
 
-    // ---------------------------------------------------------------- header search button
+    // ---------------------------------------------------------------- header buttons
     if root.page == "home": Rectangle {
         x: Theme.margin + 150px;
         y: 16px;
         width: 116px;
         height: 34px;
         border-radius: 17px;
-        background: root.search-button-focused ? Theme.accent : #ffffff14;
+        background: root.header-focus == 0 ? Theme.accent : #ffffff14;
         Text {
             text: "Search";
-            color: root.search-button-focused ? #ffffff : Theme.dim;
+            color: root.header-focus == 0 ? #ffffff : Theme.dim;
             font-size: 17px;
             font-weight: 600;
             horizontal-alignment: center;
             vertical-alignment: center;
+        }
+    }
+    if root.page == "home": Rectangle {
+        x: Theme.margin + 150px + 116px + 12px;
+        y: 16px;
+        width: 116px;
+        height: 34px;
+        border-radius: 17px;
+        background: root.header-focus == 1 ? Theme.accent : #ffffff14;
+        Text {
+            text: "Settings";
+            color: root.header-focus == 1 ? #ffffff : Theme.dim;
+            font-size: 17px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    // ---------------------------------------------------------------- settings (Kodi-style)
+    if root.page == "settings": Rectangle {
+        x: Theme.margin;
+        y: 80px;
+        width: 300px;
+        height: parent.height - 170px;
+        border-radius: 10px;
+        background: Theme.panel;
+        for cat[i] in root.settings-cats: Rectangle {
+            x: 10px;
+            y: 10px + i * 60px;
+            width: parent.width - 20px;
+            height: 52px;
+            border-radius: 8px;
+            background: i == root.settings-cat ? (root.settings-pane == 0 ? Theme.accent : #2d3a4a) : transparent;
+            Text {
+                x: 18px;
+                text: cat;
+                color: i == root.settings-cat ? #ffffff : Theme.dim;
+                font-size: 20px;
+                font-weight: i == root.settings-cat ? 700 : 400;
+                vertical-alignment: center;
+            }
+        }
+    }
+    if root.page == "settings": Rectangle {
+        x: Theme.margin + 320px;
+        y: 80px;
+        width: parent.width - 2 * Theme.margin - 320px;
+        height: parent.height - 170px;
+        for row[i] in root.settings: Rectangle {
+            y: i * 62px;
+            width: parent.width;
+            height: 54px;
+            border-radius: 8px;
+            background: root.settings-pane == 1 && i == root.settings-focus ? Theme.accent : Theme.tile;
+            property <bool> hot: root.settings-pane == 1 && i == root.settings-focus;
+            Text {
+                x: 20px;
+                text: row.label;
+                color: hot ? #ffffff : Theme.text;
+                font-size: 19px;
+                vertical-alignment: center;
+            }
+            Text {
+                x: parent.width - 440px;
+                width: 420px;
+                horizontal-alignment: right;
+                text: hot && row.value != "" ? "◀  " + row.value + "  ▶" : row.value;
+                color: hot ? #ffffff : Theme.dim;
+                font-size: 19px;
+                font-weight: hot ? 700 : 400;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+    if root.page == "settings": Rectangle {
+        x: Theme.margin;
+        y: parent.height - 78px;
+        width: parent.width - 2 * Theme.margin;
+        height: 56px;
+        border-radius: 8px;
+        background: Theme.panel;
+        Text {
+            x: 18px;
+            width: parent.width - 36px;
+            text: root.settings-desc;
+            color: Theme.dim;
+            font-size: 16px;
+            vertical-alignment: center;
+            wrap: word-wrap;
         }
     }
 

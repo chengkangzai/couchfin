@@ -1,6 +1,6 @@
 [package]
 name = "couchfin"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.88"
 description = "A fast, remote-first Jellyfin client for the TV — built for the Raspberry Pi (Slint UI + mpv playback)"
@@ -20,6 +20,7 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 anyhow = "1"
 gethostname = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+rodio = { version = "0.23", default-features = false, features = ["playback"] }
 
 [build-dependencies]
 slint-build = "1.19"

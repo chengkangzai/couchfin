@@ -472,6 +472,12 @@ export component AppWindow inherits Window {
     in property <float> detail-progress;
     in property <[string]> detail-options;
     in property <int> detail-focus;
+    in property <[Card]> detail-cast;
+    in property <[Card]> detail-similar;
+    /// 0 buttons, 1 cast, 2 more like this
+    in property <int> detail-zone;
+    in property <int> detail-cast-col;
+    in property <int> detail-sim-col;
 
     // chooser overlay (resume / start over / ...)
     in property <bool> chooser-open;
@@ -1196,12 +1202,20 @@ export component AppWindow inherits Window {
 
     // ---------------------------------------------------------------- detail (movies)
     if root.page == "detail": Rectangle {
+        property <length> cast-w: 124px * Theme.scale;
+        property <length> rows-y: 560px;
+        property <length> cast-h: root.detail-cast.length > 0 ? 64px + cast-w * 1.5 + Theme.label-h : 0px;
+        property <length> sim-y: rows-y + cast-h;
+        // scroll so the focused row sits near the top
+        property <length> scroll: root.detail-zone == 1 ? rows-y - 70px : root.detail-zone == 2 ? sim-y - 70px : 0px;
+        clip: true;
         Image {
             width: parent.width;
             height: parent.height;
             source: root.detail-backdrop;
             image-fit: cover;
-            opacity: 0.45;
+            opacity: root.detail-zone == 0 ? 0.45 : 0.25;
+            animate opacity { duration: 200ms; }
         }
         Rectangle {
             width: parent.width;
@@ -1214,75 +1228,131 @@ export component AppWindow inherits Window {
             background: @linear-gradient(0deg, Theme.bg 0%, #0d111700 50%);
         }
         Rectangle {
-            x: Theme.margin;
-            y: 90px;
-            width: 230px;
-            height: 345px;
-            border-radius: 10px;
-            clip: true;
-            background: Theme.tile;
-            Image {
-                width: parent.width;
-                height: parent.height;
-                source: root.detail-poster;
-                image-fit: cover;
-            }
-            if root.detail-progress > 0.01 && root.detail-progress < 0.99: Rectangle {
-                y: parent.height - 6px;
-                height: 6px;
-                background: #00000080;
-                Rectangle {
-                    x: 0;
-                    width: parent.width * root.detail-progress;
-                    background: Theme.accent;
+            x: 0;
+            y: -scroll;
+            width: parent.width;
+            height: sim-y + 400px;
+            animate y { duration: 220ms; easing: ease-out; }
+            Rectangle {
+                x: Theme.margin;
+                y: 90px;
+                width: 230px;
+                height: 345px;
+                border-radius: 10px;
+                clip: true;
+                background: Theme.tile;
+                Image {
+                    width: parent.width;
+                    height: parent.height;
+                    source: root.detail-poster;
+                    image-fit: cover;
+                }
+                if root.detail-progress > 0.01 && root.detail-progress < 0.99: Rectangle {
+                    y: parent.height - 6px;
+                    height: 6px;
+                    background: #00000080;
+                    Rectangle {
+                        x: 0;
+                        width: parent.width * root.detail-progress;
+                        background: Theme.accent;
+                    }
                 }
             }
-        }
-        Text {
-            x: Theme.margin + 262px;
-            y: 92px;
-            width: parent.width - self.x - Theme.margin;
-            text: root.detail-title;
-            color: Theme.text;
-            font-size: 40px * Theme.scale;
-            font-weight: 800;
-            overflow: elide;
-        }
-        Text {
-            x: Theme.margin + 262px;
-            y: 92px + 58px * Theme.scale;
-            width: parent.width - self.x - Theme.margin;
-            text: root.detail-meta;
-            color: Theme.dim;
-            font-size: 18px * Theme.scale;
-            overflow: elide;
-        }
-        Text {
-            x: Theme.margin + 262px;
-            y: 92px + 100px * Theme.scale;
-            width: min(720px, parent.width - self.x - Theme.margin);
-            height: 455px - self.y;
-            text: root.detail-overview;
-            color: #c9d1d9;
-            font-size: 18px * Theme.scale;
-            wrap: word-wrap;
-            overflow: elide;
-        }
-        for opt[oi] in root.detail-options: Rectangle {
-            x: Theme.margin + 262px + oi * 236px;
-            y: 470px;
-            width: 220px;
-            height: 54px;
-            border-radius: 27px;
-            background: oi == root.detail-focus ? Theme.accent : #ffffff18;
             Text {
-                text: opt;
-                color: oi == root.detail-focus ? #ffffff : Theme.text;
-                font-size: 18px * Theme.scale;
-                font-weight: oi == root.detail-focus ? 700 : 500;
-                horizontal-alignment: center;
-                vertical-alignment: center;
+                x: Theme.margin + 262px;
+                y: 92px;
+                width: parent.width - self.x - Theme.margin;
+                text: root.detail-title;
+                color: Theme.text;
+                font-size: 40px * Theme.scale;
+                font-weight: 800;
+                overflow: elide;
             }
+            Text {
+                x: Theme.margin + 262px;
+                y: 92px + 58px * Theme.scale;
+                width: parent.width - self.x - Theme.margin;
+                text: root.detail-meta;
+                color: Theme.dim;
+                font-size: 18px * Theme.scale;
+                overflow: elide;
+            }
+            Text {
+                x: Theme.margin + 262px;
+                y: 92px + 100px * Theme.scale;
+                width: min(720px, parent.width - self.x - Theme.margin);
+                height: 455px - self.y;
+                text: root.detail-overview;
+                color: #c9d1d9;
+                font-size: 18px * Theme.scale;
+                wrap: word-wrap;
+                overflow: elide;
+            }
+            // buttons sized to their labels, so five still fit in one line
+            HorizontalLayout {
+                x: Theme.margin + 262px;
+                y: 470px;
+                height: 54px;
+                spacing: 14px;
+                alignment: start;
+                for opt[oi] in root.detail-options: Rectangle {
+                    property <bool> lit: root.detail-zone == 0 && oi == root.detail-focus;
+                    min-width: max(140px, label.preferred-width + 48px);
+                    border-radius: 27px;
+                    background: lit ? Theme.accent : #ffffff18;
+                    border-width: lit ? 3px : 0px;
+                    border-color: white;
+                    label := Text {
+                        text: opt;
+                        color: lit ? #ffffff : Theme.text;
+                        font-size: 18px * Theme.scale;
+                        font-weight: lit ? 700 : 500;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+            if root.detail-cast.length > 0: Text {
+                x: Theme.margin;
+                y: rows-y;
+                text: "Cast & crew";
+                color: Theme.text;
+                font-size: 22px * Theme.scale;
+                font-weight: 700;
+            }
+            for card[ci] in root.detail-cast: CardView {
+                x: Theme.margin + (ci - max(0, root.detail-cast-col - 3)) * (cast-w + Theme.gap);
+                y: rows-y + 44px;
+                poster-w: cast-w;
+                card: card;
+                wide: false;
+                focused: root.detail-zone == 1 && ci == root.detail-cast-col;
+                animate x { duration: 160ms; }
+            }
+            if root.detail-similar.length > 0: Text {
+                x: Theme.margin;
+                y: sim-y;
+                text: "More like this";
+                color: Theme.text;
+                font-size: 22px * Theme.scale;
+                font-weight: 700;
+            }
+            for card[ci] in root.detail-similar: CardView {
+                x: Theme.margin + (ci - max(0, root.detail-sim-col - 3)) * (root.home-poster-w + Theme.gap);
+                y: sim-y + 44px;
+                poster-w: root.home-poster-w;
+                card: card;
+                wide: false;
+                focused: root.detail-zone == 2 && ci == root.detail-sim-col;
+                animate x { duration: 160ms; }
+            }
+        }
+        // keeps the clock readable once the page has scrolled under it
+        Rectangle {
+            height: 76px;
+            background: @linear-gradient(180deg, Theme.bg 0%, Theme.bg 55%, #0d111700 100%);
+            opacity: root.detail-zone == 0 ? 0 : 1;
+            animate opacity { duration: 200ms; }
         }
     }
 

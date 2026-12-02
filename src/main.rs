@@ -329,10 +329,16 @@ enum Page {
         ep: usize,
         pane: u8,
     },
-    /// a movie's page: backdrop, poster, details and buttons
+    /// a movie's page: backdrop, poster, details and buttons; cast and similar titles below
     Detail {
         item: Item,
+        /// the focused button
         focus: usize,
+        extras: Rc<api::Extras>,
+        /// 0 buttons, 1 cast, 2 more like this
+        zone: u8,
+        cast: usize,
+        sim: usize,
     },
     /// pane 0 = category list, 1 = options of `cat`, 2 = a choice list open over them
     Settings {
@@ -357,6 +363,7 @@ enum DetailAction {
     Play { resume: bool },
     SetPlayed(bool),
     Favorite(bool),
+    Trailer,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -382,6 +389,8 @@ enum ImgSlot {
     Hero,
     DetailBackdrop,
     DetailPoster,
+    DetailCast(usize),
+    DetailSimilar(usize),
 }
 
 struct Chooser {
@@ -668,6 +677,16 @@ impl App {
                 }
             }
             ImgSlot::DetailBackdrop => self.ui.set_detail_backdrop(img),
+            ImgSlot::DetailCast(i) => {
+                if let Some(m) = self.ui.get_detail_cast().as_any().downcast_ref::<VecModel<Card>>() {
+                    set(m, i);
+                }
+            }
+            ImgSlot::DetailSimilar(i) => {
+                if let Some(m) = self.ui.get_detail_similar().as_any().downcast_ref::<VecModel<Card>>() {
+                    set(m, i);
+                }
+            }
             ImgSlot::DetailPoster => {
                 self.ui.set_detail_poster(img);
                 self.ui.set_detail_has_poster(true);
@@ -1186,21 +1205,27 @@ impl App {
     fn open_detail(&mut self, it: Item) {
         self.push();
         let id = it.id.clone();
-        self.page = Page::Detail { item: it, focus: 0 };
+        self.page = Page::Detail { item: it, focus: 0, extras: Rc::default(), zone: 0, cast: 0, sim: 0 };
         self.render_detail();
-        // library lists don't carry the description and genres: fetch the full item
+        // library lists don't carry the description and genres: fetch the full item, and the
+        // cast, similar titles and trailers
         let (api, want) = (self.api.clone(), id.clone());
-        spawn(async move { api.get_item(&want).await }, move |app, r| {
-            if let (Ok(full), Page::Detail { item, .. }) = (r, &mut app.page)
+        spawn(async move { tokio::join!(api.get_item(&want), api.extras(&want)) }, move |app, (full, extras)| {
+            if let Page::Detail { item, extras: ex, .. } = &mut app.page
                 && item.id == id
             {
-                *item = full;
+                if let Ok(full) = full {
+                    *item = full;
+                }
+                if let Ok(e) = extras {
+                    *ex = Rc::new(e);
+                }
                 app.render_detail();
             }
         });
     }
 
-    fn detail_options(it: &Item) -> Vec<(String, DetailAction)> {
+    fn detail_options(it: &Item, ex: &api::Extras) -> Vec<(String, DetailAction)> {
         let mut o = vec![];
         if it.progress > 0.01 && it.progress < 0.95 && it.runtime_min > 0 {
             let at = it.progress as f64 * it.runtime_min as f64 * 60.0;
@@ -1208,6 +1233,9 @@ impl App {
             o.push(("Start over".into(), DetailAction::Play { resume: false }));
         } else {
             o.push(("Play".into(), DetailAction::Play { resume: false }));
+        }
+        if !ex.local_trailers.is_empty() || (!ex.remote_trailers.is_empty() && player::can_play_web()) {
+            o.push(("Trailer".into(), DetailAction::Trailer));
         }
         o.push(if it.played {
             ("Mark unwatched".into(), DetailAction::SetPlayed(false))
@@ -1224,9 +1252,9 @@ impl App {
 
     fn render_detail(&mut self) {
         self.epoch += 1;
-        let Page::Detail { item, focus } = &self.page else { return };
-        let (it, focus) = (item.clone(), *focus);
-        let opts = Self::detail_options(&it);
+        let Page::Detail { item, focus, extras, zone, cast, sim } = &self.page else { return };
+        let (it, focus, ex, zone, cast, sim) = (item.clone(), *focus, extras.clone(), *zone, *cast, *sim);
+        let opts = Self::detail_options(&it, &ex);
         self.ui.set_detail_title(it.title.clone().into());
         self.ui.set_detail_meta(it.meta.clone().into());
         self.ui.set_detail_overview(it.overview.clone().into());
@@ -1238,53 +1266,117 @@ impl App {
         self.ui.set_detail_backdrop(Image::default());
         self.ui.set_detail_poster(Image::default());
         self.ui.set_detail_has_poster(false);
+        let cast_cards: Vec<Card> = ex
+            .people
+            .iter()
+            .enumerate()
+            .map(|(i, p)| {
+                let img = self.images.get(&p.image).cloned();
+                Card {
+                    id: p.id.clone().into(),
+                    title: p.name.clone().into(),
+                    subtitle: p.role.clone().into(),
+                    has_img: img.is_some(),
+                    img: img.unwrap_or_default(),
+                    pos: i as i32,
+                    ..Default::default()
+                }
+            })
+            .collect();
+        let sim_cards: Vec<Card> = ex.similar.iter().enumerate().map(|(i, it)| self.card(it, i)).collect();
+        self.ui.set_detail_cast(ModelRc::from(Rc::new(VecModel::from(cast_cards))));
+        self.ui.set_detail_similar(ModelRc::from(Rc::new(VecModel::from(sim_cards))));
+        self.set_detail_zone(zone, cast, sim);
         self.ui.set_page("detail".into());
         let poster = self.api.image_url(&it.id, "Primary", 230 * 2, 345 * 2, "");
         self.want_image(&it.backdrop, ImgSlot::DetailBackdrop, 0);
         self.want_image(&poster, ImgSlot::DetailPoster, 0);
+        for (i, p) in ex.people.iter().enumerate() {
+            self.want_image(&p.image, ImgSlot::DetailCast(i), i);
+        }
+        for (i, s) in ex.similar.iter().enumerate() {
+            self.want_image(&s.image, ImgSlot::DetailSimilar(i), i);
+        }
+    }
+
+    fn set_detail_zone(&mut self, zone: u8, cast: usize, sim: usize) {
+        self.ui.set_detail_zone(zone as i32);
+        self.ui.set_detail_cast_col(cast as i32);
+        self.ui.set_detail_sim_col(sim as i32);
     }
 
     fn detail_key(&mut self, k: &str) -> bool {
-        let Page::Detail { item, focus } = &mut self.page else { return false };
-        let opts = Self::detail_options(item);
-        match k {
-            "left" if *focus > 0 => *focus -= 1,
-            "right" if *focus + 1 < opts.len() => *focus += 1,
-            "ok" => {
+        let Page::Detail { item, focus, extras, zone, cast, sim } = &mut self.page else { return false };
+        let ex = extras.clone();
+        let opts = Self::detail_options(item, &ex);
+        // the rows below the buttons, top to bottom: 1 cast, 2 more like this
+        let zones: Vec<u8> = [(1u8, !ex.people.is_empty()), (2, !ex.similar.is_empty())]
+            .into_iter()
+            .filter(|z| z.1)
+            .map(|z| z.0)
+            .collect();
+        let below = zones.iter().copied().find(|z| *z > *zone);
+        let above = zones.iter().copied().rev().find(|z| *z < *zone).unwrap_or(0);
+        match (*zone, k) {
+            (_, "down") if below.is_some() => *zone = below.unwrap_or(0),
+            (z, "up") if z > 0 => *zone = above,
+            (0, "left") if *focus > 0 => *focus -= 1,
+            (0, "right") if *focus + 1 < opts.len() => *focus += 1,
+            (1, "left") if *cast > 0 => *cast -= 1,
+            (1, "right") if *cast + 1 < ex.people.len() => *cast += 1,
+            (2, "left") if *sim > 0 => *sim -= 1,
+            (2, "right") if *sim + 1 < ex.similar.len() => *sim += 1,
+            (1, "ok") => {
+                if let Some(p) = ex.people.get(*cast).cloned() {
+                    self.open_person(p);
+                }
+                return true;
+            }
+            (2, "ok") => {
+                if let Some(it) = ex.similar.get(*sim).cloned() {
+                    self.open(it);
+                }
+                return true;
+            }
+            (0, "ok") => {
                 let it = item.clone();
                 match opts[(*focus).min(opts.len() - 1)].1 {
                     DetailAction::Play { resume } => self.play(it, resume),
                     DetailAction::Favorite(fav) => self.set_favorite(it, fav),
-                    DetailAction::SetPlayed(played) => {
-                        let (api, id) = (self.api.clone(), it.id.clone());
-                        spawn(
-                            async move {
-                                api.set_played(&it.id, played).await?;
-                                api.get_item(&it.id).await
-                            },
-                            move |app, r| match r {
-                                Ok(fresh) => {
-                                    // only if that movie's page is still the one showing
-                                    if let Page::Detail { item, .. } = &mut app.page
-                                        && item.id == id
-                                    {
-                                        *item = fresh;
-                                        app.render_detail();
-                                    }
-                                }
-                                Err(e) => app.status(format!("Couldn't update: {e:#}")),
-                            },
-                        );
+                    DetailAction::SetPlayed(played) => self.set_watched(it, played),
+                    DetailAction::Trailer => {
+                        if let Some(t) = ex.local_trailers.first().cloned() {
+                            self.play(t, false);
+                        } else if let Some((name, url)) = ex.remote_trailers.first().cloned() {
+                            self.play_web(format!("{} — {name}", it.title), url);
+                        }
                     }
                 }
                 return true;
             }
-            "left" | "right" | "up" | "down" => return true,
+            (_, "left" | "right" | "up" | "down") => return true,
             _ => return false,
         }
-        let f = *focus;
+        let (z, f, c, s) = (*zone, *focus, *cast, *sim);
         self.ui.set_detail_focus(f as i32);
+        self.set_detail_zone(z, c, s);
         true
+    }
+
+    /// A person's titles in this library, as a library page.
+    fn open_person(&mut self, p: api::Person) {
+        let (api, nav, id) = (self.api.clone(), self.nav_gen, p.id.clone());
+        self.status("Loading…");
+        spawn(async move { api.person_items(&id).await }, move |app, r| match r {
+            _ if app.nav_gen != nav => {}
+            Ok(items) if !items.is_empty() => {
+                app.ui.set_status("".into());
+                // one shared key: a person's page remembers its view and sort for every person
+                app.show_list(p.name.clone(), "person".into(), items, Sort::Year);
+            }
+            Ok(_) => app.status(format!("Nothing else with {} here", p.name)),
+            Err(e) => app.status(format!("Couldn't load: {e:#}")),
+        });
     }
 
     // ---------------------------------------------------------------- settings
@@ -1579,6 +1671,17 @@ impl App {
             Ok(_) => app.status("Nothing here"),
             Err(e) => app.status(format!("Couldn't open: {e:#}")),
         });
+    }
+
+    /// A library-style page for a list of titles fetched elsewhere (a person's films…).
+    fn show_list(&mut self, title: String, key: String, mut items: Vec<Item>, default_sort: Sort) {
+        self.push();
+        let view = self.view_for(&key);
+        let sort = self.api.cfg.library_sorts.get(&key).map(|v| Sort::from_id(v)).unwrap_or(default_sort);
+        let letters = sort_items(&mut items, sort);
+        self.page =
+            Page::Grid { title, key, items, focus: 0, view, sort, letters, zone: Zone::Items, rows: vec![], row: 0 };
+        self.render_grid();
     }
 
     fn view_for(&self, key: &str) -> View {
@@ -2465,6 +2568,28 @@ impl App {
                 }
             },
         );
+    }
+
+    /// Plays a web video (a YouTube trailer) through mpv and yt-dlp.
+    fn play_web(&mut self, title: String, url: String) {
+        if self.playing {
+            return;
+        }
+        self.playing = true;
+        let _ = self.ui.hide();
+        self.status(format!("Starting {title}…"));
+        let api = self.api.clone();
+        let sound: player::SoundHook = std::sync::Arc::new(|_: &str| {});
+        spawn(async move { player::play(api, api::Playback::web(title, url), 0.0, None, sound).await }, |app, r| {
+            app.playing = false;
+            let _ = app.ui.show();
+            if app.fullscreen {
+                app.ui.window().set_fullscreen(true);
+            }
+            if let Err(e) = r {
+                app.status(format!("Couldn't play the trailer: {e:#}"));
+            }
+        });
     }
 
     /// After playback: reload progress for whatever page we're on.

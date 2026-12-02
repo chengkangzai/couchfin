@@ -237,6 +237,27 @@ pub struct Item {
     pub favorite: bool,
 }
 
+/// Someone in the cast or crew.
+#[derive(Clone, Debug, Default)]
+pub struct Person {
+    pub id: String,
+    pub name: String,
+    /// the character played, or the job ("Director")
+    pub role: String,
+    pub image: String,
+}
+
+/// What a movie page shows below its buttons.
+#[derive(Clone, Debug, Default)]
+pub struct Extras {
+    pub people: Vec<Person>,
+    pub similar: Vec<Item>,
+    /// trailers stored next to the movie (played from the server)
+    pub local_trailers: Vec<Item>,
+    /// trailers on the web (YouTube): (name, URL)
+    pub remote_trailers: Vec<(String, String)>,
+}
+
 #[derive(Clone, Debug)]
 pub struct Shelf {
     pub title: String,
@@ -268,6 +289,31 @@ pub struct Playback {
     pub audio_prefs: Vec<String>,
     /// Jellyfin user setting: "Default", "Always", "OnlyForced", "None", "Smart".
     pub subtitle_mode: String,
+    /// A web video (a YouTube trailer) played through yt-dlp: nothing is reported to Jellyfin.
+    pub web: bool,
+}
+
+impl Playback {
+    /// A web video (trailer) by URL.
+    pub fn web(title: String, url: String) -> Playback {
+        Playback {
+            id: String::new(),
+            media_source_id: String::new(),
+            url,
+            subs: vec![],
+            title,
+            series: String::new(),
+            resume_sec: 0.0,
+            runtime_sec: 0.0,
+            // yt-dlp is asked for H.264 (see player), which the Pi decodes in hardware
+            video_codec: "h264".into(),
+            bit_depth: 8,
+            subtitle_prefs: vec![],
+            audio_prefs: vec![],
+            subtitle_mode: "None".into(),
+            web: true,
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -815,6 +861,79 @@ impl Jellyfin {
         Ok(self.item(&d, true))
     }
 
+    /// Cast, similar titles and trailers for a title's page.
+    pub async fn extras(&self, id: &str) -> Result<Extras> {
+        let uid = self.cfg.user_id.clone();
+        let (p_item, p_similar, p_local) =
+            (format!("/Items/{id}"), format!("/Items/{id}/Similar"), format!("/Items/{id}/LocalTrailers"));
+        let q_user = [("userId", uid.as_str())];
+        let q_similar = [("userId", uid.as_str()), ("limit", "16"), ("fields", "Overview,Genres")];
+        let (full, similar, local) =
+            tokio::join!(self.get(&p_item, &q_user), self.get(&p_similar, &q_similar), self.get(&p_local, &q_user));
+        let full = full?;
+        let people = full["People"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .take(24)
+                    .map(|p| {
+                        let kind = s(p, "Type");
+                        let role = s(p, "Role");
+                        let tag = s(p, "PrimaryImageTag");
+                        Person {
+                            id: s(p, "Id"),
+                            name: s(p, "Name"),
+                            role: if !role.is_empty() && kind == "Actor" { role } else { kind },
+                            image: if tag.is_empty() {
+                                String::new()
+                            } else {
+                                self.image_url(&s(p, "Id"), "Primary", 200, 300, &tag)
+                            },
+                        }
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let remote_trailers = full["RemoteTrailers"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .map(|t| (s(t, "Name"), s(t, "Url")))
+                    .filter(|(_, u)| u.starts_with("https://"))
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        // "Trailer" before "TV spot" and "Featurette"
+        let mut remote_trailers = remote_trailers;
+        remote_trailers.sort_by_key(|(n, _)| !n.to_lowercase().contains("trailer"));
+        Ok(Extras {
+            people,
+            similar: similar.map(|d| self.items(&d, false)).unwrap_or_default(),
+            local_trailers: local.map(|d| self.items(&d, false)).unwrap_or_default(),
+            remote_trailers,
+        })
+    }
+
+    /// Everything in the library with this person in it, newest first.
+    pub async fn person_items(&self, person_id: &str) -> Result<Vec<Item>> {
+        let uid = self.cfg.user_id.clone();
+        let d = self
+            .get(
+                "/Items",
+                &[
+                    ("userId", uid.as_str()),
+                    ("personIds", person_id),
+                    ("recursive", "true"),
+                    ("includeItemTypes", "Movie,Series"),
+                    ("sortBy", "ProductionYear,SortName"),
+                    ("sortOrder", "Descending"),
+                    ("fields", "Overview,Genres,SortName,DateCreated"),
+                ],
+            )
+            .await?;
+        Ok(self.items(&d, false))
+    }
+
     pub async fn next_episode(&self, id: &str) -> Result<Option<Item>> {
         let uid = self.cfg.user_id.clone();
         let it = self.get(&format!("/Items/{id}"), &[("userId", &uid)]).await?;
@@ -890,11 +1009,15 @@ impl Jellyfin {
                 self.cfg.subtitle_prefs.clone()
             },
             audio_prefs: if self.cfg.audio_prefs.is_empty() { user_audio } else { self.cfg.audio_prefs.clone() },
+            web: false,
             subtitle_mode,
         })
     }
 
     pub async fn report(&self, kind: &str, p: &Playback, pos_sec: f64, paused: bool) {
+        if p.web {
+            return;
+        }
         let path = match kind {
             "start" => "/Sessions/Playing",
             "progress" => "/Sessions/Playing/Progress",

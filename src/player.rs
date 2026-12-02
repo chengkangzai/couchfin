@@ -42,6 +42,14 @@ fn is_raspberry_pi_wayland() -> bool {
         && std::fs::read_to_string("/proc/device-tree/model").is_ok_and(|m| m.contains("Raspberry Pi"))
 }
 
+/// Web videos (YouTube trailers) need yt-dlp, which mpv runs by itself.
+pub fn can_play_web() -> bool {
+    static FOUND: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *FOUND.get_or_init(|| {
+        std::env::var_os("PATH").is_some_and(|path| std::env::split_paths(&path).any(|d| d.join("yt-dlp").is_file()))
+    })
+}
+
 /// What a remote button can do during playback: (id, label shown in Settings, mpv command).
 pub const ACTIONS: &[(&str, &str, &str)] = &[
     ("controls", "Show controls", "script-binding couchfin/controls"),
@@ -288,6 +296,10 @@ fn mpv_args(p: &Playback, start: f64, dir: &std::path::Path, keys: &PlayerKeys) 
             if p.series.is_empty() { p.title.clone() } else { format!("{} — {}", p.series, p.title) }
         ),
     ];
+    if p.web {
+        // H.264 up to 1080p: decoded in hardware on the Pi, and on nearly anything else
+        a.push("--ytdl-format=bestvideo[vcodec^=avc1][height<=1080]+bestaudio[acodec^=mp4a]/best[height<=1080]".into());
+    }
     let conf = dir.join("input.conf");
     std::fs::write(&conf, input_conf(keys)).with_context(|| format!("writing {}", conf.display()))?;
     a.push(format!("--input-conf={}", conf.display()));

@@ -37,8 +37,9 @@ The renderer should say **V3D**, not llvmpipe.
 ## 3. Kiosk session
 
 Copy [`contrib/raspberry-pi/sway-kiosk.conf`](../contrib/raspberry-pi/sway-kiosk.conf)
-to `~/.config/sway/couchfin.conf` and
-[`remote-back.xkb`](../contrib/raspberry-pi/remote-back.xkb) next to it. The config:
+to `~/.config/sway/couchfin.conf`, and put
+[`remote-back.xkb`](../contrib/raspberry-pi/remote-back.xkb) and
+[`couchfin-bg.png`](../contrib/raspberry-pi/couchfin-bg.png) next to it. The config:
 
 - runs Couchfin fullscreen and leaves sway when Couchfin exits
 - hides the mouse pointer

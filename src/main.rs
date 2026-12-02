@@ -1083,7 +1083,12 @@ impl App {
             2 => vec![(
                 SettingId::Size,
                 "Size",
-                SIZES.iter().min_by(|a, b| (a.1 - c.ui_scale).abs().total_cmp(&(b.1 - c.ui_scale).abs())).unwrap().0.into(),
+                SIZES
+                    .iter()
+                    .min_by(|a, b| (a.1 - c.ui_scale).abs().total_cmp(&(b.1 - c.ui_scale).abs()))
+                    .unwrap()
+                    .0
+                    .into(),
                 "How big text and posters are. Choose Large or Extra large for a small TV or a far-away couch.",
             )],
             3 => vec![

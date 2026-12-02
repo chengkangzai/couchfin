@@ -184,7 +184,11 @@ struct App {
     countdown_timer: slint::Timer,
     sounds: sound::Sounds,
     // home banner
+    /// Bumped on every page change; replies to requests made before it are dropped.
+    nav_gen: u64,
     hero_url: String,
+    /// the banner is actually showing `hero_url`'s picture (not just waiting for it)
+    hero_shown: bool,
     hero_timer: slint::Timer,
     /// Backdrops are large (960×540), so they get their own small cache.
     backdrops: HashMap<String, Image>,
@@ -260,19 +264,25 @@ impl App {
         spawn(
             async move {
                 let _permit = IMG_SEM.get().unwrap().clone().acquire_owned().await;
-                let bytes = api.image_bytes(&url_s).await.ok()?;
-                tokio::task::spawn_blocking(move || {
-                    let rgb = image::load_from_memory(&bytes).ok()?.to_rgb8();
-                    let (w, h) = rgb.dimensions();
-                    Some(SharedPixelBuffer::<Rgb8Pixel>::clone_from_slice(rgb.as_raw(), w, h))
-                })
-                .await
-                .ok()
-                .flatten()
-                .map(|b| (url_s, b))
+                let buf = match api.image_bytes(&url_s).await {
+                    Ok(bytes) => tokio::task::spawn_blocking(move || {
+                        let rgb = image::load_from_memory(&bytes).ok()?.to_rgb8();
+                        let (w, h) = rgb.dimensions();
+                        Some(SharedPixelBuffer::<Rgb8Pixel>::clone_from_slice(rgb.as_raw(), w, h))
+                    })
+                    .await
+                    .ok()
+                    .flatten(),
+                    Err(_) => None,
+                };
+                (url_s, buf)
             },
-            |app, r| {
-                let Some((url, buf)) = r else { return };
+            |app, (url, buf)| {
+                // failed (network, HTTP, decode): forget it, so the next visit tries again
+                let Some(buf) = buf else {
+                    app.inflight.remove(&url);
+                    return;
+                };
                 let img = Image::from_rgb8(buf);
                 if url.contains("/Images/Backdrop") {
                     if app.backdrops.len() >= 24 {
@@ -327,6 +337,7 @@ impl App {
                 if self.hero_url == url {
                     self.ui.set_hero_backdrop(img);
                     self.ui.set_hero_has_backdrop(true);
+                    self.hero_shown = true;
                 }
             }
             ImgSlot::DetailBackdrop => self.ui.set_detail_backdrop(img),
@@ -346,8 +357,9 @@ impl App {
 
     // ---------------------------------------------------------------- home
     fn load_home(&mut self) {
-        let api = self.api.clone();
-        spawn(async move { api.home().await }, |app, r| match r {
+        let (api, nav) = (self.api.clone(), self.nav_gen);
+        spawn(async move { api.home().await }, move |app, r| match r {
+            _ if app.nav_gen != nav || !matches!(app.page, Page::Home) => {} // you've moved on
             Ok(shelves) => app.show_home(shelves),
             Err(e) => app.status(format!("Couldn't load home: {e:#}")),
         });
@@ -425,10 +437,11 @@ impl App {
         };
         self.ui.set_hero_meta(meta.into());
         self.ui.set_hero_overview(it.overview.clone().into());
-        if it.backdrop == self.hero_url {
+        if it.backdrop == self.hero_url && self.hero_shown {
             return;
         }
         self.hero_url = it.backdrop.clone();
+        self.hero_shown = false;
         self.ui.set_hero_has_backdrop(false);
         if it.backdrop.is_empty() {
             self.hero_timer.stop();
@@ -437,6 +450,7 @@ impl App {
         if let Some(img) = self.backdrops.get(&it.backdrop).cloned() {
             self.ui.set_hero_backdrop(img);
             self.ui.set_hero_has_backdrop(true);
+            self.hero_shown = true;
             return;
         }
         let url = it.backdrop.clone();
@@ -516,8 +530,9 @@ impl App {
             "left" if self.shelf_cols[r] > 0 => self.shelf_cols[r] -= 1,
             "right" if self.shelf_cols[r] + 1 < self.shelves[r].items.len() => self.shelf_cols[r] += 1,
             "ok" => {
-                let it = self.shelves[r].items[self.shelf_cols[r]].clone();
-                self.open(it);
+                if let Some(it) = self.shelves[r].items.get(self.shelf_cols[r]).cloned() {
+                    self.open(it);
+                }
                 return true;
             }
             "refresh" | "home" => {
@@ -542,9 +557,9 @@ impl App {
             "Season" => {
                 let sid = it.series_id.clone();
                 let season_id = it.id.clone();
-                let api = self.api.clone();
+                let (api, nav) = (self.api.clone(), self.nav_gen);
                 spawn(async move { api.get_item(&sid).await }, move |app, r| {
-                    if let Ok(series) = r {
+                    if let (Ok(series), true) = (r, app.nav_gen == nav) {
                         app.open_series(series, Some(season_id));
                     }
                 });
@@ -571,12 +586,14 @@ impl App {
     }
 
     fn push(&mut self) {
+        self.nav_gen += 1;
         let cur = std::mem::replace(&mut self.page, Page::Home);
         self.stack.push(cur);
     }
 
     fn back(&mut self) -> bool {
         if let Some(prev) = self.stack.pop() {
+            self.nav_gen += 1;
             self.page = prev.clone();
             match prev {
                 Page::Home => {
@@ -601,6 +618,8 @@ impl App {
         self.ui.set_header_focus(-1);
         self.push();
         self.page = Page::Search { query: String::new(), results: vec![], area: 0, kb: 0, res: 0 };
+        self.search_seq += 1;
+        SEARCH_SEQ.store(self.search_seq, std::sync::atomic::Ordering::Relaxed);
         self.ui.set_search_keys(ModelRc::from(Rc::new(VecModel::from(
             SEARCH_KEYS.iter().map(|k| SharedString::from(*k)).collect::<Vec<_>>(),
         ))));
@@ -611,9 +630,9 @@ impl App {
     }
 
     fn render_search(&mut self) {
-        self.epoch += 1;
         let Page::Search { query, results, area, kb, res } = &self.page else { return };
         let (query, results, area, kb, res) = (query.clone(), results.clone(), *area, *kb, *res);
+        self.epoch += 1;
         self.ui.set_page("search".into());
         self.ui.set_search_query(query.clone().into());
         self.ui.set_search_hint(
@@ -666,12 +685,15 @@ impl App {
             },
             move |app, r| {
                 let Some(r) = r else { return };
-                if app.search_seq != seq {
+                if app.search_seq != seq || !matches!(app.page, Page::Search { .. }) {
                     return;
                 }
                 match r {
                     Ok(list) => {
-                        if let Page::Search { results, res, .. } = &mut app.page {
+                        if let Page::Search { results, res, area, .. } = &mut app.page {
+                            if list.is_empty() {
+                                *area = 0; // nothing to focus on the right
+                            }
                             *results = list;
                             *res = 0;
                         }
@@ -701,8 +723,11 @@ impl App {
             });
             return true;
         }
+        if *area == 1 && n_res == 0 {
+            *area = 0;
+        }
         if *area == 0 {
-            let f = *kb;
+            let f = (*kb).min(n_keys - 1);
             match k {
                 "left" if f % KB_COLS > 0 => *kb -= 1,
                 "right" if (f + 1) % KB_COLS != 0 && f + 1 < n_keys => *kb += 1,
@@ -734,15 +759,18 @@ impl App {
                 "left" if f % RES_COLS > 0 => *res -= 1,
                 "left" => {
                     *area = 0;
-                    *kb = ((f / RES_COLS) * KB_COLS).min(n_keys - 1) / KB_COLS * KB_COLS + (KB_COLS - 1);
+                    // same row on the keyboard, rightmost key (the last row is shorter)
+                    let row_start = ((f / RES_COLS) * KB_COLS).min(n_keys - 1) / KB_COLS * KB_COLS;
+                    *kb = (row_start + KB_COLS - 1).min(n_keys - 1);
                 }
                 "right" if (f + 1) % RES_COLS != 0 && f + 1 < n_res => *res += 1,
                 "up" if f >= RES_COLS => *res -= RES_COLS,
                 "down" if f + RES_COLS < n_res => *res += RES_COLS,
                 "down" if f / RES_COLS < (n_res - 1) / RES_COLS => *res = n_res - 1,
                 "ok" => {
-                    let it = results[f].clone();
-                    self.open(it);
+                    if let Some(it) = results.get(f).cloned() {
+                        self.open(it);
+                    }
                     return true;
                 }
                 "right" | "up" | "down" => return true,
@@ -762,9 +790,10 @@ impl App {
         self.header_focus = None;
         self.ui.set_header_focus(-1);
         self.ui.set_focus_row(self.focus_row as i32);
-        let api = self.api.clone();
+        let (api, nav) = (self.api.clone(), self.nav_gen);
         self.status("Loading…");
-        spawn(async move { api.history().await }, |app, r| match r {
+        spawn(async move { api.history().await }, move |app, r| match r {
+            _ if app.nav_gen != nav => {}
             Ok(mut items) if !items.is_empty() => {
                 for it in &mut items {
                     let when = played_label(&it.last_played);
@@ -783,8 +812,19 @@ impl App {
     // ---------------------------------------------------------------- detail (movies)
     fn open_detail(&mut self, it: Item) {
         self.push();
+        let id = it.id.clone();
         self.page = Page::Detail { item: it, focus: 0 };
         self.render_detail();
+        // library lists don't carry the description and genres: fetch the full item
+        let (api, want) = (self.api.clone(), id.clone());
+        spawn(async move { api.get_item(&want).await }, move |app, r| {
+            if let (Ok(full), Page::Detail { item, .. }) = (r, &mut app.page)
+                && item.id == id
+            {
+                *item = full;
+                app.render_detail();
+            }
+        });
     }
 
     fn detail_options(it: &Item) -> Vec<(String, DetailAction)> {
@@ -837,18 +877,21 @@ impl App {
                 match opts[(*focus).min(opts.len() - 1)].1 {
                     DetailAction::Play { resume } => self.play(it, resume),
                     DetailAction::SetPlayed(played) => {
-                        let api = self.api.clone();
+                        let (api, id) = (self.api.clone(), it.id.clone());
                         spawn(
                             async move {
                                 api.set_played(&it.id, played).await?;
                                 api.get_item(&it.id).await
                             },
-                            |app, r| match r {
+                            move |app, r| match r {
                                 Ok(fresh) => {
-                                    if let Page::Detail { item, .. } = &mut app.page {
+                                    // only if that movie's page is still the one showing
+                                    if let Page::Detail { item, .. } = &mut app.page
+                                        && item.id == id
+                                    {
                                         *item = fresh;
+                                        app.render_detail();
                                     }
-                                    app.render_detail();
                                 }
                                 Err(e) => app.status(format!("Couldn't update: {e:#}")),
                             },
@@ -1035,10 +1078,11 @@ impl App {
 
     // ---------------------------------------------------------------- grid
     fn open_grid(&mut self, view: Item) {
-        let api = self.api.clone();
+        let (api, nav) = (self.api.clone(), self.nav_gen);
         let title = view.title.clone();
         self.status("Loading…");
         spawn(async move { api.library(&view).await }, move |app, r| match r {
+            _ if app.nav_gen != nav => {}
             Ok(items) if !items.is_empty() => {
                 app.push();
                 app.page = Page::Grid { title, items, focus: 0 };
@@ -1063,16 +1107,17 @@ impl App {
 
     fn update_grid(&mut self, focus: usize) {
         let Page::Grid { items, .. } = &self.page else { return };
-        let items = items.clone();
         let row = focus / GRID_COLS;
         let lo = row.saturating_sub(2) * GRID_COLS;
         let hi = ((row + 4) * GRID_COLS).min(items.len());
         if (lo, hi) != self.grid_window {
+            // copy just the visible slice (a library can hold thousands of items)
+            let visible: Vec<Item> = items[lo..hi].to_vec();
             self.grid_window = (lo, hi);
-            let cards: Vec<_> = (lo..hi).map(|p| self.card(&items[p], p)).collect();
+            let cards: Vec<_> = visible.iter().enumerate().map(|(i, it)| self.card(it, lo + i)).collect();
             self.grid_model.set_vec(cards);
-            for p in lo..hi {
-                self.want_image(&items[p].image, ImgSlot::Grid(p), p);
+            for (i, it) in visible.iter().enumerate() {
+                self.want_image(&it.image, ImgSlot::Grid(lo + i), lo + i);
             }
         }
         self.ui.set_grid_focus(focus as i32);
@@ -1105,9 +1150,10 @@ impl App {
 
     // ---------------------------------------------------------------- series
     fn open_series(&mut self, series: Item, want_season: Option<String>) {
-        let api = self.api.clone();
+        let (api, nav) = (self.api.clone(), self.nav_gen);
         let sid = series.id.clone();
         spawn(async move { api.series(&sid).await }, move |app, r| match r {
+            _ if app.nav_gen != nav => {}
             Ok((info, seasons)) => {
                 // default season: the requested one, else the first with unwatched episodes
                 let season = want_season
@@ -1355,9 +1401,9 @@ impl App {
                 match action {
                     ChooserAction::Play { resume } => self.play(item, resume),
                     ChooserAction::OpenSeries(id) => {
-                        let api = self.api.clone();
-                        spawn(async move { api.get_item(&id).await }, |app, r| {
-                            if let Ok(s) = r {
+                        let (api, nav) = (self.api.clone(), self.nav_gen);
+                        spawn(async move { api.get_item(&id).await }, move |app, r| {
+                            if let (Ok(s), true) = (r, app.nav_gen == nav) {
                                 app.open_series(s, None);
                             }
                         });
@@ -1457,8 +1503,11 @@ impl App {
             }
             Page::Detail { item, .. } => {
                 let (api, id) = (self.api.clone(), item.id.clone());
-                spawn(async move { api.get_item(&id).await }, |app, r| {
-                    if let (Ok(fresh), Page::Detail { item, .. }) = (r, &mut app.page) {
+                let want = id.clone();
+                spawn(async move { api.get_item(&want).await }, move |app, r| {
+                    if let (Ok(fresh), Page::Detail { item, .. }) = (r, &mut app.page)
+                        && item.id == id
+                    {
                         *item = fresh;
                         app.render_detail();
                     }
@@ -1663,7 +1712,14 @@ fn main() -> anyhow::Result<()> {
 
     let mut cfg = api::Config::load();
     if let Some(server) = arg_value(&args, "--server") {
-        cfg.server = server.trim_end_matches('/').to_string();
+        let server = server.trim_end_matches('/').to_string();
+        if server != cfg.server {
+            // a sign-in belongs to one server: never send this token anywhere else
+            cfg.token.clear();
+            cfg.user_id.clear();
+            cfg.user_name.clear();
+        }
+        cfg.server = server;
         cfg.save()?;
     }
     if args.iter().any(|a| a == "--logout") {
@@ -1759,7 +1815,9 @@ fn main() -> anyhow::Result<()> {
         status_timer: slint::Timer::default(),
         countdown_timer: slint::Timer::default(),
         sounds: sound::Sounds::new(cfg_sounds.0, cfg_sounds.1),
+        nav_gen: 0,
         hero_url: String::new(),
+        hero_shown: false,
         hero_timer: slint::Timer::default(),
         backdrops: HashMap::new(),
     };

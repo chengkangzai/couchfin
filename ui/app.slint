@@ -802,12 +802,16 @@ export component AppWindow inherits Window {
             image-fit: cover;
             opacity: 0.18;
         }
-        // seasons column
-        Rectangle {
+        // seasons column (scrolls when a show has more seasons than fit)
+        Flickable {
             x: Theme.margin;
             y: 76px;
             width: 230px;
             height: parent.height - 96px;
+            interactive: false;
+            content-height: 100000px;
+            content-y: -max(0, root.season-focus - 8) * 52px;
+            animate content-y { duration: 160ms; easing: ease-out; }
             for season[si] in root.seasons: Rectangle {
                 y: si * 52px;
                 height: 46px;

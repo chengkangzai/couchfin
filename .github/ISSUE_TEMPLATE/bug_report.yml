@@ -32,5 +32,5 @@ body:
     id: logs
     attributes:
       label: Logs
-      description: Terminal output of `couchfin`, and `/tmp/couchfin-mpv.log` for playback problems.
+      description: Terminal output of `couchfin`, and mpv's log (`$XDG_RUNTIME_DIR/couchfin/mpv.log`, usually `/run/user/1000/couchfin/mpv.log`; on macOS `~/.cache/couchfin/run/mpv.log`) for playback problems.
       render: text

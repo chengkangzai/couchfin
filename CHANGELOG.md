@@ -20,6 +20,29 @@ All notable changes are listed here. The format follows
 
 ### Fixed
 
+From a code review by Codex:
+
+- The access token no longer appears on mpv's command line (visible to other local users):
+  mpv starts idle and gets the stream over its private IPC socket
+- mpv's socket, input.conf, control-bar script and log live in a private per-user folder
+  (`$XDG_RUNTIME_DIR/couchfin`), not in shared `/tmp`
+- `config.json` (it holds the token) is created owner-only
+- Changing `--server` forgets the old sign-in instead of sending its token to the new server
+- mpv could fire `file-loaded` before Couchfin connected, skipping subtitles and track choice
+- A failed IPC write no longer skips the stop report and clean-up
+- Slow replies can no longer replace a page you've already left (home, library, series,
+  history, search, movie page)
+- Crashes: Left from lower search results, OK with no search results, OK on an empty row
+- External subtitles are matched by file, not by title (an embedded track can share a title)
+- Images that failed to load are retried on the next visit
+- The home banner could stay blank after coming back to the home screen
+- Movies opened from a library now show their description and genres
+- Shows with many seasons: the season list scrolls
+- Library grids no longer copy the whole library on every key press
+- Continue Watching compares dates as instants (Jellyfin varies the fraction digits)
+- Titles with `{` or `\` show correctly in the control bar
+- Raspberry Pi mpv settings only apply on a Raspberry Pi under Wayland; other Linux machines
+  get mpv's defaults (fixes playback under X11)
 - Removed an `INFO` key binding mpv doesn't know (it logged "Unknown key" on every start)
 - History page (header button): everything you've played, newest first, marked
   "Today", "Yesterday" or the date

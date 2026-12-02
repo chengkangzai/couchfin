@@ -116,7 +116,24 @@ impl Config {
         let p = Self::path();
         std::fs::create_dir_all(p.parent().unwrap())?;
         let tmp = p.with_extension("tmp");
-        std::fs::write(&tmp, serde_json::to_vec_pretty(self)?)?;
+        // the file holds the access token: owner-only, from the moment it exists
+        let mut opts = std::fs::OpenOptions::new();
+        opts.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600);
+        }
+        {
+            use std::io::Write;
+            let mut f = opts.open(&tmp)?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                f.set_permissions(std::fs::Permissions::from_mode(0o600))?; // if tmp already existed
+            }
+            f.write_all(&serde_json::to_vec_pretty(self)?)?;
+        }
         std::fs::rename(tmp, p)?;
         Ok(())
     }
@@ -489,7 +506,9 @@ impl Jellyfin {
             }),
         )
         .await;
-        shelves.push(Shelf { title: "Libraries".into(), wide: true, items: views_v });
+        if !views_v.is_empty() {
+            shelves.push(Shelf { title: "Libraries".into(), wide: true, items: views_v });
+        }
         if !self.cfg.apps.is_empty() {
             let apps = self
                 .cfg
@@ -720,24 +739,25 @@ impl Jellyfin {
 /// show, ordered by when you last watched that show, one card per show.
 pub fn continue_watching(resume: Vec<Item>, next_up: Vec<Item>, history: &[Item]) -> Vec<Item> {
     use std::collections::{HashMap, HashSet};
-    let mut show_last: HashMap<&str, &str> = HashMap::new();
+    // Jellyfin's timestamps vary in fractional precision, so compare instants, not strings
+    let when = |t: &str| chrono::DateTime::parse_from_rfc3339(t).map(|d| d.timestamp_micros()).unwrap_or(i64::MIN);
+    let mut show_last: HashMap<&str, i64> = HashMap::new();
     for h in history.iter().filter(|h| !h.last_played.is_empty()) {
         let key = if h.series_id.is_empty() { h.id.as_str() } else { h.series_id.as_str() };
-        let e = show_last.entry(key).or_insert(h.last_played.as_str());
-        if h.last_played.as_str() > *e {
-            *e = h.last_played.as_str();
-        }
+        let t = when(&h.last_played);
+        let e = show_last.entry(key).or_insert(t);
+        *e = (*e).max(t);
     }
-    // (when, is_resume, item); RFC 3339 strings in the same zone sort as text
-    let mut all: Vec<(String, bool, Item)> = vec![];
+    // (when, is_resume, item)
+    let mut all: Vec<(i64, bool, Item)> = vec![];
     for r in resume {
-        all.push((r.last_played.clone(), true, r));
+        all.push((when(&r.last_played), true, r));
     }
     for n in next_up {
-        let when = show_last.get(n.series_id.as_str()).map(|s| s.to_string()).unwrap_or_default();
-        all.push((when, false, n));
+        let t = show_last.get(n.series_id.as_str()).copied().unwrap_or(i64::MIN);
+        all.push((t, false, n));
     }
-    all.sort_by(|a, b| (&b.0, b.1).cmp(&(&a.0, a.1)));
+    all.sort_by_key(|(t, resume, _)| std::cmp::Reverse((*t, *resume)));
     let mut seen = HashSet::new();
     all.into_iter()
         .filter(|(_, _, it)| seen.insert(if it.series_id.is_empty() { it.id.clone() } else { it.series_id.clone() }))
@@ -815,6 +835,15 @@ mod tests {
         let next = vec![it("a10", "A", ""), it("c1", "C", "")];
         let ids: Vec<String> = continue_watching(resume, next, &history).into_iter().map(|i| i.id).collect();
         assert_eq!(ids, ["a10", "b2", "c1"]);
+    }
+
+    #[test]
+    fn timestamps_compare_as_instants_not_text() {
+        // as text "…00.1Z" > "…00.11Z", but 0.1 s is earlier than 0.11 s
+        let history = [it("a1", "A", "2026-12-02T03:30:00.1Z"), it("b1", "B", "2026-12-02T03:30:00.11Z")];
+        let next = vec![it("a2", "A", ""), it("b2", "B", "")];
+        let ids: Vec<String> = continue_watching(vec![], next, &history).into_iter().map(|i| i.id).collect();
+        assert_eq!(ids, ["b2", "a2"]);
     }
 
     #[test]

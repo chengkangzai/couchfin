@@ -112,7 +112,7 @@ Couchfin runs on Linux (Wayland or X11) and macOS. You need:
 
 ```sh
 # Debian / Ubuntu / Raspberry Pi OS
-sudo apt install mpv libfontconfig-dev libxkbcommon-dev libasound2-dev build-essential pkg-config
+sudo apt install mpv libfontconfig-dev libxkbcommon-dev libxkbcommon-x11-0 libasound2-dev build-essential pkg-config
 
 git clone https://github.com/chengkangzai/couchfin
 cd couchfin

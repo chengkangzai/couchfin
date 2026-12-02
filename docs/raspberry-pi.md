@@ -108,4 +108,4 @@ without a sound server, set `COUCHFIN_MPV_ARGS="--ao=alsa --audio-device=alsa/hd
   and that your sway build has the `dmabuf-wayland` protocols (sway 1.8 or newer).
 - **Back does nothing**: run `evtest`, find the key your remote sends, and add it to
   `remote-back.xkb`.
-- **Logs**: Couchfin writes to stderr, and mpv's log is in `/tmp/couchfin-mpv.log`.
+- **Logs**: Couchfin writes to stderr, and mpv's log is in `$XDG_RUNTIME_DIR/couchfin/mpv.log` (usually `/run/user/1000/couchfin/mpv.log`).

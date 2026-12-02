@@ -14,9 +14,33 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixStream;
 use tokio::process::Command;
 
-const SOCK: &str = "/tmp/couchfin-mpv.sock";
 const INPUT_CONF: &str = include_str!("../assets/mpv-input.conf");
 const CONTROLS_LUA: &str = include_str!("../assets/couchfin.lua");
+
+/// A per-user private folder for the mpv socket, input.conf, control-bar script and log:
+/// `$XDG_RUNTIME_DIR/couchfin` (Linux) or `~/.cache/couchfin/run`. Never a shared /tmp path,
+/// so another local user can't plant a script there or watch the socket.
+fn run_dir() -> Result<std::path::PathBuf> {
+    let dir = match std::env::var_os("XDG_RUNTIME_DIR") {
+        Some(d) if !d.is_empty() => std::path::PathBuf::from(d).join("couchfin"),
+        _ => {
+            std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_else(|| ".".into())).join(".cache/couchfin/run")
+        }
+    };
+    std::fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))?;
+    }
+    Ok(dir)
+}
+
+/// Pi-specific mpv video settings only make sense on a Raspberry Pi under Wayland.
+fn is_raspberry_pi_wayland() -> bool {
+    std::env::var_os("WAYLAND_DISPLAY").is_some()
+        && std::fs::read_to_string("/proc/device-tree/model").is_ok_and(|m| m.contains("Raspberry Pi"))
+}
 
 /// What a remote button can do during playback: (id, label shown in Settings, mpv command).
 pub const ACTIONS: &[(&str, &str, &str)] = &[
@@ -237,13 +261,15 @@ fn unique_labels(subs: &[SubTrack]) -> Vec<(String, &SubTrack)> {
     out
 }
 
-fn mpv_args(p: &Playback, start: f64, keys: &PlayerKeys) -> Vec<String> {
+/// mpv's command line. The media URL (which carries the access token) is NOT here: it is sent
+/// over the private IPC socket with `loadfile`, so it never shows up in process listings.
+fn mpv_args(p: &Playback, start: f64, dir: &std::path::Path, keys: &PlayerKeys) -> Result<Vec<String>> {
     let mut a: Vec<String> = vec![
         "--fullscreen".into(),
         "--force-window=immediate".into(),
         "--keep-open=no".into(),
-        "--idle=no".into(),
-        format!("--input-ipc-server={SOCK}"),
+        "--idle=yes".into(), // wait for loadfile; Couchfin quits mpv when the file ends
+        format!("--input-ipc-server={}", dir.join("mpv.sock").display()),
         "--input-default-bindings=no".into(),
         "--sub-ass-override=no".into(),
         "--sub-auto=no".into(),
@@ -262,15 +288,15 @@ fn mpv_args(p: &Playback, start: f64, keys: &PlayerKeys) -> Vec<String> {
             if p.series.is_empty() { p.title.clone() } else { format!("{} — {}", p.series, p.title) }
         ),
     ];
-    let conf = std::env::temp_dir().join("couchfin-mpv-input.conf");
-    let _ = std::fs::write(&conf, input_conf(keys));
+    let conf = dir.join("input.conf");
+    std::fs::write(&conf, input_conf(keys)).with_context(|| format!("writing {}", conf.display()))?;
     a.push(format!("--input-conf={}", conf.display()));
     // the control bar; its file name ("couchfin") is the script name for script-binding
-    let lua = std::env::temp_dir().join("couchfin.lua");
-    let _ = std::fs::write(&lua, CONTROLS_LUA);
+    let lua = dir.join("couchfin.lua");
+    std::fs::write(&lua, CONTROLS_LUA).with_context(|| format!("writing {}", lua.display()))?;
     a.push(format!("--script={}", lua.display()));
 
-    if cfg!(target_os = "linux") {
+    if is_raspberry_pi_wayland() {
         let hw = (p.video_codec == "h264" && p.bit_depth <= 8) || p.video_codec == "hevc";
         if hw {
             a.extend(["--vo=dmabuf-wayland".into(), "--hwdec=v4l2m2m,drm".into()]);
@@ -289,39 +315,51 @@ fn mpv_args(p: &Playback, start: f64, keys: &PlayerKeys) -> Vec<String> {
     if let Ok(extra) = std::env::var("COUCHFIN_MPV_ARGS") {
         a.extend(extra.split_whitespace().map(String::from));
     }
-    a.push(p.url.clone());
-    a
+    Ok(a)
 }
 
 struct Ipc {
     w: tokio::net::unix::OwnedWriteHalf,
     next: u64,
+    /// set once a write fails (mpv went away); later sends are skipped
+    broken: bool,
 }
 impl Ipc {
-    async fn cmd(&mut self, args: Value) -> Result<u64> {
+    /// Sends a command; returns its request id, or None if mpv is gone. Never fails the caller,
+    /// so playback always reaches its clean-up (wait for mpv, report the stop position).
+    async fn cmd(&mut self, args: Value) -> Option<u64> {
+        if self.broken {
+            return None;
+        }
         self.next += 1;
         let line = json!({ "command": args, "request_id": self.next }).to_string() + "\n";
-        self.w.write_all(line.as_bytes()).await?;
-        Ok(self.next)
+        match self.w.write_all(line.as_bytes()).await {
+            Ok(()) => Some(self.next),
+            Err(_) => {
+                self.broken = true;
+                None
+            }
+        }
     }
 }
 
-/// Plays one item to completion. Reports start/progress/stop to Jellyfin.
 pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, sound: SoundHook) -> Result<Outcome> {
-    let _ = std::fs::remove_file(SOCK);
+    let dir = run_dir()?;
+    let sock = dir.join("mpv.sock");
+    let _ = std::fs::remove_file(&sock);
     let mut child = Command::new("mpv")
-        .args(mpv_args(&p, start, &api.cfg.player_keys))
+        .args(mpv_args(&p, start, &dir, &api.cfg.player_keys)?)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
-        .stderr(std::fs::File::create(std::env::temp_dir().join("couchfin-mpv.log"))?)
+        .stderr(std::fs::File::create(dir.join("mpv.log"))?)
         .kill_on_drop(true)
         .spawn()
         .context("failed to start mpv (is it installed?)")?;
 
-    // connect to IPC
+    // connect to IPC (mpv is idle until we send loadfile, so no event can be missed)
     let mut stream = None;
     for _ in 0..100 {
-        if let Ok(s) = UnixStream::connect(SOCK).await {
+        if let Ok(s) = UnixStream::connect(&sock).await {
             stream = Some(s);
             break;
         }
@@ -335,10 +373,11 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
     let mut next_requested = false;
     if let Some(stream) = stream {
         let (r, w) = stream.into_split();
-        let mut ipc = Ipc { w, next: 0 };
+        let mut ipc = Ipc { w, next: 0, broken: false };
         let mut lines = BufReader::new(r).lines();
-        ipc.cmd(json!(["observe_property", 1, "time-pos"])).await?;
-        ipc.cmd(json!(["observe_property", 2, "pause"])).await?;
+        ipc.cmd(json!(["observe_property", 1, "time-pos"])).await;
+        ipc.cmd(json!(["observe_property", 2, "pause"])).await;
+        ipc.cmd(json!(["loadfile", p.url, "replace"])).await;
         // External subs get readable titles (the URL would otherwise show, api key and all).
         // They can only be added once the file is loaded, and the track pick must wait until
         // every sub-add has been acknowledged — otherwise the study track isn't there yet.
@@ -362,12 +401,12 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
                     }
                     pending_adds.remove(i);
                     if pending_adds.is_empty() && tracklist_req.is_none() {
-                        tracklist_req = Some(ipc.cmd(json!(["get_property", "track-list"])).await?);
+                        tracklist_req = ipc.cmd(json!(["get_property", "track-list"])).await;
                     }
                 } else if Some(rid) == tracklist_req && !chose {
                     chose = true;
                     if let Some(tracks) = ev["data"].as_array() {
-                        choose_tracks(&mut ipc, tracks, &ext_titles, &p).await?;
+                        choose_tracks(&mut ipc, tracks, &ext_titles, &p).await;
                     }
                 }
                 continue;
@@ -379,7 +418,7 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
                     ["couchfin-sound", name] => sound(name),
                     ["couchfin-next"] => {
                         next_requested = true;
-                        ipc.cmd(json!(["quit"])).await?;
+                        ipc.cmd(json!(["quit"])).await;
                     }
                     _ => {}
                 }
@@ -388,19 +427,26 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
             if ev["event"] == "file-loaded" && !subs_added {
                 subs_added = true;
                 if let Some(label) = &next {
-                    ipc.cmd(json!(["script-message-to", "couchfin", "set-next", label])).await?;
+                    ipc.cmd(json!(["script-message-to", "couchfin", "set-next", label])).await;
                 }
                 for (title, s) in &ext_titles {
-                    pending_adds.push(ipc.cmd(json!(["sub-add", s.url, "auto", title, s.lang])).await?);
+                    if let Some(id) = ipc.cmd(json!(["sub-add", s.url, "auto", title, s.lang])).await {
+                        pending_adds.push(id);
+                    }
                 }
                 if pending_adds.is_empty() {
-                    tracklist_req = Some(ipc.cmd(json!(["get_property", "track-list"])).await?);
+                    tracklist_req = ipc.cmd(json!(["get_property", "track-list"])).await;
                 }
                 continue;
             }
             match (ev["event"].as_str(), ev["name"].as_str()) {
                 (Some("end-file"), _) => {
                     ended = ev["reason"].as_str() == Some("eof");
+                    if ev["reason"].as_str() == Some("error") {
+                        eprintln!("[player] mpv couldn't play the file: {}", ev["file_error"]);
+                    }
+                    // mpv runs with --idle so it can't miss our events; leave once the file is done
+                    ipc.cmd(json!(["quit"])).await;
                 }
                 (Some("property-change"), Some("time-pos")) => {
                     if let Some(t) = ev["data"].as_f64() {
@@ -435,17 +481,26 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
     Ok(Outcome { ended: ended && !next_requested, next_requested })
 }
 
-async fn choose_tracks(ipc: &mut Ipc, tracks: &[Value], ext: &[(String, &SubTrack)], p: &Playback) -> Result<()> {
+async fn choose_tracks(ipc: &mut Ipc, tracks: &[Value], ext: &[(String, &SubTrack)], p: &Playback) {
     let subs: Vec<&Value> = tracks.iter().filter(|t| t["type"] == "sub").collect();
     if p.subtitle_mode == "None" {
-        ipc.cmd(json!(["set_property", "sid", "no"])).await?;
+        ipc.cmd(json!(["set_property", "sid", "no"])).await;
     } else {
         let mut best: Option<(i32, i64)> = None;
         for t in &subs {
             let id = t["id"].as_i64().unwrap_or(0);
             let title = t["title"].as_str().unwrap_or("");
-            let score = match ext.iter().find(|(et, _)| et == title) {
-                Some((_, s)) => sub_score(&p.subtitle_prefs, &s.title, &s.lang, &s.path),
+            // external tracks are recognised by the URL we added, never by title (an embedded
+            // track can have the same title as a sidecar)
+            let external = t["external"].as_bool().unwrap_or(false);
+            let sidecar = if external {
+                let file = t["external-filename"].as_str().unwrap_or("");
+                ext.iter().find(|(_, s)| s.url == file).map(|(_, s)| *s)
+            } else {
+                None
+            };
+            let score = match sidecar {
+                Some(s) => sub_score(&p.subtitle_prefs, &s.title, &s.lang, &s.path),
                 None => sub_score(&p.subtitle_prefs, title, t["lang"].as_str().unwrap_or(""), ""),
             };
             if score > 0 && best.is_none_or(|(b, _)| score > b) {
@@ -455,7 +510,7 @@ async fn choose_tracks(ipc: &mut Ipc, tracks: &[Value], ext: &[(String, &SubTrac
         eprintln!("[player] subtitle pick: {best:?} from {} sub tracks", subs.len());
         // No match: leave mpv's own choice (the file's default/forced flags) alone.
         if let Some((_, id)) = best {
-            ipc.cmd(json!(["set_property", "sid", id])).await?;
+            ipc.cmd(json!(["set_property", "sid", id])).await;
         }
     }
     for want in &p.audio_prefs {
@@ -464,11 +519,10 @@ async fn choose_tracks(ipc: &mut Ipc, tracks: &[Value], ext: &[(String, &SubTrac
             .filter(|t| t["type"] == "audio")
             .find(|t| lang_key(t["lang"].as_str().unwrap_or("")) == lang_key(want))
         {
-            ipc.cmd(json!(["set_property", "aid", a["id"]])).await?;
+            ipc.cmd(json!(["set_property", "aid", a["id"]])).await;
             break;
         }
     }
-    Ok(())
 }
 
 #[cfg(test)]

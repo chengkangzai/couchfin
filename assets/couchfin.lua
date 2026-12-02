@@ -25,6 +25,13 @@ local focus = 2
 local next_label = nil
 local refresh_timer, hide_timer
 
+-- titles are plain text: make sure "{", "\\" etc. aren't read as overlay formatting
+local function esc(str)
+    local ok, out = pcall(mp.command_native, { "escape-ass", str })
+    if ok and type(out) == "string" then return out end
+    return (str:gsub("\\", "\\\\"):gsub("{", "\\{"))
+end
+
 local function sound(name)
     mp.commandv("script-message", "couchfin-sound", name)
 end
@@ -144,8 +151,8 @@ local function render()
     box(a, 0, 700, W, H, 0, BG, "40")
 
     local title = mp.get_property("force-media-title") or mp.get_property("media-title") or ""
-    text(a, 96, 760, 4, 46, TEXT, title, true)
-    if next_label then text(a, W - 96, 760, 6, 28, DIM, "Up next: " .. next_label, false) end
+    text(a, 96, 760, 4, 46, TEXT, esc(title), true)
+    if next_label then text(a, W - 96, 760, 6, 28, DIM, "Up next: " .. esc(next_label), false) end
 
     -- progress bar with elapsed / remaining time
     local pos = mp.get_property_number("time-pos", 0)

@@ -8,7 +8,7 @@ Open an [issue](https://github.com/chengkangzai/couchfin/issues/new/choose) and 
 
 - your device (for example "Raspberry Pi 4, Raspberry Pi OS bookworm, sway 1.7") and Jellyfin server version
 - what you did, what you expected, and what happened
-- the output of `couchfin` in a terminal, and `/tmp/couchfin-mpv.log` for playback problems
+- the output of `couchfin` in a terminal, and mpv's log (`$XDG_RUNTIME_DIR/couchfin/mpv.log`, usually `/run/user/1000/couchfin/mpv.log`; on macOS `~/.cache/couchfin/run/mpv.log`) for playback problems
 - for playback problems: the video codec, resolution and bit depth (Jellyfin → the item → Media info)
 
 ## Development

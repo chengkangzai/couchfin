@@ -67,7 +67,13 @@ heavy lifting to the Pi's video hardware through mpv.
 - Home screen: Continue Watching, Next Up, your libraries, and the latest items in each library
 - Libraries in three views, remembered per library: **Grid** (posters), **List** (poster,
   details and description) or **Showcase** (the focused title's backdrop fills the screen
-  with its details, over rows of posters). Press Up from the top row to reach the View buttons
+  with its details, over rows of posters). Press Up from the top row to reach the header buttons
+- Sort each library A–Z, by date added, year or rating. A–Z works across scripts the way phone
+  contact lists do: Chinese titles sort by pinyin among the Latin ones (北京 under B), Korean
+  titles follow in 가나다 order under ㄱ–ㅎ, Japanese kana under あ–わ, digits under #.
+  Press Right at the end of a row for the A–Z rail and jump straight to a letter
+- Search inside a library (the Search button, or just start typing on a library page). It
+  matches romanised titles too: "zmlx" finds 咱们裸熊, "sarang" finds 사랑
 - A series page with seasons and episodes
 - Resume or start over
 - Watch progress is reported to Jellyfin, so it stays in sync with your other devices
@@ -170,6 +176,8 @@ sign-in itself; you only edit the file to change track preferences:
   // Size of text and posters (Settings → Display → Size): 1.0 Standard, 1.2 Large,
   // 1.4 Extra large. Use Large or bigger on a TV under ~32" or when you sit far away.
   "uiScale": 1.0,
+  // How each library is sorted: "name", "added", "year" or "rating" (set from the Sort button)
+  "librarySorts": { "<library id>": "name" },
   // How each library is shown: "grid", "list" or "showcase" (set from the View buttons)
   "libraryViews": { "<library id>": "showcase" },
   "apps": [

@@ -7,6 +7,7 @@
 #![allow(clippy::needless_range_loop)] // windowed models index parallel collections by position
 
 mod api;
+mod collate;
 mod player;
 mod sound;
 
@@ -69,7 +70,7 @@ fn grid_row_h() -> f32 {
     grid_poster_w() * 1.5 + label_h() + 24.0
 }
 fn list_row_h() -> f32 {
-    166.0 * sc() + 10.0
+    196.0 * sc() + 10.0
 }
 fn show_cols() -> usize {
     // posters sit below the banner, so one row must fit in the ~320 px under it
@@ -93,6 +94,84 @@ fn res_row_h() -> f32 {
 }
 fn ep_row_h() -> f32 {
     150.0 * sc() + 8.0
+}
+
+/// How a library is sorted. Chosen per library with the Sort button in its header.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Sort {
+    /// A–Z across scripts (see collate.rs); the only order with a letter rail
+    Name,
+    Added,
+    Year,
+    Rating,
+}
+
+impl Sort {
+    const ALL: [Sort; 4] = [Sort::Name, Sort::Added, Sort::Year, Sort::Rating];
+
+    fn id(self) -> &'static str {
+        match self {
+            Sort::Name => "name",
+            Sort::Added => "added",
+            Sort::Year => "year",
+            Sort::Rating => "rating",
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Sort::Name => "A–Z",
+            Sort::Added => "Newly added",
+            Sort::Year => "Year",
+            Sort::Rating => "Rating",
+        }
+    }
+
+    fn from_id(s: &str) -> Sort {
+        Sort::ALL.into_iter().find(|v| v.id() == s).unwrap_or(Sort::Name)
+    }
+}
+
+/// Sorts a library and returns its letter index: (letter, first position) for A–Z order.
+fn sort_items(items: &mut [Item], sort: Sort) -> Vec<(String, usize)> {
+    match sort {
+        Sort::Name => {
+            items.sort_by_cached_key(|it| {
+                let k = collate::sort_key(&it.sort_name);
+                (k.section, k.key, it.year)
+            });
+            let mut letters: Vec<(String, usize)> = vec![];
+            for (i, it) in items.iter().enumerate() {
+                let l = collate::sort_key(&it.sort_name).letter;
+                if letters.last().is_none_or(|x| x.0 != l) {
+                    letters.push((l, i));
+                }
+            }
+            return letters;
+        }
+        Sort::Added => items.sort_by(|a, b| b.added.cmp(&a.added)),
+        Sort::Year => items.sort_by(|a, b| b.year.cmp(&a.year).then_with(|| a.sort_name.cmp(&b.sort_name))),
+        Sort::Rating => items.sort_by(|a, b| b.rating.total_cmp(&a.rating).then_with(|| b.year.cmp(&a.year))),
+    }
+    vec![]
+}
+
+/// Where the remote is on a library page.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Zone {
+    Items,
+    /// header buttons: 0 Search, 1 Sort, 2 Grid, 3 List, 4 Showcase
+    Bar(usize),
+    /// the A–Z rail, on this letter
+    Rail(usize),
+}
+
+/// A library page's search: looks through the library already loaded, so it is instant and can
+/// match romanised text ("bj" finds 北京).
+#[derive(Debug)]
+struct Scope {
+    title: String,
+    items: Vec<Item>,
 }
 
 /// How a library page is laid out. Chosen per library with the View buttons in its header.
@@ -175,8 +254,10 @@ enum Page {
         items: Vec<Item>,
         focus: usize,
         view: View,
-        /// focus is on the View buttons
-        bar: bool,
+        sort: Sort,
+        /// A–Z rail entries: (letter, first item); empty unless sorted by name
+        letters: Vec<(String, usize)>,
+        zone: Zone,
     },
     Series {
         series: Item,
@@ -204,6 +285,8 @@ enum Page {
         area: u8,
         kb: usize,
         res: usize,
+        /// searching inside one library instead of the whole server
+        scope: Option<Rc<Scope>>,
     },
 }
 
@@ -747,10 +830,14 @@ impl App {
 
     // ---------------------------------------------------------------- search
     fn open_search(&mut self, first: String) {
+        self.open_search_in(first, None);
+    }
+
+    fn open_search_in(&mut self, first: String, scope: Option<Rc<Scope>>) {
         self.header_focus = None;
         self.ui.set_header_focus(-1);
         self.push();
-        self.page = Page::Search { query: String::new(), results: vec![], area: 0, kb: 0, res: 0 };
+        self.page = Page::Search { query: String::new(), results: vec![], area: 0, kb: 0, res: 0, scope };
         self.search_seq += 1;
         SEARCH_SEQ.store(self.search_seq, std::sync::atomic::Ordering::Relaxed);
         self.ui.set_search_keys(ModelRc::from(Rc::new(VecModel::from(
@@ -763,14 +850,22 @@ impl App {
     }
 
     fn render_search(&mut self) {
-        let Page::Search { query, results, area, kb, res } = &self.page else { return };
+        let Page::Search { query, results, area, kb, res, scope } = &self.page else { return };
         let (query, results, area, kb, res) = (query.clone(), results.clone(), *area, *kb, *res);
+        let scoped = scope.as_ref().map(|s| s.title.clone());
+        self.ui.set_search_title(match &scoped {
+            Some(t) => format!("Search in {t}").into(),
+            None => "Search".into(),
+        });
         self.epoch += 1;
         self.ui.set_page("search".into());
         self.ui.set_search_query(query.clone().into());
         self.ui.set_search_hint(
             if query.is_empty() {
-                "Find movies, shows and episodes".to_string()
+                match &scoped {
+                    Some(_) => "Type to search this library (pinyin and romanised Korean work too)".to_string(),
+                    None => "Find movies, shows and episodes".to_string(),
+                }
             } else if results.is_empty() {
                 format!("Nothing found for “{query}”")
             } else {
@@ -803,6 +898,28 @@ impl App {
                 *res = 0;
                 *area = 0;
             }
+            self.render_search();
+            return;
+        }
+        // inside a library: filter what is already loaded, right away
+        if let Page::Search { scope: Some(sc), results, res, .. } = &mut self.page {
+            let q = collate::latin(&term);
+            let q_tight: String = q.chars().filter(|c| !c.is_whitespace()).collect();
+            let raw = term.to_lowercase();
+            *results = sc
+                .items
+                .iter()
+                .filter(|it| {
+                    let l = collate::latin(&it.title);
+                    it.title.to_lowercase().contains(&raw)
+                        || l.contains(&q)
+                        || l.chars().filter(|c| !c.is_whitespace()).collect::<String>().contains(&q_tight)
+                        || collate::initials(&it.title).starts_with(&q_tight)
+                })
+                .take(200)
+                .cloned()
+                .collect();
+            *res = 0;
             self.render_search();
             return;
         }
@@ -934,8 +1051,16 @@ impl App {
                 }
                 app.push();
                 let view = app.view_for("history");
-                app.page =
-                    Page::Grid { title: "History".into(), key: "history".into(), items, focus: 0, view, bar: false };
+                app.page = Page::Grid {
+                    title: "History".into(),
+                    key: "history".into(),
+                    items,
+                    focus: 0,
+                    view,
+                    sort: Sort::Added, // unused: History stays in watched order
+                    letters: vec![],
+                    zone: Zone::Items,
+                };
                 app.ui.set_status("".into());
                 app.render_grid();
             }
@@ -1246,10 +1371,12 @@ impl App {
         self.status("Loading…");
         spawn(async move { api.library(&lib).await }, move |app, r| match r {
             _ if app.nav_gen != nav => {}
-            Ok(items) if !items.is_empty() => {
+            Ok(mut items) if !items.is_empty() => {
                 app.push();
                 let view = app.view_for(&key);
-                app.page = Page::Grid { title, key, items, focus: 0, view, bar: false };
+                let sort = app.api.cfg.library_sorts.get(&key).map(|v| Sort::from_id(v)).unwrap_or(Sort::Name);
+                let letters = sort_items(&mut items, sort);
+                app.page = Page::Grid { title, key, items, focus: 0, view, sort, letters, zone: Zone::Items };
                 app.ui.set_status("".into());
                 app.render_grid();
             }
@@ -1264,12 +1391,16 @@ impl App {
 
     fn render_grid(&mut self) {
         self.epoch += 1;
-        let Page::Grid { title, items, focus, view, bar, .. } = &self.page else { return };
-        let (title, n, focus, view, bar) = (title.clone(), items.len(), *focus, *view, *bar);
+        let Page::Grid { title, key, items, focus, view, sort, letters, zone } = &self.page else { return };
+        let (title, n, focus, view, zone) = (title.clone(), items.len(), *focus, *view, *zone);
+        let sort_label = if key == "history" { "" } else { sort.label() };
+        let letter_model: Vec<SharedString> = letters.iter().map(|l| l.0.clone().into()).collect();
         self.ui.set_grid_title(title.into());
         self.ui.set_grid_count(n as i32);
         self.ui.set_grid_view(view.id().into());
-        self.ui.set_grid_bar(bar);
+        self.ui.set_grid_sort(sort_label.into());
+        self.ui.set_grid_letters(ModelRc::from(Rc::new(VecModel::from(letter_model))));
+        self.set_grid_zone(zone);
         self.grid_window = (usize::MAX, 0);
         if view == View::Showcase {
             // the banner's backdrop is per page; start clean so the home one never shows here
@@ -1281,8 +1412,27 @@ impl App {
         self.update_grid(focus);
     }
 
+    fn set_grid_zone(&mut self, zone: Zone) {
+        let (name, chip, letter) = match zone {
+            Zone::Items => ("items", -1, -1),
+            Zone::Bar(c) => ("bar", c as i32, -1),
+            Zone::Rail(l) => ("rail", -1, l as i32),
+        };
+        self.ui.set_grid_zone(name.into());
+        self.ui.set_grid_chip(chip);
+        if letter >= 0 {
+            self.ui.set_grid_letter(letter);
+        }
+    }
+
+    /// The rail letter that the item at `focus` is filed under.
+    fn letter_of(letters: &[(String, usize)], focus: usize) -> usize {
+        letters.iter().rposition(|l| l.1 <= focus).unwrap_or(0)
+    }
+
     fn update_grid(&mut self, focus: usize) {
-        let Page::Grid { items, view, .. } = &self.page else { return };
+        let Page::Grid { items, view, letters, .. } = &self.page else { return };
+        self.ui.set_grid_letter(Self::letter_of(letters, focus) as i32);
         let view = *view;
         let cols = view.cols();
         let row = focus / cols;
@@ -1320,30 +1470,77 @@ impl App {
     }
 
     fn grid_key(&mut self, k: &str) -> bool {
-        let Page::Grid { items, focus, view, bar, key, .. } = &mut self.page else { return false };
-        if *bar {
-            let cur = View::ALL.iter().position(|v| v == view).unwrap_or(0);
-            let next = match k {
-                "left" => cur.saturating_sub(1),
-                "right" => (cur + 1).min(View::ALL.len() - 1),
-                "down" | "ok" => {
-                    *bar = false;
-                    self.ui.set_grid_bar(false);
-                    return true;
+        let Page::Grid { key, items, focus, view, sort, letters, zone, .. } = &mut self.page else { return false };
+        let history = key == "history";
+        match *zone {
+            Zone::Bar(c) => {
+                // History has no Sort button
+                let skip = |c: usize| history && c == 1;
+                let nz = match k {
+                    "left" => (0..c).rev().find(|&x| !skip(x)).map(Zone::Bar),
+                    "right" => (c + 1..5).find(|&x| !skip(x)).map(Zone::Bar),
+                    "down" | "back" => Some(Zone::Items),
+                    "up" => None,
+                    "ok" => {
+                        match c {
+                            0 => {
+                                let scope = Scope { title: self.ui.get_grid_title().to_string(), items: items.clone() };
+                                self.open_search_in(String::new(), Some(Rc::new(scope)));
+                            }
+                            1 => {
+                                let next = Sort::ALL[(Sort::ALL.iter().position(|x| x == sort).unwrap_or(0) + 1) % 4];
+                                *sort = next;
+                                let cur = items.get(*focus).map(|it| it.id.clone());
+                                *letters = sort_items(items, next);
+                                // keep the same item focused
+                                *focus = cur.and_then(|id| items.iter().position(|it| it.id == id)).unwrap_or(0);
+                                self.api.cfg.library_sorts.insert(key.clone(), next.id().into());
+                                self.save_cfg();
+                                self.render_grid();
+                            }
+                            _ => {
+                                let v = View::ALL[c - 2];
+                                if v != *view {
+                                    *view = v;
+                                    self.api.cfg.library_views.insert(key.clone(), v.id().into());
+                                    self.save_cfg();
+                                    self.render_grid();
+                                }
+                            }
+                        }
+                        return true;
+                    }
+                    _ => return false,
+                };
+                if let Some(z) = nz {
+                    *zone = z;
+                    self.set_grid_zone(z);
                 }
-                "up" => return true,
-                _ => return false,
-            };
-            if next != cur {
-                *view = View::ALL[next];
-                let (key, id) = (key.clone(), view.id());
-                self.api.cfg.library_views.insert(key, id.to_string());
-                if let Err(e) = self.api.cfg.save() {
-                    self.status(format!("Couldn't save the view: {e:#}"));
-                }
-                self.render_grid();
+                return true;
             }
-            return true;
+            Zone::Rail(l) => {
+                let nl = match k {
+                    "up" => l.saturating_sub(1),
+                    "down" => (l + 1).min(letters.len().saturating_sub(1)),
+                    "pageup" => l.saturating_sub(5),
+                    "pagedown" => (l + 5).min(letters.len().saturating_sub(1)),
+                    "left" | "ok" | "back" => {
+                        *zone = Zone::Items;
+                        self.set_grid_zone(Zone::Items);
+                        return true;
+                    }
+                    "right" => return true,
+                    _ => return false,
+                };
+                // the list follows the rail, so you see where a letter starts as you move
+                let f = letters.get(nl).map(|x| x.1).unwrap_or(0);
+                *zone = Zone::Rail(nl);
+                *focus = f;
+                self.set_grid_zone(Zone::Rail(nl));
+                self.update_grid(f);
+                return true;
+            }
+            Zone::Items => {}
         }
         let n = items.len();
         let f = *focus;
@@ -1351,10 +1548,18 @@ impl App {
         let nf = match k {
             "left" if f % cols > 0 => f - 1,
             "right" if f + 1 < n && (f + 1) % cols != 0 => f + 1,
+            // past the right edge: the A–Z rail
+            "right" if !letters.is_empty() => {
+                let z = Zone::Rail(Self::letter_of(letters, f));
+                *zone = z;
+                self.set_grid_zone(z);
+                return true;
+            }
             "up" if f >= cols => f - cols,
             "up" => {
-                *bar = true;
-                self.ui.set_grid_bar(true);
+                let z = Zone::Bar(2 + View::ALL.iter().position(|v| v == view).unwrap_or(0));
+                *zone = z;
+                self.set_grid_zone(z);
                 return true;
             }
             "down" if f + cols < n => f + cols,
@@ -1371,6 +1576,12 @@ impl App {
         *focus = nf;
         self.update_grid(nf);
         true
+    }
+
+    fn save_cfg(&mut self) {
+        if let Err(e) = self.api.cfg.save() {
+            self.status(format!("Couldn't save: {e:#}"));
+        }
     }
 
     // ---------------------------------------------------------------- series
@@ -1754,6 +1965,9 @@ impl App {
         if matches!(self.page, Page::Settings { pane: 1, .. }) {
             return self.settings_key(k);
         }
+        if k == "back" && matches!(self.page, Page::Grid { zone: Zone::Bar(_) | Zone::Rail(_), .. }) {
+            return self.grid_key(k);
+        }
         if k == "back" {
             return self.back();
         }
@@ -1778,7 +1992,15 @@ impl App {
                 return true;
             }
             if c.chars().count() == 1 && c.chars().all(char::is_alphanumeric) {
-                self.open_search(c.to_lowercase());
+                // on a library page, typing searches that library
+                if let Page::Grid { items, key, .. } = &self.page
+                    && key != "history"
+                {
+                    let scope = Scope { title: self.ui.get_grid_title().to_string(), items: items.clone() };
+                    self.open_search_in(c.to_lowercase(), Some(Rc::new(scope)));
+                } else {
+                    self.open_search(c.to_lowercase());
+                }
                 return true;
             }
             return false;

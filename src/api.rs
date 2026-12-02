@@ -45,6 +45,9 @@ pub struct Config {
     /// Size of text and pictures (Settings → Display): 1.0, 1.2 or 1.4.
     #[serde(default = "one", rename = "uiScale")]
     pub ui_scale: f32,
+    /// How each library is sorted ("name", "added", "year" or "rating"), by library id.
+    #[serde(default, rename = "librarySorts", skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub library_sorts: std::collections::BTreeMap<String, String>,
     /// How each library is shown ("grid", "list" or "showcase"), by library id. Chosen with
     /// the View buttons at the top of a library.
     #[serde(default, rename = "libraryViews", skip_serializing_if = "std::collections::BTreeMap::is_empty")]
@@ -218,6 +221,12 @@ pub struct Item {
     pub backdrop: String,
     /// "2019 · 1 h 52 min · PG-13 · Drama, Comedy" (whatever is known).
     pub meta: String,
+    /// Jellyfin's sort title ("matrix" for "The Matrix"); falls back to the name.
+    pub sort_name: String,
+    pub year: i32,
+    pub rating: f32,
+    /// When it was added to the library (RFC 3339).
+    pub added: String,
 }
 
 #[derive(Clone, Debug)]
@@ -489,6 +498,7 @@ impl Jellyfin {
             let y = i(v, "ProductionYear").map(|y| y.to_string()).unwrap_or_default();
             (name.clone(), y)
         };
+        let sort_name = Some(s(v, "SortName")).filter(|x| !x.is_empty()).unwrap_or_else(|| name.clone());
         Item {
             id,
             kind,
@@ -507,6 +517,10 @@ impl Jellyfin {
             last_played: s(ud, "LastPlayedDate"),
             backdrop: self.backdrop_url(v),
             meta: meta_line(v),
+            sort_name,
+            year: i(v, "ProductionYear").unwrap_or(0) as i32,
+            rating: v.get("CommunityRating").and_then(Value::as_f64).unwrap_or(0.0) as f32,
+            added: s(v, "DateCreated"),
         }
     }
 
@@ -628,7 +642,7 @@ impl Jellyfin {
                         ("sortBy", "SortName"),
                         ("sortOrder", "Ascending"),
                         ("limit", "5000"),
-                        ("fields", "Overview,Genres"),
+                        ("fields", "Overview,Genres,SortName,DateCreated"),
                     ],
                 )
                 .await?
@@ -636,7 +650,12 @@ impl Jellyfin {
             None => {
                 self.get(
                     "/Items",
-                    &[("userId", &uid), ("parentId", &view.id), ("sortBy", "SortName"), ("fields", "Overview,Genres")],
+                    &[
+                        ("userId", &uid),
+                        ("parentId", &view.id),
+                        ("sortBy", "SortName"),
+                        ("fields", "Overview,Genres,SortName,DateCreated"),
+                    ],
                 )
                 .await?
             }

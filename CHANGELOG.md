@@ -11,6 +11,11 @@ All notable changes are listed here. The format follows
 - Library views: Grid, List (poster, details, description) and Showcase (the focused
   title's backdrop fills the screen with its details, over rows of posters). Switch with the
   View buttons (Up from the top row); the choice is remembered per library and for History
+- Library sorting (A–Z, newly added, year, rating), remembered per library. A–Z orders
+  Chinese by pinyin among Latin titles, then Korean (ㄱ–ㅎ), Japanese kana (あ–わ); digits go
+  under #. An A–Z rail (Right at the end of a row) jumps to a letter
+- Search inside a library: instant, and matches pinyin / romanised titles and initials
+- List view posters are bigger
 - Settings → Display → Size (Standard / Large / Extra large) scales text and posters for
   small TVs or far-away couches; library grids and showcase rows fit as many columns as the
   size allows and stretch posters to fill the row

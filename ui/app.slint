@@ -237,14 +237,14 @@ component ListRow inherits Rectangle {
     in property <Card> card;
     in property <bool> focused;
     property <float> s: Theme.scale;
-    height: 166px * s;
+    height: 196px * s;
     border-radius: 10px;
     background: focused ? #1f2a38 : transparent;
     Rectangle {
         x: 10px;
         y: 8px * s;
-        width: 100px * s;
-        height: 150px * s;
+        width: 120px * s;
+        height: 180px * s;
         border-radius: 6px;
         clip: true;
         background: Theme.tile;
@@ -271,9 +271,9 @@ component ListRow inherits Rectangle {
         }
     }
     Text {
-        x: 100px * s + 26px;
+        x: 120px * s + 26px;
         y: 12px * s;
-        width: parent.width - 100px * s - 100px;
+        width: parent.width - 120px * s - 100px;
         text: card.title;
         color: Theme.text;
         font-size: 20px * Theme.scale;
@@ -281,19 +281,19 @@ component ListRow inherits Rectangle {
         overflow: elide;
     }
     Text {
-        x: 100px * s + 26px;
-        y: 44px * s;
-        width: parent.width - 100px * s - 100px;
+        x: 120px * s + 26px;
+        y: 46px * s;
+        width: parent.width - 120px * s - 100px;
         text: card.meta;
         color: focused ? Theme.accent : Theme.dim;
         font-size: 15px * Theme.scale;
         overflow: elide;
     }
     Text {
-        x: 100px * s + 26px;
-        y: 74px * s;
-        width: parent.width - 100px * s - 100px;
-        height: 84px * s;
+        x: 120px * s + 26px;
+        y: 80px * s;
+        width: parent.width - 120px * s - 100px;
+        height: 104px * s;
         text: card.overview;
         color: #c9d1d9;
         font-size: 14px * Theme.scale;
@@ -414,7 +414,12 @@ export component AppWindow inherits Window {
     in property <length> grid-scroll;
     in property <int> grid-cols: 6;
     in property <string> grid-view: "grid"; // grid | list | showcase
-    in property <bool> grid-bar;            // focus is on the View buttons
+    in property <string> grid-zone: "items"; // items | bar | rail
+    in property <int> grid-chip: -1;         // header button in focus: 0 Search, 1 Sort, 2-4 views
+    in property <string> grid-sort;          // "A–Z", "Newly added"…; "" = no Sort button
+    in property <[string]> grid-letters;     // A–Z rail
+    in property <int> grid-letter;           // rail letter of the focused item
+    in property <string> search-title: "Search";
     in property <int> show-cols: 7;
     in property <length> grid-poster-w: 168px;
     in property <length> home-poster-w: 168px;
@@ -625,11 +630,11 @@ export component AppWindow inherits Window {
     Text {
         x: Theme.margin;
         y: 18px;
-        text: root.page == "home" ? "Couchfin" : root.page == "grid" ? root.grid-title : root.page == "series" ? root.series-title : root.page == "search" ? "Search" : root.page == "settings" ? "Settings" : root.page == "detail" ? "" : "Couchfin";
+        text: root.page == "home" ? "Couchfin" : root.page == "grid" ? root.grid-title : root.page == "series" ? root.series-title : root.page == "search" ? root.search-title : root.page == "settings" ? "Settings" : root.page == "detail" ? "" : "Couchfin";
         color: Theme.text;
         font-size: 24px * Theme.scale;
         font-weight: 700;
-        width: parent.width - 2 * Theme.margin - (root.page == "grid" ? 212px + 3 * (96px * Theme.scale + 8px) : root.page == "home" ? 1000px : 200px);
+        width: parent.width - 2 * Theme.margin - (root.page == "grid" ? 212px + 4 * (96px * Theme.scale + 8px) + (root.grid-sort == "" ? 0px : 196px * Theme.scale + 8px) : root.page == "home" ? 1000px : 200px);
         overflow: elide;
     }
     Text {
@@ -920,7 +925,7 @@ export component AppWindow inherits Window {
             poster-w: root.grid-poster-w;
             card: card;
             wide: false;
-            focused: !root.grid-bar && card.pos == root.grid-focus;
+            focused: root.grid-zone != "bar" && card.pos == root.grid-focus;
         }
     }
     if root.page == "grid" && root.grid-view == "list": Flickable {
@@ -932,10 +937,10 @@ export component AppWindow inherits Window {
         animate content-y { duration: 160ms; easing: ease-out; }
         for card in root.grid-items: ListRow {
             x: Theme.margin - 10px;
-            y: 4px + card.pos * (166px * Theme.scale + 10px);
-            width: root.width - 2 * Theme.margin + 20px;
+            y: 4px + card.pos * (196px * Theme.scale + 10px);
+            width: root.width - 2 * Theme.margin + 20px - (root.grid-letters.length > 0 ? 56px * Theme.scale : 0px);
             card: card;
-            focused: !root.grid-bar && card.pos == root.grid-focus;
+            focused: root.grid-zone != "bar" && card.pos == root.grid-focus;
         }
     }
     if root.page == "grid" && root.grid-view == "showcase": Flickable {
@@ -950,7 +955,7 @@ export component AppWindow inherits Window {
             y: 6px + floor(card.pos / root.show-cols) * (root.show-tile-w * 1.5 + 22px);
             w: root.show-tile-w;
             card: card;
-            focused: !root.grid-bar && card.pos == root.grid-focus;
+            focused: root.grid-zone != "bar" && card.pos == root.grid-focus;
         }
     }
     if root.page == "grid" && root.grid-view != "showcase": Text {
@@ -962,25 +967,61 @@ export component AppWindow inherits Window {
         color: Theme.dim;
         font-size: 14px * Theme.scale;
     }
-    // View buttons (Up from the first row reaches them; Left / Right switch)
+    // Header buttons: Up from the first row reaches them, Left / Right move, OK chooses
     if root.page == "grid": HorizontalLayout {
-        x: parent.width - Theme.margin - 200px - 12px - 3 * (96px * Theme.scale + 8px);
+        property <length> chip: 96px * Theme.scale;
+        property <length> sort-w: root.grid-sort == "" ? 0px : 196px * Theme.scale;
+        x: parent.width - Theme.margin - 200px - 12px - self.width;
         y: 16px;
         height: 36px * Theme.scale;
-        width: 3 * (96px * Theme.scale + 8px);
+        width: 4 * chip + sort-w + (root.grid-sort == "" ? 3 : 4) * 8px;
         spacing: 8px;
-        for v[i] in ["Grid", "List", "Showcase"]: Rectangle {
-            property <bool> on: (i == 0 && root.grid-view == "grid") || (i == 1 && root.grid-view == "list") || (i == 2 && root.grid-view == "showcase");
-            width: 96px * Theme.scale;
+        for b[i] in [
+            { label: "Search", w: chip, on: false, show: true },
+            { label: "Sort: " + root.grid-sort, w: sort-w, on: false, show: root.grid-sort != "" },
+            { label: "Grid", w: chip, on: root.grid-view == "grid", show: true },
+            { label: "List", w: chip, on: root.grid-view == "list", show: true },
+            { label: "Showcase", w: chip, on: root.grid-view == "showcase", show: true },
+        ]: Rectangle {
+            property <bool> lit: root.grid-zone == "bar" && root.grid-chip == i;
+            visible: b.show;
+            width: b.show ? b.w : 0px;
             border-radius: 18px * Theme.scale;
-            background: on ? (root.grid-bar ? Theme.accent : #2d3743) : #161b22c0;
-            border-width: root.grid-bar && on ? 2px : 0px;
-            border-color: white;
+            background: lit ? Theme.accent : b.on ? #2d3743 : #161b22c0;
             Text {
-                text: v;
-                color: on ? white : Theme.dim;
+                text: b.label;
+                color: lit || b.on ? white : Theme.dim;
                 font-size: 15px * Theme.scale;
-                font-weight: on ? 700 : 400;
+                font-weight: lit || b.on ? 700 : 400;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+    // A–Z rail: Right from the end of a row reaches it; Up / Down pick a letter
+    if root.page == "grid" && root.grid-letters.length > 0 && (root.grid-view == "list" || root.grid-zone == "rail"): Rectangle {
+        property <length> step: 34px * Theme.scale;
+        property <bool> active: root.grid-zone == "rail";
+        property <length> offset: max(0px, min(root.grid-letters.length * step + 12px - self.height, root.grid-letter * step - self.height / 2 + step));
+        x: parent.width - 56px * Theme.scale - 12px;
+        y: 76px;
+        width: 56px * Theme.scale;
+        height: parent.height - 86px;
+        border-radius: 14px;
+        background: active ? #161b22f2 : #161b2280;
+        clip: true;
+        for l[i] in root.grid-letters: Rectangle {
+            x: (parent.width - parent.step + 6px) / 2;
+            y: 6px + i * parent.step - parent.offset;
+            width: parent.step - 6px;
+            height: parent.step - 6px;
+            border-radius: self.height / 2;
+            background: i == root.grid-letter ? (parent.active ? Theme.accent : #2d3743) : transparent;
+            Text {
+                text: l;
+                color: i == root.grid-letter ? white : root.grid-zone == "rail" ? Theme.text : Theme.dim;
+                font-size: 16px * Theme.scale;
+                font-weight: i == root.grid-letter ? 700 : 400;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }

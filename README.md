@@ -51,7 +51,7 @@ all three goals on our Pi 4:
 
 | Client | What we liked | Why it didn't fit our Pi 4 setup |
 |---|---|---|
-| [Kodi](https://github.com/xbmc/xbmc) + [Jellyfin for Kodi](https://github.com/jellyfin/jellyfin-kodi) | Very complete, and works well with remotes | Felt slow to navigate on our Pi, and switching subtitles took many steps |
+| [Kodi](https://github.com/xbmc/xbmc) + [Jellyfin for Kodi](https://github.com/jellyfin/jellyfin-kodi) | Very complete, and works well with remotes | Felt slow to navigate on our Pi |
 | [Jellyfin Desktop](https://github.com/jellyfin/jellyfin-desktop) | The full official Jellyfin interface | It is the web interface in a browser engine; scrolling ran at about 12 fps on the Pi |
 | [Switchfin](https://github.com/dragonflylee/switchfin) | Beautiful console-style UI at a smooth 60 fps | On the Pi, playback was smooth only with software decoding (~145 % CPU); its Flatpak build had no sound in our session, and our remote's Back key wasn't recognised |
 | [Moonfin](https://github.com/Moonfin-Client/Moonfin-Core) | Runs on almost every platform, polished design | Menus ran at 24–37 fps on the Pi, Chinese titles showed as empty boxes, and we couldn't reach the player's subtitle menu with the remote |

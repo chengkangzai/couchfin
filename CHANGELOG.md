@@ -8,6 +8,10 @@ All notable changes are listed here. The format follows
 
 ### Added
 
+- Home screen banner: the focused item's backdrop, title, year, running time, rating, genres
+  and description. The backdrop loads once focus rests, so fast scrolling stays smooth
+- Movie page: backdrop, poster, details, description; Play / Resume / Start over and
+  Mark watched / unwatched
 - History page (header button): everything you've played, newest first, marked
   "Today", "Yesterday" or the date
 

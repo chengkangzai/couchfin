@@ -275,6 +275,25 @@ export component AppWindow inherits Window {
     out property <int> search-kb-cols: 6;
     out property <int> search-res-cols: 4;
 
+    // home banner: the focused card's backdrop and details
+    in property <string> hero-title;
+    in property <string> hero-subtitle;
+    in property <string> hero-meta;
+    in property <string> hero-overview;
+    in property <image> hero-backdrop;
+    in property <bool> hero-has-backdrop;
+
+    // detail page (movies)
+    in property <string> detail-title;
+    in property <string> detail-meta;
+    in property <string> detail-overview;
+    in property <image> detail-backdrop;
+    in property <image> detail-poster;
+    in property <bool> detail-has-poster;
+    in property <float> detail-progress;
+    in property <[string]> detail-options;
+    in property <int> detail-focus;
+
     // chooser overlay (resume / start over / ...)
     in property <bool> chooser-open;
     in property <Card> chooser-card;
@@ -303,11 +322,80 @@ export component AppWindow inherits Window {
         }
     }
 
+    // ---------------------------------------------------------------- home banner (behind the header)
+    if root.page == "home": Rectangle {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: 400px;
+        Image {
+            x: parent.width * 0.30;
+            width: parent.width * 0.70;
+            height: parent.height;
+            source: root.hero-backdrop;
+            image-fit: cover;
+            opacity: root.hero-has-backdrop ? 1.0 : 0.0;
+            animate opacity { duration: 250ms; }
+        }
+        // fade the picture into the background, to the left and to the bottom
+        Rectangle {
+            x: parent.width * 0.30;
+            width: parent.width * 0.70;
+            height: parent.height;
+            background: @linear-gradient(90deg, Theme.bg 0%, #0d1117c0 22%, #0d111700 60%);
+        }
+        Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: @linear-gradient(0deg, Theme.bg 0%, #0d111700 45%);
+        }
+        Text {
+            x: Theme.margin;
+            y: 84px;
+            width: 640px;
+            text: root.hero-title;
+            color: Theme.text;
+            font-size: 36px;
+            font-weight: 800;
+            overflow: elide;
+        }
+        Text {
+            x: Theme.margin;
+            y: 132px;
+            width: 640px;
+            text: root.hero-subtitle;
+            color: Theme.accent;
+            font-size: 19px;
+            font-weight: 600;
+            overflow: elide;
+        }
+        Text {
+            x: Theme.margin;
+            y: root.hero-subtitle == "" ? 136px : 164px;
+            width: 640px;
+            text: root.hero-meta;
+            color: Theme.dim;
+            font-size: 16px;
+            overflow: elide;
+        }
+        Text {
+            x: Theme.margin;
+            y: root.hero-subtitle == "" ? 168px : 196px;
+            width: 600px;
+            height: 72px;
+            text: root.hero-overview;
+            color: #c9d1d9;
+            font-size: 16px;
+            wrap: word-wrap;
+            overflow: elide;
+        }
+    }
+
     // ---------------------------------------------------------------- header
     Text {
         x: Theme.margin;
         y: 18px;
-        text: root.page == "home" ? "Couchfin" : root.page == "grid" ? root.grid-title : root.page == "series" ? root.series-title : root.page == "search" ? "Search" : root.page == "settings" ? "Settings" : "Couchfin";
+        text: root.page == "home" ? "Couchfin" : root.page == "grid" ? root.grid-title : root.page == "series" ? root.series-title : root.page == "search" ? "Search" : root.page == "settings" ? "Settings" : root.page == "detail" ? "" : "Couchfin";
         color: Theme.text;
         font-size: 24px;
         font-weight: 700;
@@ -359,8 +447,8 @@ export component AppWindow inherits Window {
 
     // ---------------------------------------------------------------- home
     if root.page == "home": Flickable {
-        y: 70px;
-        height: parent.height - 70px;
+        y: 292px;
+        height: parent.height - 292px;
         interactive: false;
         content-height: 100000px;
         content-y: -root.home-scroll;
@@ -611,6 +699,98 @@ export component AppWindow inherits Window {
         text: (root.grid-focus + 1) + " / " + root.grid-count;
         color: Theme.dim;
         font-size: 14px;
+    }
+
+    // ---------------------------------------------------------------- detail (movies)
+    if root.page == "detail": Rectangle {
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: root.detail-backdrop;
+            image-fit: cover;
+            opacity: 0.45;
+        }
+        Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: @linear-gradient(90deg, Theme.bg 0%, #0d1117e0 40%, #0d111760 100%);
+        }
+        Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: @linear-gradient(0deg, Theme.bg 0%, #0d111700 50%);
+        }
+        Rectangle {
+            x: Theme.margin;
+            y: 90px;
+            width: 230px;
+            height: 345px;
+            border-radius: 10px;
+            clip: true;
+            background: Theme.tile;
+            Image {
+                width: parent.width;
+                height: parent.height;
+                source: root.detail-poster;
+                image-fit: cover;
+            }
+            if root.detail-progress > 0.01 && root.detail-progress < 0.99: Rectangle {
+                y: parent.height - 6px;
+                height: 6px;
+                background: #00000080;
+                Rectangle {
+                    x: 0;
+                    width: parent.width * root.detail-progress;
+                    background: Theme.accent;
+                }
+            }
+        }
+        Text {
+            x: Theme.margin + 262px;
+            y: 92px;
+            width: parent.width - self.x - Theme.margin;
+            text: root.detail-title;
+            color: Theme.text;
+            font-size: 40px;
+            font-weight: 800;
+            overflow: elide;
+        }
+        Text {
+            x: Theme.margin + 262px;
+            y: 150px;
+            width: parent.width - self.x - Theme.margin;
+            text: root.detail-meta;
+            color: Theme.dim;
+            font-size: 18px;
+            overflow: elide;
+        }
+        Text {
+            x: Theme.margin + 262px;
+            y: 194px;
+            width: min(720px, parent.width - self.x - Theme.margin);
+            height: 210px;
+            text: root.detail-overview;
+            color: #c9d1d9;
+            font-size: 18px;
+            wrap: word-wrap;
+            overflow: elide;
+        }
+        for opt[oi] in root.detail-options: Rectangle {
+            x: Theme.margin + 262px + oi * 236px;
+            y: 470px;
+            width: 220px;
+            height: 54px;
+            border-radius: 27px;
+            background: oi == root.detail-focus ? Theme.accent : #ffffff18;
+            Text {
+                text: opt;
+                color: oi == root.detail-focus ? #ffffff : Theme.text;
+                font-size: 18px;
+                font-weight: oi == root.detail-focus ? 700 : 500;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
     }
 
     // ---------------------------------------------------------------- series

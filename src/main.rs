@@ -86,6 +86,11 @@ enum Page {
         ep: usize,
         pane: u8,
     },
+    /// a movie's page: backdrop, poster, details and buttons
+    Detail {
+        item: Item,
+        focus: usize,
+    },
     /// pane 0 = category list, 1 = options of `cat`
     Settings {
         cat: usize,
@@ -100,6 +105,12 @@ enum Page {
         kb: usize,
         res: usize,
     },
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum DetailAction {
+    Play { resume: bool },
+    SetPlayed(bool),
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -119,6 +130,9 @@ enum ImgSlot {
     Backdrop,
     Chooser,
     Search(usize),
+    Hero,
+    DetailBackdrop,
+    DetailPoster,
 }
 
 struct Chooser {
@@ -169,6 +183,11 @@ struct App {
     status_timer: slint::Timer,
     countdown_timer: slint::Timer,
     sounds: sound::Sounds,
+    // home banner
+    hero_url: String,
+    hero_timer: slint::Timer,
+    /// Backdrops are large (960×540), so they get their own small cache.
+    backdrops: HashMap<String, Image>,
 }
 
 /// "Today", "Yesterday", or "2 Dec" for a Jellyfin LastPlayedDate.
@@ -225,7 +244,7 @@ impl App {
         if url.is_empty() {
             return;
         }
-        if let Some(img) = self.images.get(url).cloned() {
+        if let Some(img) = self.images.get(url).or_else(|| self.backdrops.get(url)).cloned() {
             self.apply_image(slot, idx_hint, url, img);
             return;
         }
@@ -255,10 +274,17 @@ impl App {
             |app, r| {
                 let Some((url, buf)) = r else { return };
                 let img = Image::from_rgb8(buf);
-                if app.images.len() > 2500 {
-                    app.images.clear(); // crude cap (~300 MB of thumbnails); rarely hit
+                if url.contains("/Images/Backdrop") {
+                    if app.backdrops.len() >= 24 {
+                        app.backdrops.clear(); // ~1.5 MB each
+                    }
+                    app.backdrops.insert(url.clone(), img.clone());
+                } else {
+                    if app.images.len() > 2500 {
+                        app.images.clear(); // crude cap (~300 MB of thumbnails); rarely hit
+                    }
+                    app.images.insert(url.clone(), img.clone());
                 }
-                app.images.insert(url.clone(), img.clone());
                 for (epoch, slot, idx) in app.inflight.remove(&url).unwrap_or_default() {
                     if epoch == app.epoch {
                         app.apply_image(slot, idx, &url, img.clone());
@@ -297,6 +323,17 @@ impl App {
                 }
             }
             ImgSlot::Search(pos) => set(&self.search_model, pos),
+            ImgSlot::Hero => {
+                if self.hero_url == url {
+                    self.ui.set_hero_backdrop(img);
+                    self.ui.set_hero_has_backdrop(true);
+                }
+            }
+            ImgSlot::DetailBackdrop => self.ui.set_detail_backdrop(img),
+            ImgSlot::DetailPoster => {
+                self.ui.set_detail_poster(img);
+                self.ui.set_detail_has_poster(true);
+            }
             ImgSlot::Backdrop => self.ui.set_series_backdrop(img),
             ImgSlot::Chooser => {
                 let mut c = self.ui.get_chooser_card();
@@ -372,6 +409,46 @@ impl App {
         }
     }
 
+    /// Shows `it` in the home banner. Text changes at once; the backdrop loads once focus
+    /// has rested for a moment, so scrolling quickly never waits on big images.
+    fn set_hero(&mut self, it: &Item) {
+        let (title, subtitle) = match it.kind.as_str() {
+            "Episode" => (it.title.clone(), it.subtitle.clone()),
+            _ => (it.title.clone(), String::new()),
+        };
+        self.ui.set_hero_title(title.into());
+        self.ui.set_hero_subtitle(subtitle.into());
+        let meta = match it.kind.as_str() {
+            "CollectionFolder" | "UserView" | "Folder" | "BoxSet" => "Library".to_string(),
+            "App" => "App".to_string(),
+            _ => it.meta.clone(),
+        };
+        self.ui.set_hero_meta(meta.into());
+        self.ui.set_hero_overview(it.overview.clone().into());
+        if it.backdrop == self.hero_url {
+            return;
+        }
+        self.hero_url = it.backdrop.clone();
+        self.ui.set_hero_has_backdrop(false);
+        if it.backdrop.is_empty() {
+            self.hero_timer.stop();
+            return;
+        }
+        if let Some(img) = self.backdrops.get(&it.backdrop).cloned() {
+            self.ui.set_hero_backdrop(img);
+            self.ui.set_hero_has_backdrop(true);
+            return;
+        }
+        let url = it.backdrop.clone();
+        self.hero_timer.start(slint::TimerMode::SingleShot, Duration::from_millis(220), move || {
+            with_app(|a| {
+                if a.hero_url == url {
+                    a.want_image(&url, ImgSlot::Hero, 0);
+                }
+            })
+        });
+    }
+
     fn update_home_scroll(&mut self) {
         let r = self.focus_row;
         if let Some(mut row) = self.shelves_model.row_data(r) {
@@ -387,11 +464,15 @@ impl App {
             self.shelves_model.set_row_data(r, row);
             self.ui.set_focus_row(r as i32);
             self.ui.set_home_scroll((y - 8.0).max(0.0));
+            let hero = s.items.get(col).cloned();
             // prefetch images around the focus
             let urls: Vec<_> =
                 s.items.iter().enumerate().skip(first).take(visible + 4).map(|(i, it)| (i, it.image.clone())).collect();
             for (i, u) in urls {
                 self.want_image(&u, ImgSlot::Shelf(r, i), i);
+            }
+            if let Some(it) = hero {
+                self.set_hero(&it);
             }
         }
     }
@@ -468,7 +549,8 @@ impl App {
                     }
                 });
             }
-            "Episode" | "Movie" | "Video" | "MusicVideo" => self.open_chooser(it),
+            "Movie" | "Video" | "MusicVideo" => self.open_detail(it),
+            "Episode" => self.open_chooser(it),
             "App" => self.launch_app(&it),
             _ => self.open_grid(it), // libraries, collections, folders
         }
@@ -505,6 +587,7 @@ impl App {
                 Page::Series { .. } => self.render_series(),
                 Page::Search { .. } => self.render_search(),
                 Page::Settings { .. } => self.render_settings(),
+                Page::Detail { .. } => self.render_detail(),
             }
             true
         } else {
@@ -695,6 +778,91 @@ impl App {
             Ok(_) => app.status("Nothing watched yet"),
             Err(e) => app.status(format!("Couldn't load history: {e:#}")),
         });
+    }
+
+    // ---------------------------------------------------------------- detail (movies)
+    fn open_detail(&mut self, it: Item) {
+        self.push();
+        self.page = Page::Detail { item: it, focus: 0 };
+        self.render_detail();
+    }
+
+    fn detail_options(it: &Item) -> Vec<(String, DetailAction)> {
+        let mut o = vec![];
+        if it.progress > 0.01 && it.progress < 0.95 && it.runtime_min > 0 {
+            let at = it.progress as f64 * it.runtime_min as f64 * 60.0;
+            o.push((format!("Resume {}", fmt_time(at)), DetailAction::Play { resume: true }));
+            o.push(("Start over".into(), DetailAction::Play { resume: false }));
+        } else {
+            o.push(("Play".into(), DetailAction::Play { resume: false }));
+        }
+        o.push(if it.played {
+            ("Mark unwatched".into(), DetailAction::SetPlayed(false))
+        } else {
+            ("Mark watched".into(), DetailAction::SetPlayed(true))
+        });
+        o
+    }
+
+    fn render_detail(&mut self) {
+        self.epoch += 1;
+        let Page::Detail { item, focus } = &self.page else { return };
+        let (it, focus) = (item.clone(), *focus);
+        let opts = Self::detail_options(&it);
+        self.ui.set_detail_title(it.title.clone().into());
+        self.ui.set_detail_meta(it.meta.clone().into());
+        self.ui.set_detail_overview(it.overview.clone().into());
+        self.ui.set_detail_progress(if it.played { 0.0 } else { it.progress });
+        self.ui.set_detail_options(ModelRc::from(Rc::new(VecModel::from(
+            opts.iter().map(|(t, _)| SharedString::from(t.as_str())).collect::<Vec<_>>(),
+        ))));
+        self.ui.set_detail_focus(focus.min(opts.len() - 1) as i32);
+        self.ui.set_detail_backdrop(Image::default());
+        self.ui.set_detail_poster(Image::default());
+        self.ui.set_detail_has_poster(false);
+        self.ui.set_page("detail".into());
+        let poster = self.api.image_url(&it.id, "Primary", 230 * 2, 345 * 2);
+        self.want_image(&it.backdrop, ImgSlot::DetailBackdrop, 0);
+        self.want_image(&poster, ImgSlot::DetailPoster, 0);
+    }
+
+    fn detail_key(&mut self, k: &str) -> bool {
+        let Page::Detail { item, focus } = &mut self.page else { return false };
+        let opts = Self::detail_options(item);
+        match k {
+            "left" if *focus > 0 => *focus -= 1,
+            "right" if *focus + 1 < opts.len() => *focus += 1,
+            "ok" => {
+                let it = item.clone();
+                match opts[(*focus).min(opts.len() - 1)].1 {
+                    DetailAction::Play { resume } => self.play(it, resume),
+                    DetailAction::SetPlayed(played) => {
+                        let api = self.api.clone();
+                        spawn(
+                            async move {
+                                api.set_played(&it.id, played).await?;
+                                api.get_item(&it.id).await
+                            },
+                            |app, r| match r {
+                                Ok(fresh) => {
+                                    if let Page::Detail { item, .. } = &mut app.page {
+                                        *item = fresh;
+                                    }
+                                    app.render_detail();
+                                }
+                                Err(e) => app.status(format!("Couldn't update: {e:#}")),
+                            },
+                        );
+                    }
+                }
+                return true;
+            }
+            "left" | "right" | "up" | "down" => return true,
+            _ => return false,
+        }
+        let f = *focus;
+        self.ui.set_detail_focus(f as i32);
+        true
     }
 
     // ---------------------------------------------------------------- settings
@@ -1287,6 +1455,15 @@ impl App {
                     }
                 });
             }
+            Page::Detail { item, .. } => {
+                let (api, id) = (self.api.clone(), item.id.clone());
+                spawn(async move { api.get_item(&id).await }, |app, r| {
+                    if let (Ok(fresh), Page::Detail { item, .. }) = (r, &mut app.page) {
+                        *item = fresh;
+                        app.render_detail();
+                    }
+                });
+            }
             Page::Grid { .. } | Page::Search { .. } | Page::Settings { .. } => {}
         }
     }
@@ -1332,11 +1509,14 @@ impl App {
             }
             return false;
         }
+        if matches!(self.page, Page::Detail { .. }) {
+            return self.detail_key(k);
+        }
         match self.page {
             Page::Home => self.home_key(k),
             Page::Grid { .. } => self.grid_key(k),
             Page::Series { .. } => self.series_key(k),
-            Page::Search { .. } | Page::Settings { .. } => unreachable!(),
+            Page::Search { .. } | Page::Settings { .. } | Page::Detail { .. } => unreachable!(),
         }
     }
 }
@@ -1579,6 +1759,9 @@ fn main() -> anyhow::Result<()> {
         status_timer: slint::Timer::default(),
         countdown_timer: slint::Timer::default(),
         sounds: sound::Sounds::new(cfg_sounds.0, cfg_sounds.1),
+        hero_url: String::new(),
+        hero_timer: slint::Timer::default(),
+        backdrops: HashMap::new(),
     };
     APP.with(|a| *a.borrow_mut() = Some(app));
 

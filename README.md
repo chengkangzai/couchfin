@@ -210,7 +210,6 @@ speed, HDMI-CEC remotes, and which mpv video output to use for each codec.
 **1.0 (feature complete):**
 
 - [ ] Subtitle and audio language preferences in Settings
-- [ ] Movie detail page
 - [ ] Music libraries
 - [ ] Packages (`.deb`, Flatpak)
 

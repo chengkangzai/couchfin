@@ -141,6 +141,10 @@ pub struct Item {
     pub index: i32,
     /// When this user last played it (RFC 3339), "" if never.
     pub last_played: String,
+    /// Large background image URL ("" = none): the item's own, or its show's.
+    pub backdrop: String,
+    /// "2019 · 1 h 52 min · PG-13 · Drama, Comedy" (whatever is known).
+    pub meta: String,
 }
 
 #[derive(Clone, Debug)]
@@ -188,6 +192,35 @@ pub const WIDE_W: u32 = 288;
 pub const WIDE_H: u32 = 162;
 pub const POSTER_W: u32 = 168;
 pub const POSTER_H: u32 = 252;
+pub const BACKDROP_W: u32 = 960;
+pub const BACKDROP_H: u32 = 540;
+
+/// Year, running time, age rating and genres, joined with " · ".
+pub fn meta_line(v: &Value) -> String {
+    let mut parts: Vec<String> = vec![];
+    if let Some(y) = i(v, "ProductionYear") {
+        parts.push(y.to_string());
+    }
+    let mins = (i(v, "RunTimeTicks").unwrap_or(0) as f64 / TICKS / 60.0).round() as i64;
+    if mins >= 60 {
+        parts.push(format!("{} h {:02} min", mins / 60, mins % 60));
+    } else if mins > 0 {
+        parts.push(format!("{mins} min"));
+    }
+    let rating = s(v, "OfficialRating");
+    if !rating.is_empty() {
+        parts.push(rating);
+    }
+    if let Some(c) = v.get("CommunityRating").and_then(Value::as_f64) {
+        parts.push(format!("★ {c:.1}"));
+    }
+    let genres: Vec<&str> =
+        v["Genres"].as_array().map(|g| g.iter().filter_map(Value::as_str).take(3).collect()).unwrap_or_default();
+    if !genres.is_empty() {
+        parts.push(genres.join(", "));
+    }
+    parts.join("  ·  ")
+}
 
 fn s(v: &Value, k: &str) -> String {
     v.get(k).and_then(Value::as_str).unwrap_or("").to_string()
@@ -322,6 +355,23 @@ impl Jellyfin {
         format!("{}/Items/{id}/Images/{kind}?fillWidth={w}&fillHeight={h}&quality=82&format=Jpg", self.server())
     }
 
+    /// The item's own backdrop, else its show's (episodes, seasons).
+    fn backdrop_url(&self, v: &Value) -> String {
+        let has_own = v["BackdropImageTags"].as_array().is_some_and(|a| !a.is_empty());
+        let parent = s(v, "ParentBackdropItemId");
+        let id = if has_own {
+            s(v, "Id")
+        } else if !parent.is_empty() && v["ParentBackdropImageTags"].as_array().is_some_and(|a| !a.is_empty()) {
+            parent
+        } else {
+            return String::new();
+        };
+        format!(
+            "{}/Items/{id}/Images/Backdrop?fillWidth={BACKDROP_W}&fillHeight={BACKDROP_H}&quality=80&format=Jpg",
+            self.server()
+        )
+    }
+
     pub fn item(&self, v: &Value, wide: bool) -> Item {
         let kind = s(v, "Type");
         let id = s(v, "Id");
@@ -382,6 +432,8 @@ impl Jellyfin {
             runtime_min: (run / TICKS / 60.0).round() as i32,
             index: i(v, "IndexNumber").unwrap_or(0) as i32,
             last_played: s(ud, "LastPlayedDate"),
+            backdrop: self.backdrop_url(v),
+            meta: meta_line(v),
         }
     }
 
@@ -392,7 +444,7 @@ impl Jellyfin {
 
     pub async fn home(&self) -> Result<Vec<Shelf>> {
         let uid = self.cfg.user_id.clone();
-        let fields = "PrimaryImageAspectRatio,Overview";
+        let fields = "PrimaryImageAspectRatio,Overview,Genres";
         let q_resume = [("userId", uid.as_str()), ("limit", "24"), ("mediaTypes", "Video"), ("fields", fields)];
         let q_next = [("userId", uid.as_str()), ("limit", "24"), ("fields", fields), ("enableResumable", "false")];
         let q_views = [("userId", uid.as_str())];
@@ -422,7 +474,12 @@ impl Jellyfin {
                 let this = self.clone();
                 let (vid, vname, uid) = (v.id.clone(), v.title.clone(), uid.clone());
                 async move {
-                    let d = this.get("/Items/Latest", &[("userId", &uid), ("parentId", &vid), ("limit", "20")]).await?;
+                    let d = this
+                        .get(
+                            "/Items/Latest",
+                            &[("userId", &uid), ("parentId", &vid), ("limit", "20"), ("fields", "Overview,Genres")],
+                        )
+                        .await?;
                     Ok::<_, anyhow::Error>(Shelf {
                         title: format!("Latest in {vname}"),
                         wide: false,
@@ -469,7 +526,7 @@ impl Jellyfin {
                     ("sortBy", "DatePlayed"),
                     ("sortOrder", "Descending"),
                     ("limit", "200"),
-                    ("fields", "Overview"),
+                    ("fields", "Overview,Genres"),
                 ],
             )
             .await?;
@@ -535,16 +592,31 @@ impl Jellyfin {
                     ("recursive", "true"),
                     ("includeItemTypes", "Movie,Series,Episode"),
                     ("limit", "40"),
-                    ("fields", "Overview"),
+                    ("fields", "Overview,Genres"),
                 ],
             )
             .await?;
         Ok(self.items(&d, false))
     }
 
+    /// Marks an item watched or unwatched.
+    pub async fn set_played(&self, id: &str, played: bool) -> Result<()> {
+        let path = format!("/UserPlayedItems/{id}?userId={}", self.cfg.user_id);
+        let r = if played {
+            self.http.post(format!("{}{path}", self.server()))
+        } else {
+            self.http.delete(format!("{}{path}", self.server()))
+        };
+        let st = r.header("Authorization", self.auth()).send().await?.status();
+        if !st.is_success() {
+            return Err(anyhow!("mark played: HTTP {st}"));
+        }
+        Ok(())
+    }
+
     pub async fn get_item(&self, id: &str) -> Result<Item> {
         let uid = self.cfg.user_id.clone();
-        let d = self.get(&format!("/Items/{id}"), &[("userId", &uid)]).await?;
+        let d = self.get(&format!("/Items/{id}"), &[("userId", &uid), ("fields", "Overview,Genres")]).await?;
         Ok(self.item(&d, true))
     }
 
@@ -752,6 +824,14 @@ mod tests {
         let next = vec![it("a4", "A", "")];
         let ids: Vec<String> = continue_watching(resume, next, &history).into_iter().map(|i| i.id).collect();
         assert_eq!(ids, ["a3"]);
+    }
+
+    #[test]
+    fn meta_line_joins_what_is_known() {
+        let v = serde_json::json!({"ProductionYear": 2019, "RunTimeTicks": 67_200_000_000i64, "OfficialRating": "PG-13",
+            "CommunityRating": 7.84, "Genres": ["Drama", "Comedy", "Romance", "Music"]});
+        assert_eq!(meta_line(&v), "2019  ·  1 h 52 min  ·  PG-13  ·  ★ 7.8  ·  Drama, Comedy, Romance");
+        assert_eq!(meta_line(&serde_json::json!({"RunTimeTicks": 14_400_000_000i64})), "24 min");
     }
 
     #[test]

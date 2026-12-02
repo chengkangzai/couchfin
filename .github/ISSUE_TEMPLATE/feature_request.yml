@@ -1,0 +1,16 @@
+name: Feature request
+description: An idea to make Couchfin better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: Describe what you're trying to do on your TV, not only the feature.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work with a remote?
+      description: Which buttons, and what appears on screen.

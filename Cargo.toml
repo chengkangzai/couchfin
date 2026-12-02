@@ -1,0 +1,34 @@
+[package]
+name = "couchfin"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "A fast, remote-first Jellyfin client for the TV — built for the Raspberry Pi (Slint UI + mpv playback)"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/chengkangzai/couchfin"
+readme = "README.md"
+keywords = ["jellyfin", "media-player", "raspberry-pi", "tv", "mpv"]
+categories = ["multimedia::video", "gui"]
+
+[dependencies]
+slint = "1.19"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net", "io-util", "process"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "query", "rustls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+anyhow = "1"
+gethostname = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+
+[build-dependencies]
+slint-build = "1.19"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+# Debug builds still optimise image decoding so the Mac dev loop isn't misleading.
+[profile.dev.package."*"]
+opt-level = 2

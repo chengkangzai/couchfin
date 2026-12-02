@@ -1,0 +1,594 @@
+//! Minimal async Jellyfin client: server discovery, login (Quick Connect or password),
+//! browsing, playback info and progress reporting.
+
+use anyhow::{Context, Result, anyhow};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::path::PathBuf;
+
+pub const TICKS: f64 = 10_000_000.0; // Jellyfin ticks per second
+const CLIENT: &str = "Couchfin";
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct Config {
+    #[serde(default)]
+    pub server: String,
+    #[serde(default)]
+    pub token: String,
+    #[serde(default, rename = "userId")]
+    pub user_id: String,
+    #[serde(default, rename = "userName")]
+    pub user_name: String,
+    #[serde(default, rename = "deviceId")]
+    pub device_id: String,
+    /// Ordered subtitle preferences (first match wins). Each entry matches a track's language
+    /// (`en`, `zh`, `jpn`…), a word in its title, or a `.tag.` in its file name (`.forced.`).
+    /// Empty = use the Jellyfin user's "preferred subtitle language" setting.
+    #[serde(default, rename = "subtitlePrefs", skip_serializing_if = "Vec::is_empty")]
+    pub subtitle_prefs: Vec<String>,
+    /// Ordered audio language preferences. Empty = the Jellyfin user's audio language setting.
+    #[serde(default, rename = "audioPrefs", skip_serializing_if = "Vec::is_empty")]
+    pub audio_prefs: Vec<String>,
+}
+
+impl Config {
+    fn config_dir() -> PathBuf {
+        match std::env::var_os("XDG_CONFIG_HOME") {
+            Some(d) if !d.is_empty() => PathBuf::from(d),
+            _ => PathBuf::from(std::env::var_os("HOME").unwrap_or_else(|| ".".into())).join(".config"),
+        }
+    }
+    pub fn path() -> PathBuf {
+        Self::config_dir().join("couchfin/config.json")
+    }
+    pub fn load() -> Config {
+        let p = Self::path();
+        // one-time migration from the project's pre-release name
+        let old = Self::config_dir().join("jellytv/config.json");
+        if !p.exists() && old.exists() {
+            let _ = std::fs::create_dir_all(p.parent().unwrap());
+            let _ = std::fs::copy(&old, &p);
+        }
+        let mut c: Config = std::fs::read(&p).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        if c.device_id.is_empty() {
+            c.device_id = format!("couchfin-{}", gethostname::gethostname().to_string_lossy());
+        }
+        c
+    }
+    pub fn save(&self) -> Result<()> {
+        let p = Self::path();
+        std::fs::create_dir_all(p.parent().unwrap())?;
+        let tmp = p.with_extension("tmp");
+        std::fs::write(&tmp, serde_json::to_vec_pretty(self)?)?;
+        std::fs::rename(tmp, p)?;
+        Ok(())
+    }
+}
+
+/// One tile in the UI, flattened from a Jellyfin item.
+#[derive(Clone, Debug, Default)]
+pub struct Item {
+    pub id: String,
+    pub kind: String, // Episode, Series, Movie, Season, CollectionFolder, BoxSet, Folder...
+    pub title: String,
+    pub subtitle: String,
+    pub name: String,
+    pub overview: String,
+    pub image: String, // URL ("" = none)
+    pub progress: f32,
+    pub played: bool,
+    pub unplayed: i32,
+    pub series_id: String,
+    pub collection_type: String,
+    pub runtime_min: i32,
+    pub index: i32,
+}
+
+#[derive(Clone, Debug)]
+pub struct Shelf {
+    pub title: String,
+    pub wide: bool,
+    pub items: Vec<Item>,
+}
+
+#[derive(Clone, Debug)]
+pub struct SubTrack {
+    pub index: i64,
+    pub url: String,
+    pub title: String,
+    pub lang: String,
+    pub path: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct Playback {
+    pub id: String,
+    pub media_source_id: String,
+    pub url: String,
+    pub subs: Vec<SubTrack>,
+    pub title: String,
+    pub series: String,
+    pub resume_sec: f64,
+    pub runtime_sec: f64,
+    pub video_codec: String,
+    pub bit_depth: i64,
+    pub subtitle_prefs: Vec<String>,
+    pub audio_prefs: Vec<String>,
+    /// Jellyfin user setting: "Default", "Always", "OnlyForced", "None", "Smart".
+    pub subtitle_mode: String,
+}
+
+#[derive(Clone)]
+pub struct Jellyfin {
+    http: reqwest::Client,
+    pub cfg: Config,
+}
+
+// Image sizes are chosen to match the on-screen card size at 1280x720 so the Pi never
+// decodes or scales more pixels than it draws.
+pub const WIDE_W: u32 = 288;
+pub const WIDE_H: u32 = 162;
+pub const POSTER_W: u32 = 168;
+pub const POSTER_H: u32 = 252;
+
+fn s(v: &Value, k: &str) -> String {
+    v.get(k).and_then(Value::as_str).unwrap_or("").to_string()
+}
+fn i(v: &Value, k: &str) -> Option<i64> {
+    v.get(k).and_then(Value::as_i64)
+}
+
+impl Jellyfin {
+    pub fn new(cfg: Config) -> Self {
+        let http = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(20))
+            .pool_max_idle_per_host(8)
+            .build()
+            .expect("http client");
+        Jellyfin { http, cfg }
+    }
+
+    pub fn server(&self) -> &str {
+        self.cfg.server.trim_end_matches('/')
+    }
+
+    fn auth(&self) -> String {
+        let host = gethostname::gethostname().to_string_lossy().to_string();
+        let mut h = format!(
+            r#"MediaBrowser Client="{CLIENT}", Device="{host}", DeviceId="{}", Version="{VERSION}""#,
+            self.cfg.device_id
+        );
+        if !self.cfg.token.is_empty() {
+            h.push_str(&format!(r#", Token="{}""#, self.cfg.token));
+        }
+        h
+    }
+
+    pub async fn get(&self, path: &str, q: &[(&str, &str)]) -> Result<Value> {
+        let r = self
+            .http
+            .get(format!("{}{}", self.server(), path))
+            .query(q)
+            .header("Authorization", self.auth())
+            .send()
+            .await
+            .with_context(|| format!("GET {path}"))?;
+        let st = r.status();
+        if !st.is_success() {
+            return Err(anyhow!("GET {path}: HTTP {st}"));
+        }
+        let b = r.bytes().await?;
+        Ok(if b.is_empty() { Value::Null } else { serde_json::from_slice(&b)? })
+    }
+
+    pub async fn post(&self, path: &str, body: Value) -> Result<Value> {
+        let r = self
+            .http
+            .post(format!("{}{}", self.server(), path))
+            .header("Authorization", self.auth())
+            .json(&body)
+            .send()
+            .await
+            .with_context(|| format!("POST {path}"))?;
+        let st = r.status();
+        if !st.is_success() {
+            return Err(anyhow!("POST {path}: HTTP {st}"));
+        }
+        let b = r.bytes().await?;
+        Ok(if b.is_empty() { Value::Null } else { serde_json::from_slice(&b)? })
+    }
+
+    pub async fn image_bytes(&self, url: &str) -> Result<Vec<u8>> {
+        let r = self.http.get(url).send().await?;
+        if !r.status().is_success() {
+            return Err(anyhow!("image HTTP {}", r.status()));
+        }
+        Ok(r.bytes().await?.to_vec())
+    }
+
+    // ---- auth ---------------------------------------------------------------
+    pub async fn logged_in(&self) -> Result<bool> {
+        if self.cfg.token.is_empty() || self.cfg.user_id.is_empty() {
+            return Ok(false);
+        }
+        match self.get(&format!("/Users/{}", self.cfg.user_id), &[]).await {
+            Ok(_) => Ok(true),
+            Err(e) if e.to_string().contains("401") => Ok(false),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Returns (code to show, secret to poll with).
+    pub async fn quick_connect_start(&self) -> Result<(String, String)> {
+        let d = self.post("/QuickConnect/Initiate", json!({})).await?;
+        Ok((s(&d, "Code"), s(&d, "Secret")))
+    }
+
+    pub async fn quick_connect_poll(&mut self, secret: &str) -> Result<bool> {
+        let d = self.get("/QuickConnect/Connect", &[("secret", secret)]).await?;
+        if !d.get("Authenticated").and_then(Value::as_bool).unwrap_or(false) {
+            return Ok(false);
+        }
+        let a = self.post("/Users/AuthenticateWithQuickConnect", json!({ "Secret": secret })).await?;
+        self.cfg.token = s(&a, "AccessToken");
+        self.cfg.user_id = s(&a["User"], "Id");
+        self.cfg.user_name = s(&a["User"], "Name");
+        self.cfg.save()?;
+        Ok(true)
+    }
+
+    /// Username + password login (for headless setup; on the TV, Quick Connect is easier).
+    pub async fn login_password(&mut self, user: &str, password: &str) -> Result<()> {
+        let a = self.post("/Users/AuthenticateByName", json!({ "Username": user, "Pw": password })).await?;
+        self.cfg.token = s(&a, "AccessToken");
+        self.cfg.user_id = s(&a["User"], "Id");
+        self.cfg.user_name = s(&a["User"], "Name");
+        self.cfg.save()
+    }
+
+    /// The Jellyfin user's own playback preferences (Settings → Playback in the web UI).
+    async fn user_prefs(&self) -> (Vec<String>, Vec<String>, String) {
+        let Ok(u) = self.get(&format!("/Users/{}", self.cfg.user_id), &[]).await else {
+            return (vec![], vec![], String::new());
+        };
+        let c = &u["Configuration"];
+        let one = |k: &str| {
+            let v = s(c, k);
+            if v.is_empty() { vec![] } else { vec![v] }
+        };
+        (one("SubtitleLanguagePreference"), one("AudioLanguagePreference"), s(c, "SubtitleMode"))
+    }
+
+    // ---- browsing -----------------------------------------------------------
+    pub fn image_url(&self, id: &str, kind: &str, w: u32, h: u32) -> String {
+        format!("{}/Items/{id}/Images/{kind}?fillWidth={w}&fillHeight={h}&quality=82&format=Jpg", self.server())
+    }
+
+    pub fn item(&self, v: &Value, wide: bool) -> Item {
+        let kind = s(v, "Type");
+        let id = s(v, "Id");
+        let tags = &v["ImageTags"];
+        let has = |k: &str| tags.get(k).is_some();
+        let image = if wide {
+            if kind == "Episode" && has("Primary") {
+                self.image_url(&id, "Primary", WIDE_W, WIDE_H)
+            } else if !s(v, "ParentThumbItemId").is_empty() {
+                self.image_url(&s(v, "ParentThumbItemId"), "Thumb", WIDE_W, WIDE_H)
+            } else if has("Thumb") {
+                self.image_url(&id, "Thumb", WIDE_W, WIDE_H)
+            } else if !s(v, "ParentBackdropItemId").is_empty() {
+                self.image_url(&s(v, "ParentBackdropItemId"), "Backdrop", WIDE_W, WIDE_H)
+            } else if has("Primary") {
+                self.image_url(&id, "Primary", WIDE_W, WIDE_H)
+            } else {
+                String::new()
+            }
+        } else if has("Primary") {
+            self.image_url(&id, "Primary", POSTER_W, POSTER_H)
+        } else if !s(v, "SeriesId").is_empty() && v.get("SeriesPrimaryImageTag").is_some() {
+            self.image_url(&s(v, "SeriesId"), "Primary", POSTER_W, POSTER_H)
+        } else {
+            String::new()
+        };
+        let ud = &v["UserData"];
+        let run = i(v, "RunTimeTicks").unwrap_or(0) as f64;
+        let pos = i(ud, "PlaybackPositionTicks").unwrap_or(0) as f64;
+        let name = s(v, "Name");
+        let (title, subtitle) = if kind == "Episode" {
+            let se = match (i(v, "ParentIndexNumber"), i(v, "IndexNumber")) {
+                (Some(a), Some(b)) => format!("S{a}:E{b} "),
+                _ => String::new(),
+            };
+            let series = s(v, "SeriesName");
+            (if series.is_empty() { name.clone() } else { series }, format!("{se}{name}"))
+        } else {
+            let y = i(v, "ProductionYear").map(|y| y.to_string()).unwrap_or_default();
+            (name.clone(), y)
+        };
+        Item {
+            id,
+            kind,
+            title,
+            subtitle,
+            name,
+            overview: s(v, "Overview"),
+            image,
+            progress: if run > 0.0 { (pos / run) as f32 } else { 0.0 },
+            played: ud.get("Played").and_then(Value::as_bool).unwrap_or(false),
+            unplayed: i(ud, "UnplayedItemCount").unwrap_or(0) as i32,
+            series_id: s(v, "SeriesId"),
+            collection_type: s(v, "CollectionType"),
+            runtime_min: (run / TICKS / 60.0).round() as i32,
+            index: i(v, "IndexNumber").unwrap_or(0) as i32,
+        }
+    }
+
+    fn items(&self, d: &Value, wide: bool) -> Vec<Item> {
+        let arr = d.get("Items").unwrap_or(d);
+        arr.as_array().map(|a| a.iter().map(|v| self.item(v, wide)).collect()).unwrap_or_default()
+    }
+
+    pub async fn home(&self) -> Result<Vec<Shelf>> {
+        let uid = self.cfg.user_id.clone();
+        let fields = "PrimaryImageAspectRatio,Overview";
+        let q_resume = [("userId", uid.as_str()), ("limit", "24"), ("mediaTypes", "Video"), ("fields", fields)];
+        let q_next = [("userId", uid.as_str()), ("limit", "24"), ("fields", fields), ("enableResumable", "false")];
+        let q_views = [("userId", uid.as_str())];
+        let (resume, nextup, views) = tokio::try_join!(
+            self.get("/UserItems/Resume", &q_resume),
+            self.get("/Shows/NextUp", &q_next),
+            self.get("/UserViews", &q_views),
+        )?;
+        let mut shelves = vec![];
+        let r = self.items(&resume, true);
+        if !r.is_empty() {
+            shelves.push(Shelf { title: "Continue Watching".into(), wide: true, items: r });
+        }
+        let n = self.items(&nextup, true);
+        if !n.is_empty() {
+            shelves.push(Shelf { title: "Next Up".into(), wide: true, items: n });
+        }
+        let views_v = self.items(&views, true);
+        // "Latest in <library>" shelves, fetched concurrently.
+        let latest = futures_join_all(
+            views_v.iter().filter(|v| v.collection_type == "tvshows" || v.collection_type == "movies").map(|v| {
+                let this = self.clone();
+                let (vid, vname, uid) = (v.id.clone(), v.title.clone(), uid.clone());
+                async move {
+                    let d = this.get("/Items/Latest", &[("userId", &uid), ("parentId", &vid), ("limit", "20")]).await?;
+                    Ok::<_, anyhow::Error>(Shelf {
+                        title: format!("Latest in {vname}"),
+                        wide: false,
+                        items: this.items(&d, false),
+                    })
+                }
+            }),
+        )
+        .await;
+        shelves.push(Shelf { title: "Libraries".into(), wide: true, items: views_v });
+        for l in latest.into_iter().flatten() {
+            if !l.items.is_empty() {
+                shelves.push(l);
+            }
+        }
+        Ok(shelves)
+    }
+
+    pub async fn library(&self, view: &Item) -> Result<Vec<Item>> {
+        let uid = self.cfg.user_id.clone();
+        let types = match view.collection_type.as_str() {
+            "tvshows" => Some("Series"),
+            "movies" => Some("Movie"),
+            _ => None,
+        };
+        let d = match types {
+            Some(t) => {
+                self.get(
+                    "/Items",
+                    &[
+                        ("userId", &uid),
+                        ("parentId", &view.id),
+                        ("recursive", "true"),
+                        ("includeItemTypes", t),
+                        ("sortBy", "SortName"),
+                        ("sortOrder", "Ascending"),
+                        ("limit", "5000"),
+                    ],
+                )
+                .await?
+            }
+            None => self.get("/Items", &[("userId", &uid), ("parentId", &view.id), ("sortBy", "SortName")]).await?,
+        };
+        Ok(self.items(&d, false))
+    }
+
+    pub async fn series(&self, series_id: &str) -> Result<(Item, Vec<Item>)> {
+        let uid = self.cfg.user_id.clone();
+        let (p_info, p_seasons) = (format!("/Items/{series_id}"), format!("/Shows/{series_id}/Seasons"));
+        let q = [("userId", uid.as_str())];
+        let (info, seasons) = tokio::try_join!(self.get(&p_info, &q), self.get(&p_seasons, &q))?;
+        Ok((self.item(&info, false), self.items(&seasons, false)))
+    }
+
+    pub async fn episodes(&self, series_id: &str, season_id: &str) -> Result<Vec<Item>> {
+        let uid = self.cfg.user_id.clone();
+        let d = self
+            .get(
+                &format!("/Shows/{series_id}/Episodes"),
+                &[("userId", &uid), ("seasonId", season_id), ("fields", "Overview")],
+            )
+            .await?;
+        Ok(self.items(&d, true))
+    }
+
+    pub async fn get_item(&self, id: &str) -> Result<Item> {
+        let uid = self.cfg.user_id.clone();
+        let d = self.get(&format!("/Items/{id}"), &[("userId", &uid)]).await?;
+        Ok(self.item(&d, true))
+    }
+
+    pub async fn next_episode(&self, id: &str) -> Result<Option<Item>> {
+        let uid = self.cfg.user_id.clone();
+        let it = self.get(&format!("/Items/{id}"), &[("userId", &uid)]).await?;
+        if s(&it, "Type") != "Episode" {
+            return Ok(None);
+        }
+        let d = self
+            .get(
+                &format!("/Shows/{}/Episodes", s(&it, "SeriesId")),
+                &[("userId", &uid), ("startItemId", id), ("limit", "2")],
+            )
+            .await?;
+        Ok(self.items(&d, true).into_iter().nth(1))
+    }
+
+    // ---- playback -----------------------------------------------------------
+    pub async fn playback(&self, id: &str) -> Result<Playback> {
+        let uid = self.cfg.user_id.clone();
+        let p_item = format!("/Items/{id}");
+        let q = [("userId", uid.as_str()), ("fields", "MediaSources,MediaStreams")];
+        let (it, (user_subs, user_audio, subtitle_mode)) = tokio::join!(self.get(&p_item, &q), self.user_prefs());
+        let it = it?;
+        let ms = it["MediaSources"].get(0).ok_or_else(|| anyhow!("no media source"))?;
+        let msid = s(ms, "Id");
+        let container = {
+            let c = s(ms, "Container");
+            if c.is_empty() { "mkv".to_string() } else { c.split(',').next().unwrap().to_string() }
+        };
+        let tok = &self.cfg.token;
+        let url =
+            format!("{}/Videos/{id}/stream.{container}?static=true&mediaSourceId={msid}&api_key={tok}", self.server());
+        let mut subs = vec![];
+        let mut video_codec = String::new();
+        let mut bit_depth = 8;
+        for st in ms["MediaStreams"].as_array().cloned().unwrap_or_default() {
+            match s(&st, "Type").as_str() {
+                "Video" if video_codec.is_empty() => {
+                    video_codec = s(&st, "Codec").to_lowercase();
+                    bit_depth = i(&st, "BitDepth").unwrap_or(8);
+                }
+                "Subtitle" if st.get("IsExternal").and_then(Value::as_bool).unwrap_or(false) => {
+                    let idx = i(&st, "Index").unwrap_or(0);
+                    let codec = s(&st, "Codec").to_lowercase();
+                    let codec = if codec.is_empty() { "srt".into() } else { codec };
+                    subs.push(SubTrack {
+                        index: idx,
+                        url: format!(
+                            "{}/Videos/{id}/{msid}/Subtitles/{idx}/0/Stream.{codec}?api_key={tok}",
+                            self.server()
+                        ),
+                        title: s(&st, "Title"),
+                        lang: s(&st, "Language"),
+                        path: s(&st, "Path"),
+                    });
+                }
+                _ => {}
+            }
+        }
+        let ud = &it["UserData"];
+        Ok(Playback {
+            id: id.to_string(),
+            media_source_id: msid,
+            url,
+            subs,
+            title: s(&it, "Name"),
+            series: s(&it, "SeriesName"),
+            resume_sec: i(ud, "PlaybackPositionTicks").unwrap_or(0) as f64 / TICKS,
+            runtime_sec: i(&it, "RunTimeTicks").unwrap_or(0) as f64 / TICKS,
+            video_codec,
+            bit_depth,
+            subtitle_prefs: if self.cfg.subtitle_prefs.is_empty() {
+                user_subs
+            } else {
+                self.cfg.subtitle_prefs.clone()
+            },
+            audio_prefs: if self.cfg.audio_prefs.is_empty() { user_audio } else { self.cfg.audio_prefs.clone() },
+            subtitle_mode,
+        })
+    }
+
+    pub async fn report(&self, kind: &str, p: &Playback, pos_sec: f64, paused: bool) {
+        let path = match kind {
+            "start" => "/Sessions/Playing",
+            "progress" => "/Sessions/Playing/Progress",
+            _ => "/Sessions/Playing/Stopped",
+        };
+        let body = json!({
+            "ItemId": p.id, "MediaSourceId": p.media_source_id,
+            "PositionTicks": (pos_sec * TICKS) as i64, "IsPaused": paused,
+            "PlayMethod": "DirectPlay", "CanSeek": true,
+        });
+        if let Err(e) = self.post(path, body).await {
+            eprintln!("report {kind}: {e:#}"); // best effort: never break playback over it
+        }
+    }
+}
+
+/// A Jellyfin server found on the local network.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Found {
+    pub name: String,
+    pub address: String,
+}
+
+/// Parses a reply to Jellyfin's UDP discovery probe.
+pub fn parse_discovery(reply: &[u8]) -> Option<Found> {
+    let v: Value = serde_json::from_slice(reply).ok()?;
+    let address = s(&v, "Address").trim_end_matches('/').to_string();
+    if address.is_empty() {
+        return None;
+    }
+    Some(Found { name: s(&v, "Name"), address })
+}
+
+/// Broadcasts Jellyfin's discovery probe (UDP 7359) and collects replies for `wait`.
+pub async fn discover(wait: std::time::Duration) -> Vec<Found> {
+    let mut found: Vec<Found> = vec![];
+    let Ok(sock) = tokio::net::UdpSocket::bind("0.0.0.0:0").await else { return found };
+    if sock.set_broadcast(true).is_err()
+        || sock.send_to(b"Who is JellyfinServer?", "255.255.255.255:7359").await.is_err()
+    {
+        return found;
+    }
+    let deadline = tokio::time::Instant::now() + wait;
+    let mut buf = [0u8; 2048];
+    while let Ok(Ok((n, _))) = tokio::time::timeout_at(deadline, sock.recv_from(&mut buf)).await {
+        if let Some(f) = parse_discovery(&buf[..n])
+            && !found.contains(&f)
+        {
+            found.push(f);
+        }
+    }
+    found
+}
+
+/// Tiny join_all so we don't pull in the `futures` crate for one call.
+async fn futures_join_all<F, T>(futs: impl IntoIterator<Item = F>) -> Vec<T>
+where
+    F: std::future::Future<Output = T> + Send + 'static,
+    T: Send + 'static,
+{
+    let handles: Vec<_> = futs.into_iter().map(tokio::spawn).collect();
+    let mut out = Vec::with_capacity(handles.len());
+    for h in handles {
+        if let Ok(v) = h.await {
+            out.push(v);
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn discovery_reply_parses() {
+        let r = br#"{"Address":"http://10.0.0.5:8096/","Id":"abc","Name":"Living room","EndpointAddress":null}"#;
+        assert_eq!(
+            parse_discovery(r),
+            Some(Found { name: "Living room".into(), address: "http://10.0.0.5:8096".into() })
+        );
+        assert_eq!(parse_discovery(b"garbage"), None);
+    }
+}

@@ -1,0 +1,36 @@
+name: Bug report
+description: Something doesn't work
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and OS
+      placeholder: Raspberry Pi 4, Raspberry Pi OS bookworm, sway 1.7
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Couchfin and Jellyfin versions
+      placeholder: couchfin 0.1.0, Jellyfin 10.11.0
+    validations:
+      required: true
+  - type: input
+    id: remote
+    attributes:
+      label: Remote
+      placeholder: TV remote over HDMI-CEC / USB air mouse / keyboard
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Terminal output of `couchfin`, and `/tmp/couchfin-mpv.log` for playback problems.
+      render: text

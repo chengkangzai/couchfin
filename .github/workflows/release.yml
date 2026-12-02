@@ -1,0 +1,37 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    # Build on Debian bookworm so the binary runs on Raspberry Pi OS bookworm (glibc 2.36) and newer.
+    container: debian:bookworm
+    steps:
+      - uses: actions/checkout@v4
+      - run: apt-get update && apt-get install -y curl build-essential pkg-config libfontconfig-dev libxkbcommon-dev
+      - run: curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+      - run: |
+          . "$HOME/.cargo/env"
+          cargo build --release --locked
+          name=couchfin-${GITHUB_REF_NAME}-linux-${{ matrix.arch }}
+          mkdir "$name"
+          cp target/release/couchfin README.md LICENSE-MIT LICENSE-APACHE "$name/"
+          cp -r contrib "$name/"
+          tar czf "$name.tar.gz" "$name"
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: couchfin-*.tar.gz
+          generate_release_notes: true

@@ -1,0 +1,556 @@
+// Couchfin — 10-foot UI. Layout is designed for a 1280x720 output.
+// All navigation state (focus, scroll offsets, which items are materialised) is owned by Rust;
+// this file only renders properties and forwards remote keys through `key()`.
+
+export struct Card {
+    id: string,
+    title: string,
+    subtitle: string,
+    img: image,
+    has-img: bool,
+    progress: float,
+    played: bool,
+    unplayed: int,
+    pos: int,          // absolute index (grids/lists are windowed by Rust)
+}
+
+export struct Shelf {
+    title: string,
+    wide: bool,
+    items: [Card],
+    col: int,          // focused column in this shelf
+    y: length,         // top of this shelf inside the home page
+    scroll-x: length,  // horizontal scroll of this shelf
+}
+
+global Theme {
+    out property <color> bg: #0d1117;
+    out property <color> panel: #161b22;
+    out property <color> tile: #1f2630;
+    out property <color> accent: #58a6ff;
+    out property <color> text: #e6edf3;
+    out property <color> dim: #8b949e;
+    out property <length> wide-w: 288px;
+    out property <length> wide-h: 162px;
+    out property <length> poster-w: 168px;
+    out property <length> poster-h: 252px;
+    out property <length> gap: 18px;
+    out property <length> margin: 48px;
+}
+
+component CardView inherits Rectangle {
+    in property <Card> card;
+    in property <bool> focused;
+    in property <bool> wide;
+    property <length> img-w: wide ? Theme.wide-w : Theme.poster-w;
+    property <length> img-h: wide ? Theme.wide-h : Theme.poster-h;
+    width: img-w;
+    height: img-h + 46px;
+
+    frame := Rectangle {
+        y: 0;
+        width: img-w;
+        height: img-h;
+        border-radius: 8px;
+        clip: true;
+        background: Theme.tile;
+        if !card.has-img: Text {
+            width: parent.width - 16px;
+            x: 8px;
+            text: card.title;
+            color: Theme.dim;
+            font-size: 15px;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            height: parent.height;
+        }
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: card.img;
+            image-fit: cover;
+        }
+        if card.progress > 0.01 && card.progress < 0.99: Rectangle {
+            y: parent.height - 5px;
+            height: 5px;
+            width: parent.width;
+            background: #000000a0;
+            Rectangle {
+                x: 0;
+                width: parent.width * card.progress;
+                background: Theme.accent;
+            }
+        }
+        if card.played: Rectangle {
+            x: parent.width - 30px;
+            y: 6px;
+            width: 24px;
+            height: 24px;
+            border-radius: 12px;
+            background: Theme.accent;
+            Text {
+                text: "✓";
+                color: white;
+                font-size: 14px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+        if card.unplayed > 0 && !card.played: Rectangle {
+            x: parent.width - 34px;
+            y: 6px;
+            width: 28px;
+            height: 22px;
+            border-radius: 11px;
+            background: Theme.accent;
+            Text {
+                text: card.unplayed;
+                color: white;
+                font-size: 12px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+    // focus ring drawn on top of the image
+    Rectangle {
+        y: 0;
+        width: img-w;
+        height: img-h;
+        border-radius: 8px;
+        border-width: focused ? 4px : 0px;
+        border-color: focused ? Theme.accent : transparent;
+    }
+    Text {
+        y: img-h + 6px;
+        width: img-w;
+        text: card.title;
+        color: focused ? Theme.text : #c9d1d9;
+        font-size: 15px;
+        font-weight: focused ? 700 : 400;
+        overflow: elide;
+    }
+    Text {
+        y: img-h + 25px;
+        width: img-w;
+        text: card.subtitle;
+        color: Theme.dim;
+        font-size: 13px;
+        overflow: elide;
+    }
+}
+
+// Episode row for the series page: wide thumb + title + overview.
+component EpisodeRow inherits Rectangle {
+    in property <Card> card;
+    in property <bool> focused;
+    height: 150px;
+    border-radius: 10px;
+    background: focused ? #1f2a38 : transparent;
+    Rectangle {
+        x: 10px;
+        y: 10px;
+        width: 230px;
+        height: 130px;
+        border-radius: 8px;
+        clip: true;
+        background: Theme.tile;
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: card.img;
+            image-fit: cover;
+        }
+        if card.progress > 0.01 && card.progress < 0.99: Rectangle {
+            y: parent.height - 5px;
+            height: 5px;
+            background: #000000a0;
+            Rectangle {
+                x: 0;
+                width: parent.width * card.progress;
+                background: Theme.accent;
+            }
+        }
+        Rectangle {
+            border-radius: 8px;
+            border-width: focused ? 4px : 0px;
+            border-color: Theme.accent;
+        }
+    }
+    Text {
+        x: 258px;
+        y: 14px;
+        width: parent.width - 280px;
+        text: card.title;
+        color: Theme.text;
+        font-size: 18px;
+        font-weight: 700;
+        overflow: elide;
+    }
+    Text {
+        x: 258px;
+        y: 42px;
+        width: parent.width - 280px;
+        height: 96px;
+        text: card.subtitle;
+        color: Theme.dim;
+        font-size: 14px;
+        wrap: word-wrap;
+        overflow: elide;
+    }
+    if card.played: Text {
+        x: parent.width - 40px;
+        y: 14px;
+        text: "✓";
+        color: Theme.accent;
+        font-size: 20px;
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "Couchfin";
+    background: Theme.bg;
+    preferred-width: 1280px;
+    preferred-height: 720px;
+
+    in property <string> page: "loading";
+    in property <string> status;
+    in property <string> clock;
+    in property <string> user;
+
+    // login
+    in property <string> login-code;
+    in property <string> server;
+    in property <string> loading-text: "Loading…";
+
+    // home
+    in property <[Shelf]> shelves;
+    in property <int> focus-row;
+    in property <length> home-scroll;
+
+    // library grid (windowed: grid-items holds only rows near the focus; each card.pos is absolute)
+    in property <string> grid-title;
+    in property <[Card]> grid-items;
+    in property <int> grid-focus;
+    in property <int> grid-count;
+    in property <length> grid-scroll;
+    out property <int> grid-cols: 6;
+
+    // series page
+    in property <string> series-title;
+    in property <string> series-overview;
+    in property <image> series-backdrop;
+    in property <[Card]> seasons;
+    in property <int> season-focus;
+    in property <[Card]> episodes;     // windowed, card.pos absolute
+    in property <int> ep-focus;
+    in property <int> ep-count;
+    in property <int> series-pane;     // 0 = seasons, 1 = episodes
+    in property <length> ep-scroll;
+
+    // chooser overlay (resume / start over / ...)
+    in property <bool> chooser-open;
+    in property <Card> chooser-card;
+    in property <string> chooser-overview;
+    in property <[string]> chooser-options;
+    in property <int> chooser-focus;
+
+    callback key(string) -> bool;
+    forward-focus: fs;
+
+    fs := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.UpArrow) { return root.key("up") ? accept : reject; }
+            if (e.text == Key.DownArrow) { return root.key("down") ? accept : reject; }
+            if (e.text == Key.LeftArrow) { return root.key("left") ? accept : reject; }
+            if (e.text == Key.RightArrow) { return root.key("right") ? accept : reject; }
+            if (e.text == Key.Return || e.text == Key.Space) { return root.key("ok") ? accept : reject; }
+            if (e.text == Key.Backspace || e.text == Key.Escape) { return root.key("back") ? accept : reject; }
+            if (e.text == Key.Home) { return root.key("home") ? accept : reject; }
+            if (e.text == Key.Menu) { return root.key("menu") ? accept : reject; }
+            if (e.text == Key.PageUp) { return root.key("pageup") ? accept : reject; }
+            if (e.text == Key.PageDown) { return root.key("pagedown") ? accept : reject; }
+            if (e.text == "r") { return root.key("refresh") ? accept : reject; }
+            reject
+        }
+    }
+
+    // ---------------------------------------------------------------- header
+    Text {
+        x: Theme.margin;
+        y: 18px;
+        text: root.page == "home" ? "Couchfin" : root.page == "grid" ? root.grid-title : root.page == "series" ? root.series-title : "Couchfin";
+        color: Theme.text;
+        font-size: 24px;
+        font-weight: 700;
+        width: parent.width - 2 * Theme.margin - 200px;
+        overflow: elide;
+    }
+    Text {
+        x: parent.width - Theme.margin - 200px;
+        y: 22px;
+        width: 200px;
+        horizontal-alignment: right;
+        text: root.user + "   " + root.clock;
+        color: Theme.dim;
+        font-size: 18px;
+    }
+
+    // ---------------------------------------------------------------- loading / login
+    if root.page == "loading": Text {
+        text: root.loading-text;
+        color: Theme.dim;
+        font-size: 28px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    if root.page == "login": VerticalLayout {
+        alignment: center;
+        spacing: 18px;
+        Text {
+            text: "Sign in with Quick Connect";
+            color: Theme.text;
+            font-size: 32px;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: root.login-code == "" ? "…" : root.login-code;
+            color: Theme.accent;
+            font-size: 96px;
+            font-weight: 800;
+            letter-spacing: 12px;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: "On your phone or browser: Jellyfin → Profile → Quick Connect, enter this code.\n" + root.server;
+            color: Theme.dim;
+            font-size: 18px;
+            horizontal-alignment: center;
+        }
+    }
+
+    // ---------------------------------------------------------------- home
+    if root.page == "home": Flickable {
+        y: 70px;
+        height: parent.height - 70px;
+        interactive: false;
+        content-height: 100000px;
+        content-y: -root.home-scroll;
+        animate content-y { duration: 180ms; easing: ease-out; }
+        for shelf[ri] in root.shelves: Rectangle {
+            y: shelf.y;
+            height: (shelf.wide ? Theme.wide-h : Theme.poster-h) + 46px + 44px;
+            Text {
+                x: Theme.margin;
+                y: 0;
+                text: shelf.title;
+                color: ri == root.focus-row ? Theme.text : Theme.dim;
+                font-size: 20px;
+                font-weight: 700;
+            }
+            Flickable {
+                y: 34px;
+                height: parent.height - 34px;
+                interactive: false;
+                content-width: 100000px;
+                content-x: -shelf.scroll-x;
+                animate content-x { duration: 160ms; easing: ease-out; }
+                for card[ci] in shelf.items: CardView {
+                    x: Theme.margin + ci * ((shelf.wide ? Theme.wide-w : Theme.poster-w) + Theme.gap);
+                    y: 4px;
+                    card: card;
+                    wide: shelf.wide;
+                    focused: ri == root.focus-row && ci == shelf.col;
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- library grid
+    if root.page == "grid": Flickable {
+        y: 70px;
+        height: parent.height - 70px;
+        interactive: false;
+        content-height: 100000px;
+        content-y: -root.grid-scroll;
+        animate content-y { duration: 160ms; easing: ease-out; }
+        for card in root.grid-items: CardView {
+            x: Theme.margin + mod(card.pos, root.grid-cols) * (Theme.poster-w + Theme.gap + 8px);
+            y: 8px + floor(card.pos / root.grid-cols) * (Theme.poster-h + 46px + 24px);
+            card: card;
+            wide: false;
+            focused: card.pos == root.grid-focus;
+        }
+    }
+    if root.page == "grid": Text {
+        x: parent.width - Theme.margin - 200px;
+        y: parent.height - 30px;
+        width: 200px;
+        horizontal-alignment: right;
+        text: (root.grid-focus + 1) + " / " + root.grid-count;
+        color: Theme.dim;
+        font-size: 14px;
+    }
+
+    // ---------------------------------------------------------------- series
+    if root.page == "series": Rectangle {
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: root.series-backdrop;
+            image-fit: cover;
+            opacity: 0.18;
+        }
+        // seasons column
+        Rectangle {
+            x: Theme.margin;
+            y: 76px;
+            width: 230px;
+            height: parent.height - 96px;
+            for season[si] in root.seasons: Rectangle {
+                y: si * 52px;
+                height: 46px;
+                border-radius: 8px;
+                background: si == root.season-focus ? (root.series-pane == 0 ? Theme.accent : #2d3a4a) : transparent;
+                Text {
+                    x: 14px;
+                    width: parent.width - 28px;
+                    text: season.title;
+                    color: si == root.season-focus && root.series-pane == 0 ? white : Theme.text;
+                    font-size: 18px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                if season.unplayed > 0: Text {
+                    x: parent.width - 44px;
+                    width: 34px;
+                    horizontal-alignment: right;
+                    text: season.unplayed;
+                    color: Theme.dim;
+                    font-size: 14px;
+                    vertical-alignment: center;
+                }
+            }
+        }
+        // episodes list
+        Flickable {
+            x: Theme.margin + 250px;
+            y: 70px;
+            width: parent.width - self.x - Theme.margin;
+            height: parent.height - 70px;
+            interactive: false;
+            content-height: 100000px;
+            content-y: -root.ep-scroll;
+            animate content-y { duration: 160ms; easing: ease-out; }
+            for ep in root.episodes: EpisodeRow {
+                y: 6px + ep.pos * 158px;
+                width: parent.width;
+                card: ep;
+                focused: root.series-pane == 1 && ep.pos == root.ep-focus;
+            }
+        }
+        if root.episodes.length == 0: Text {
+            x: Theme.margin + 270px;
+            y: 90px;
+            text: root.series-overview;
+            color: Theme.dim;
+            font-size: 16px;
+            wrap: word-wrap;
+            width: parent.width - self.x - Theme.margin;
+        }
+    }
+
+    // ---------------------------------------------------------------- chooser overlay
+    if root.chooser-open: Rectangle {
+        background: #000000c8;
+        Rectangle {
+            x: (parent.width - 820px) / 2;
+            y: (parent.height - 380px) / 2;
+            width: 820px;
+            height: 380px;
+            border-radius: 14px;
+            background: Theme.panel;
+            Rectangle {
+                x: 24px;
+                y: 24px;
+                width: 300px;
+                height: 169px;
+                border-radius: 8px;
+                clip: true;
+                background: Theme.tile;
+                Image {
+                    width: parent.width;
+                    height: parent.height;
+                    source: root.chooser-card.img;
+                    image-fit: cover;
+                }
+            }
+            Text {
+                x: 348px;
+                y: 24px;
+                width: parent.width - 372px;
+                text: root.chooser-card.title;
+                color: Theme.text;
+                font-size: 24px;
+                font-weight: 700;
+                wrap: word-wrap;
+            }
+            Text {
+                x: 348px;
+                y: 64px;
+                width: parent.width - 372px;
+                text: root.chooser-card.subtitle;
+                color: Theme.dim;
+                font-size: 16px;
+                wrap: word-wrap;
+            }
+            Text {
+                x: 24px;
+                y: 210px;
+                width: parent.width - 48px;
+                height: 70px;
+                text: root.chooser-overview;
+                color: Theme.dim;
+                font-size: 14px;
+                wrap: word-wrap;
+                overflow: elide;
+            }
+            for opt[oi] in root.chooser-options: Rectangle {
+                x: 24px + oi * 252px;
+                y: parent.height - 72px;
+                width: 236px;
+                height: 48px;
+                border-radius: 24px;
+                background: oi == root.chooser-focus ? Theme.accent : Theme.tile;
+                Text {
+                    text: opt;
+                    color: white;
+                    font-size: 18px;
+                    font-weight: oi == root.chooser-focus ? 700 : 400;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- status toast
+    if root.status != "": Rectangle {
+        x: (parent.width - 700px) / 2;
+        y: parent.height - 64px;
+        width: 700px;
+        height: 44px;
+        border-radius: 22px;
+        background: #000000d0;
+        Text {
+            text: root.status;
+            color: Theme.text;
+            font-size: 16px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+            width: parent.width - 32px;
+        }
+    }
+}

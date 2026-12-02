@@ -1,0 +1,429 @@
+//! mpv as an external fullscreen process, driven over its JSON IPC socket.
+//!
+//! Video-output choice per codec comes from measurements on the Pi 4 (2026-12-02):
+//!   H.264 8-bit  : dmabuf-wayland + v4l2m2m (zero-copy)  -> 0 drops, ~8% CPU
+//!   HEVC 8/10    : dmabuf-wayland + drm (stateless)      -> 0-1 drops, ~2% CPU
+//!   anything else: wlshm + fast software decode          -> RV40 0 drops; H.264 10-bit ~4 drops/27s
+//!   (vo=gpu with any hwdec dropped ~15 fps at 1080p — never use it on the Pi.)
+
+use crate::api::{Jellyfin, Playback, SubTrack};
+use anyhow::{Context, Result};
+use serde_json::{Value, json};
+use std::time::{Duration, Instant};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::net::UnixStream;
+use tokio::process::Command;
+
+const SOCK: &str = "/tmp/couchfin-mpv.sock";
+const INPUT_CONF: &str = include_str!("../assets/mpv-input.conf");
+
+pub struct Outcome {
+    pub ended: bool,
+}
+
+/// Normalises language codes so `zh`, `chi`, `zho`, `chs`, `zh-Hans`… compare equal.
+pub fn lang_key(code: &str) -> String {
+    let c = code.trim().to_lowercase();
+    let k = match c.as_str() {
+        "zh" | "chi" | "zho" | "chs" | "cht" | "zh-hans" | "zh-hant" | "zh-cn" | "zh-tw" | "zh-hk" | "cmn" | "yue" => {
+            "zh"
+        }
+        "en" | "eng" | "en-us" | "en-gb" => "en",
+        "ja" | "jpn" | "jp" => "ja",
+        "ko" | "kor" => "ko",
+        "fr" | "fre" | "fra" => "fr",
+        "de" | "ger" | "deu" => "de",
+        "es" | "spa" => "es",
+        "it" | "ita" => "it",
+        "pt" | "por" | "pt-br" => "pt",
+        "ru" | "rus" => "ru",
+        "nl" | "dut" | "nld" => "nl",
+        "sv" | "swe" => "sv",
+        "pl" | "pol" => "pl",
+        "ar" | "ara" => "ar",
+        "hi" | "hin" => "hi",
+        "th" | "tha" => "th",
+        "vi" | "vie" => "vi",
+        "id" | "ind" => "id",
+        "ms" | "may" | "msa" => "ms",
+        _ => return c,
+    };
+    k.to_string()
+}
+
+fn lang_name(key: &str) -> Option<&'static str> {
+    Some(match key {
+        "en" => "English",
+        "zh" => "中文",
+        "zhe" => "中文 + English",
+        "ja" => "日本語",
+        "ko" => "한국어",
+        "fr" => "Français",
+        "de" => "Deutsch",
+        "es" => "Español",
+        "it" => "Italiano",
+        "pt" => "Português",
+        "ru" => "Русский",
+        "nl" => "Nederlands",
+        "th" => "ไทย",
+        "vi" => "Tiếng Việt",
+        "id" => "Bahasa Indonesia",
+        "ms" => "Bahasa Melayu",
+        _ => return None,
+    })
+}
+
+/// Dot-separated tags in a sidecar file name: `Show.S01E01.study.ja.ass` -> `["s01e01", "study", "ja"]`.
+fn path_tags(path: &str) -> Vec<String> {
+    let file = path.rsplit(['/', '\\']).next().unwrap_or("").to_lowercase();
+    let parts: Vec<&str> = file.split('.').collect();
+    if parts.len() < 3 {
+        return vec![];
+    }
+    parts[1..parts.len() - 1].iter().map(|t| t.to_string()).collect()
+}
+
+/// Does one preference token match this track? A token can be a language (`zh`, `eng`), a word of
+/// the track title (`bilingual`, `SDH`, `中英`), or a file-name tag (`study` in `ep.study.ja.ass`).
+pub fn pref_matches(token: &str, title: &str, lang: &str, path: &str) -> bool {
+    let t = token.trim().to_lowercase();
+    if t.is_empty() {
+        return false;
+    }
+    if !lang.is_empty() && lang_key(lang) == lang_key(&t) {
+        return true;
+    }
+    let title_l = title.to_lowercase();
+    if !t.is_ascii() {
+        if title_l.contains(&t) {
+            return true;
+        }
+    } else if title_l
+        .split(|c: char| !c.is_alphanumeric())
+        .any(|w| !w.is_empty() && (w == t || lang_key(w) == lang_key(&t)))
+    {
+        return true;
+    }
+    path_tags(path).iter().any(|tag| *tag == t || lang_key(tag) == lang_key(&t))
+}
+
+/// Higher is better; 0 = not wanted. Earlier preferences beat later ones, and a full subtitle
+/// beats a signs/songs/forced-only track of the same preference.
+pub fn sub_score(prefs: &[String], title: &str, lang: &str, path: &str) -> i32 {
+    let Some(k) = prefs.iter().position(|p| pref_matches(p, title, lang, path)) else {
+        return 0;
+    };
+    let base = (prefs.len() - k) as i32 * 10;
+    let (title_l, tags) = (title.to_lowercase(), path_tags(path));
+    let partial = ["sign", "song", "forced"]
+        .iter()
+        .any(|w| (title_l.contains(w) || tags.iter().any(|t| t.contains(w))) && !prefs[k].to_lowercase().contains(w));
+    if partial { base - 5 } else { base }
+}
+
+/// File-name tags worth showing in a subtitle label (the rest is usually the video's own name).
+const QUALIFIERS: &[(&str, &str)] = &[
+    ("study", "Study"),
+    ("forced", "Forced"),
+    ("sdh", "SDH"),
+    ("cc", "CC"),
+    ("signs", "Signs"),
+    ("full", "Full"),
+    ("bilingual", "Bilingual"),
+    ("commentary", "Commentary"),
+];
+
+/// Human label for an external subtitle file (sidecars often have no title).
+fn sub_label(s: &SubTrack, n: usize) -> String {
+    let t = s.title.trim();
+    if !t.is_empty() {
+        return t.to_string();
+    }
+    let mut words: Vec<String> = vec![];
+    let mut lang_shown = false;
+    for tag in path_tags(&s.path) {
+        if let Some(name) = lang_name(&lang_key(&tag)) {
+            if !lang_shown {
+                words.push(name.to_string());
+                lang_shown = true;
+            }
+        } else if let Some(q) = QUALIFIERS.iter().find(|(k, _)| *k == tag) {
+            words.push(q.1.to_string());
+        }
+    }
+    if !lang_shown {
+        if let Some(name) = lang_name(&lang_key(&s.lang)) {
+            words.push(name.to_string());
+        } else if !s.lang.is_empty() {
+            words.push(s.lang.clone());
+        }
+    }
+    if words.is_empty() { format!("Subtitles {}", n + 1) } else { words.join(" · ") }
+}
+
+fn mpv_args(p: &Playback, start: f64) -> Vec<String> {
+    let mut a: Vec<String> = vec![
+        "--fullscreen".into(),
+        "--force-window=immediate".into(),
+        "--keep-open=no".into(),
+        "--idle=no".into(),
+        format!("--input-ipc-server={SOCK}"),
+        "--input-default-bindings=no".into(),
+        "--sub-ass-override=no".into(),
+        "--sub-auto=no".into(),
+        "--cache=yes".into(),
+        "--demuxer-max-bytes=150MiB".into(),
+        "--demuxer-readahead-secs=20".into(),
+        "--osd-level=1".into(),
+        "--osd-font-size=40".into(),
+        "--cursor-autohide=always".into(),
+        "--really-quiet".into(),
+        format!("--start={start:.1}"),
+        format!(
+            "--force-media-title={}",
+            if p.series.is_empty() { p.title.clone() } else { format!("{} — {}", p.series, p.title) }
+        ),
+    ];
+    let conf = std::env::temp_dir().join("couchfin-mpv-input.conf");
+    let _ = std::fs::write(&conf, INPUT_CONF);
+    a.push(format!("--input-conf={}", conf.display()));
+
+    if cfg!(target_os = "linux") {
+        let hw = (p.video_codec == "h264" && p.bit_depth <= 8) || p.video_codec == "hevc";
+        if hw {
+            a.extend(["--vo=dmabuf-wayland".into(), "--hwdec=v4l2m2m,drm".into()]);
+        } else {
+            a.extend([
+                "--vo=wlshm".into(),
+                "--hwdec=no".into(),
+                "--vd-lavc-fast".into(),
+                "--vd-lavc-skiploopfilter=all".into(),
+                "--vd-lavc-threads=4".into(),
+            ]);
+        }
+    } else {
+        a.push("--hwdec=auto-safe".into());
+    }
+    if let Ok(extra) = std::env::var("COUCHFIN_MPV_ARGS") {
+        a.extend(extra.split_whitespace().map(String::from));
+    }
+    a.push(p.url.clone());
+    a
+}
+
+struct Ipc {
+    w: tokio::net::unix::OwnedWriteHalf,
+    next: u64,
+}
+impl Ipc {
+    async fn cmd(&mut self, args: Value) -> Result<u64> {
+        self.next += 1;
+        let line = json!({ "command": args, "request_id": self.next }).to_string() + "\n";
+        self.w.write_all(line.as_bytes()).await?;
+        Ok(self.next)
+    }
+}
+
+/// Plays one item to completion. Reports start/progress/stop to Jellyfin.
+pub async fn play(api: Jellyfin, p: Playback, start: f64) -> Result<Outcome> {
+    let _ = std::fs::remove_file(SOCK);
+    let mut child = Command::new("mpv")
+        .args(mpv_args(&p, start))
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::fs::File::create(std::env::temp_dir().join("couchfin-mpv.log"))?)
+        .kill_on_drop(true)
+        .spawn()
+        .context("failed to start mpv (is it installed?)")?;
+
+    // connect to IPC
+    let mut stream = None;
+    for _ in 0..100 {
+        if let Ok(s) = UnixStream::connect(SOCK).await {
+            stream = Some(s);
+            break;
+        }
+        if child.try_wait()?.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let mut pos = start;
+    let mut ended = false;
+    if let Some(stream) = stream {
+        let (r, w) = stream.into_split();
+        let mut ipc = Ipc { w, next: 0 };
+        let mut lines = BufReader::new(r).lines();
+        ipc.cmd(json!(["observe_property", 1, "time-pos"])).await?;
+        ipc.cmd(json!(["observe_property", 2, "pause"])).await?;
+        // External subs get readable titles (the URL would otherwise show, api key and all).
+        // They can only be added once the file is loaded, and the track pick must wait until
+        // every sub-add has been acknowledged — otherwise the study track isn't there yet.
+        let ext_titles: Vec<(String, &SubTrack)> =
+            p.subs.iter().enumerate().map(|(n, s)| (format!("{} ({})", sub_label(s, n), s.index), s)).collect();
+        let mut subs_added = false;
+        let mut pending_adds: Vec<u64> = vec![];
+        let mut tracklist_req: Option<u64> = None;
+        let mut paused = false;
+        let mut started = false;
+        let mut chose = false;
+        let mut last_report = Instant::now();
+        while let Ok(Some(line)) = lines.next_line().await {
+            let ev: Value = match serde_json::from_str(&line) {
+                Ok(v) => v,
+                Err(_) => continue,
+            };
+            if let Some(rid) = ev.get("request_id").and_then(Value::as_u64) {
+                if let Some(i) = pending_adds.iter().position(|r| *r == rid) {
+                    if ev["error"] != "success" {
+                        eprintln!("[player] sub-add failed: {}", ev["error"]);
+                    }
+                    pending_adds.remove(i);
+                    if pending_adds.is_empty() && tracklist_req.is_none() {
+                        tracklist_req = Some(ipc.cmd(json!(["get_property", "track-list"])).await?);
+                    }
+                } else if Some(rid) == tracklist_req && !chose {
+                    chose = true;
+                    if let Some(tracks) = ev["data"].as_array() {
+                        choose_tracks(&mut ipc, tracks, &ext_titles, &p).await?;
+                    }
+                }
+                continue;
+            }
+            if ev["event"] == "file-loaded" && !subs_added {
+                subs_added = true;
+                for (title, s) in &ext_titles {
+                    pending_adds.push(ipc.cmd(json!(["sub-add", s.url, "auto", title, s.lang])).await?);
+                }
+                if pending_adds.is_empty() {
+                    tracklist_req = Some(ipc.cmd(json!(["get_property", "track-list"])).await?);
+                }
+                continue;
+            }
+            match (ev["event"].as_str(), ev["name"].as_str()) {
+                (Some("end-file"), _) => {
+                    ended = ev["reason"].as_str() == Some("eof");
+                }
+                (Some("property-change"), Some("time-pos")) => {
+                    if let Some(t) = ev["data"].as_f64() {
+                        pos = t;
+                        if !started {
+                            started = true;
+                            api.report("start", &p, pos, false).await;
+                        } else if last_report.elapsed() > Duration::from_secs(10) {
+                            last_report = Instant::now();
+                            let (api2, p2) = (api.clone(), p.clone());
+                            tokio::spawn(async move { api2.report("progress", &p2, pos, paused).await });
+                        }
+                    }
+                }
+                (Some("property-change"), Some("pause")) => {
+                    paused = ev["data"].as_bool().unwrap_or(false);
+                    if started {
+                        let (api2, p2) = (api.clone(), p.clone());
+                        tokio::spawn(async move { api2.report("progress", &p2, pos, paused).await });
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let _ = child.wait().await;
+    if p.runtime_sec > 0.0 && pos > p.runtime_sec * 0.95 {
+        ended = true;
+    }
+    let report_pos = if ended && p.runtime_sec > 0.0 { p.runtime_sec } else { pos };
+    api.report("stop", &p, report_pos, false).await;
+    Ok(Outcome { ended })
+}
+
+async fn choose_tracks(ipc: &mut Ipc, tracks: &[Value], ext: &[(String, &SubTrack)], p: &Playback) -> Result<()> {
+    let subs: Vec<&Value> = tracks.iter().filter(|t| t["type"] == "sub").collect();
+    if p.subtitle_mode == "None" {
+        ipc.cmd(json!(["set_property", "sid", "no"])).await?;
+    } else {
+        let mut best: Option<(i32, i64)> = None;
+        for t in &subs {
+            let id = t["id"].as_i64().unwrap_or(0);
+            let title = t["title"].as_str().unwrap_or("");
+            let score = match ext.iter().find(|(et, _)| et == title) {
+                Some((_, s)) => sub_score(&p.subtitle_prefs, &s.title, &s.lang, &s.path),
+                None => sub_score(&p.subtitle_prefs, title, t["lang"].as_str().unwrap_or(""), ""),
+            };
+            if score > 0 && best.is_none_or(|(b, _)| score > b) {
+                best = Some((score, id));
+            }
+        }
+        eprintln!("[player] subtitle pick: {best:?} from {} sub tracks", subs.len());
+        // No match: leave mpv's own choice (the file's default/forced flags) alone.
+        if let Some((_, id)) = best {
+            ipc.cmd(json!(["set_property", "sid", id])).await?;
+        }
+    }
+    for want in &p.audio_prefs {
+        if let Some(a) = tracks
+            .iter()
+            .filter(|t| t["type"] == "audio")
+            .find(|t| lang_key(t["lang"].as_str().unwrap_or("")) == lang_key(want))
+        {
+            ipc.cmd(json!(["set_property", "aid", a["id"]])).await?;
+            break;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn prefs(p: &[&str]) -> Vec<String> {
+        p.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn earlier_preference_wins() {
+        let p = prefs(&["study", "zh", "en"]);
+        let study = sub_score(&p, "", "jpn", "/tv/Show/ep01.study.ja.ass");
+        let zh = sub_score(&p, "", "chi", "/tv/Show/ep01.zh.ass");
+        let en = sub_score(&p, "English", "eng", "");
+        assert!(study > zh && zh > en && en > 0);
+    }
+
+    #[test]
+    fn language_aliases_match() {
+        let p = prefs(&["zh"]);
+        for code in ["chi", "zho", "chs", "zh-Hans", "zh-TW"] {
+            assert!(sub_score(&p, "", code, "") > 0, "{code}");
+        }
+        assert_eq!(sub_score(&p, "English", "eng", ""), 0);
+    }
+
+    #[test]
+    fn title_words_not_substrings() {
+        // "en" must not match "Opening"
+        assert!(!pref_matches("en", "Opening Song", "", ""));
+        assert!(pref_matches("en", "Full (en)", "", ""));
+        assert!(pref_matches("中英", "中英双语", "", ""));
+    }
+
+    #[test]
+    fn full_subs_beat_signs_and_songs() {
+        let p = prefs(&["en"]);
+        assert!(sub_score(&p, "English", "eng", "") > sub_score(&p, "Signs & Songs", "eng", ""));
+    }
+
+    #[test]
+    fn labels_from_file_names() {
+        let t = |path: &str, lang: &str| SubTrack {
+            index: 0,
+            url: String::new(),
+            title: String::new(),
+            lang: lang.into(),
+            path: path.into(),
+        };
+        assert_eq!(sub_label(&t("/a/Ep 01.study.ja.ass", ""), 0), "Study · 日本語");
+        assert_eq!(sub_label(&t("/a/Ep 01.zh.srt", "chi"), 0), "中文");
+        assert_eq!(sub_label(&t("/a/Ep 01.srt", ""), 2), "Subtitles 3");
+    }
+}

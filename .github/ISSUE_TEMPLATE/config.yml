@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Jellyfin server problems
+    url: https://jellyfin.org/docs/general/getting-help
+    about: Problems with the server itself (libraries, transcoding, users) belong to Jellyfin.

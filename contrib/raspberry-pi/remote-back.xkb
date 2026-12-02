@@ -1,0 +1,13 @@
+// TV remote keymap for sway: Back (KEY_BACK, xkb <I166>) and Exit (KEY_EXIT, <I182>) act as Escape,
+// because Slint/winit and most desktop apps ignore XF86Back.
+// Use with:  input type:keyboard xkb_file ~/.config/sway/remote-back.xkb
+xkb_keymap {
+  xkb_keycodes { include "evdev+aliases(qwerty)" };
+  xkb_types    { include "complete" };
+  xkb_compat   { include "complete" };
+  xkb_symbols  {
+    include "pc+us+inet(evdev)"
+    override key <I166> { [ Escape ] };
+    override key <I182> { [ Escape ] };
+  };
+};

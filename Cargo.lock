@@ -933,6 +933,7 @@ dependencies = [
  "chrono",
  "deunicode",
  "gethostname",
+ "i-slint-backend-testing",
  "image",
  "reqwest",
  "rodio",

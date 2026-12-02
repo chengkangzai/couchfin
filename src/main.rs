@@ -353,11 +353,75 @@ fn with_app(f: impl FnOnce(&mut App)) {
 }
 
 /// Run `fut` on tokio, then `then(app, result)` back on the UI thread.
+/// The app's state around a window: models wired to the UI, nothing loaded yet. Shared by
+/// `main` and the tests (which use Slint's headless testing backend).
+fn new_app(ui: &AppWindow, cfg: api::Config, fullscreen: bool) -> App {
+    let shelves_model = Rc::new(VecModel::<Shelf>::default());
+    let grid_model = Rc::new(VecModel::<Card>::default());
+    let ep_model = Rc::new(VecModel::<Card>::default());
+    let season_model = Rc::new(VecModel::<Card>::default());
+    let search_model = Rc::new(VecModel::<Card>::default());
+    ui.set_search_results(ModelRc::from(search_model.clone()));
+    ui.set_shelves(ModelRc::from(shelves_model.clone()));
+    let show_rows_model = Rc::new(VecModel::<Shelf>::default());
+    ui.set_show_rows(ModelRc::from(show_rows_model.clone()));
+    ui.set_grid_items(ModelRc::from(grid_model.clone()));
+    ui.set_episodes(ModelRc::from(ep_model.clone()));
+    ui.set_seasons(ModelRc::from(season_model.clone()));
+    let cfg_sounds = (cfg.sounds, cfg.sound_volume);
+    App {
+        ui: ui.clone_strong(),
+        api: Jellyfin::new(cfg),
+        epoch: 0,
+        stack: vec![],
+        page: Page::Home,
+        shelves: vec![],
+        shelf_cols: vec![],
+        focus_row: 0,
+        shelf_models: vec![],
+        shelves_model,
+        show_models: vec![],
+        settings_pick: 0,
+        show_rows_model,
+        grid_model,
+        grid_window: (usize::MAX, 0),
+        ep_model,
+        ep_window: (usize::MAX, 0),
+        season_model,
+        images: HashMap::new(),
+        inflight: HashMap::new(),
+        chooser: None,
+        playing: false,
+        fullscreen,
+        search_model,
+        search_seq: 0,
+        header_focus: None,
+        status_timer: slint::Timer::default(),
+        countdown_timer: slint::Timer::default(),
+        sounds: sound::Sounds::new(cfg_sounds.0, cfg_sounds.1),
+        nav_gen: 0,
+        hero_url: String::new(),
+        hero_shown: false,
+        hero_timer: slint::Timer::default(),
+        backdrops: HashMap::new(),
+        idle_timer: slint::Timer::default(),
+        login_return: None,
+        saver_gen: 0,
+        picker: None,
+        pin: None,
+        login_gen: 0,
+        saver: None,
+        saver_timer: slint::Timer::default(),
+    }
+}
+
 fn spawn<T: Send + 'static>(
     fut: impl std::future::Future<Output = T> + Send + 'static,
     then: impl FnOnce(&mut App, T) + Send + 'static,
 ) {
-    RT.get().unwrap().spawn(async move {
+    // tests run without a runtime: nothing is fetched, and no reply ever arrives
+    let Some(rt) = RT.get() else { return };
+    rt.spawn(async move {
         let r = fut.await;
         let _ = slint::invoke_from_event_loop(move || with_app(|a| then(a, r)));
     });
@@ -3629,18 +3693,6 @@ fn main() -> anyhow::Result<()> {
     if fullscreen {
         ui.window().set_fullscreen(true);
     }
-    let shelves_model = Rc::new(VecModel::<Shelf>::default());
-    let grid_model = Rc::new(VecModel::<Card>::default());
-    let ep_model = Rc::new(VecModel::<Card>::default());
-    let season_model = Rc::new(VecModel::<Card>::default());
-    let search_model = Rc::new(VecModel::<Card>::default());
-    ui.set_search_results(ModelRc::from(search_model.clone()));
-    ui.set_shelves(ModelRc::from(shelves_model.clone()));
-    let show_rows_model = Rc::new(VecModel::<Shelf>::default());
-    ui.set_show_rows(ModelRc::from(show_rows_model.clone()));
-    ui.set_grid_items(ModelRc::from(grid_model.clone()));
-    ui.set_episodes(ModelRc::from(ep_model.clone()));
-    ui.set_seasons(ModelRc::from(season_model.clone()));
     ui.on_key(|k| {
         let mut handled = false;
         with_app(|a| {
@@ -3662,51 +3714,7 @@ fn main() -> anyhow::Result<()> {
     });
 
     let weak = ui.as_weak();
-    let cfg_sounds = (cfg.sounds, cfg.sound_volume);
-    let app = App {
-        ui: ui.clone_strong(),
-        api: Jellyfin::new(cfg),
-        epoch: 0,
-        stack: vec![],
-        page: Page::Home,
-        shelves: vec![],
-        shelf_cols: vec![],
-        focus_row: 0,
-        shelf_models: vec![],
-        shelves_model,
-        show_models: vec![],
-        settings_pick: 0,
-        show_rows_model,
-        grid_model,
-        grid_window: (usize::MAX, 0),
-        ep_model,
-        ep_window: (usize::MAX, 0),
-        season_model,
-        images: HashMap::new(),
-        inflight: HashMap::new(),
-        chooser: None,
-        playing: false,
-        fullscreen,
-        search_model,
-        search_seq: 0,
-        header_focus: None,
-        status_timer: slint::Timer::default(),
-        countdown_timer: slint::Timer::default(),
-        sounds: sound::Sounds::new(cfg_sounds.0, cfg_sounds.1),
-        nav_gen: 0,
-        hero_url: String::new(),
-        hero_shown: false,
-        hero_timer: slint::Timer::default(),
-        backdrops: HashMap::new(),
-        idle_timer: slint::Timer::default(),
-        login_return: None,
-        saver_gen: 0,
-        picker: None,
-        pin: None,
-        login_gen: 0,
-        saver: None,
-        saver_timer: slint::Timer::default(),
-    };
+    let app = new_app(&ui, cfg, fullscreen);
     APP.with(|a| *a.borrow_mut() = Some(app));
     with_app(|a| {
         a.apply_scale();
@@ -3738,6 +3746,174 @@ fn main() -> anyhow::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // ---- the real App, driven by key presses, on Slint's headless testing backend --------
+    // Nothing is fetched in tests (`spawn` has no runtime), so pages are set up directly.
+
+    fn acct(id: &str, name: &str) -> api::Account {
+        api::Account { user_id: id.into(), user_name: name.into(), token: format!("t-{id}"), ..Default::default() }
+    }
+
+    /// Signed in as "ck"; "gf" and a PIN-locked "kodi" (PIN 1234) are saved too.
+    fn cfg(profiles: bool) -> api::Config {
+        let mut c = api::Config { server: "http://test.invalid".into(), profiles, sounds: false, ..Default::default() };
+        let mut kodi = acct("kodi", "kodi");
+        kodi.pin = kodi.pin_hash("1234");
+        c.accounts = vec![kodi, acct("ck", "CK"), acct("gf", "Yeen")];
+        c.use_account(&c.accounts[1].clone());
+        c
+    }
+
+    fn app(c: api::Config) -> App {
+        thread_local!(static INIT: std::sync::Once = const { std::sync::Once::new() });
+        INIT.with(|o| o.call_once(i_slint_backend_testing::init_no_event_loop));
+        let ui = AppWindow::new().expect("window");
+        let mut a = new_app(&ui, c, false);
+        a.ui.set_page("home".into());
+        a.show_home(vec![ApiShelf { title: "Movies".into(), wide: false, items: vec![item("m1", false)] }]);
+        a
+    }
+
+    fn keys(a: &mut App, ks: &str) {
+        for k in ks.split_whitespace() {
+            a.key(k);
+        }
+    }
+
+    #[test]
+    fn profile_button_is_reachable_only_when_profiles_are_on() {
+        let mut a = app(cfg(false));
+        keys(&mut a, "up right right right right");
+        assert_eq!(a.header_focus, Some(2), "stops at Settings");
+        let mut a = app(cfg(true));
+        keys(&mut a, "up right right right right");
+        assert_eq!(a.header_focus, Some(3));
+        keys(&mut a, "ok");
+        assert_eq!(a.picker, Some(1), "picker opens on the current profile");
+        assert!(a.ui.get_profiles_open());
+    }
+
+    #[test]
+    fn switching_to_an_unlocked_profile_needs_no_pin() {
+        let mut a = app(cfg(true));
+        keys(&mut a, "up right right right ok right ok");
+        assert!(a.pin.is_none());
+        assert_eq!(a.api.cfg.user_id, "gf");
+        assert_eq!(a.api.cfg.token, "t-gf");
+        assert!(!a.ui.get_profiles_open());
+    }
+
+    #[test]
+    fn a_locked_profile_asks_for_its_pin() {
+        let mut a = app(cfg(true));
+        keys(&mut a, "up right right right ok left ok");
+        assert!(a.pin.is_some(), "PIN pad open");
+        assert_eq!(a.api.cfg.user_id, "ck", "not switched yet");
+        keys(&mut a, "char:1 char:2 char:3 char:5");
+        assert_eq!(a.api.cfg.user_id, "ck", "wrong PIN keeps the profile");
+        assert!(a.pin.is_some());
+        // 1 2 3 4 with the arrows
+        keys(&mut a, "up ok up up ok up up up ok up up up up ok");
+        assert_eq!(a.api.cfg.user_id, "kodi");
+        assert!(a.pin.is_none());
+    }
+
+    #[test]
+    fn back_cancels_the_pin_pad_and_the_picker() {
+        let mut a = app(cfg(true));
+        keys(&mut a, "up right right right ok left ok back");
+        assert!(a.pin.is_none());
+        assert_eq!(a.api.cfg.user_id, "ck");
+        keys(&mut a, "up right right right ok back");
+        assert!(a.picker.is_none());
+    }
+
+    #[test]
+    fn setting_a_pin_needs_it_twice() {
+        let mut a = app(cfg(true));
+        a.open_pin(PinMode::Set, String::new());
+        keys(&mut a, "char:4 char:4 char:4 char:4 char:5 char:5 char:5 char:5");
+        assert!(a.pin.is_some(), "different second PIN: start again");
+        keys(&mut a, "char:4 char:4 char:4 char:4 char:4 char:4 char:4 char:4");
+        assert!(a.pin.is_none());
+        let me = a.api.cfg.accounts.iter().find(|x| x.user_id == "ck").unwrap();
+        assert_eq!(me.pin, me.pin_hash("4444"));
+    }
+
+    #[test]
+    fn account_settings_show_user_and_pin_only_with_profiles() {
+        let a = app(cfg(false));
+        let ids: Vec<_> = a.settings_rows(3).iter().map(|r| r.0).collect();
+        assert!(!ids.contains(&SettingId::SwitchUser) && !ids.contains(&SettingId::Pin));
+        let a = app(cfg(true));
+        let ids: Vec<_> = a.settings_rows(3).iter().map(|r| r.0).collect();
+        assert!(ids.contains(&SettingId::SwitchUser) && ids.contains(&SettingId::Pin));
+    }
+
+    fn grid(a: &mut App, items: Vec<Item>, filter: &str) {
+        let (shown, f) = refilter(&items, filter);
+        a.page = Page::Grid {
+            title: "Movies".into(),
+            key: "lib".into(),
+            items: shown,
+            all: items,
+            filter: f,
+            focus: 0,
+            view: View::ALL[0],
+            sort: Sort::ALL[0],
+            letters: vec![],
+            zone: Zone::Items,
+            rows: vec![],
+            row: 0,
+        };
+    }
+
+    fn shown_ids(a: &App) -> Vec<String> {
+        match &a.page {
+            Page::Grid { items, .. } => items.iter().map(|i| i.id.clone()).collect(),
+            _ => vec![],
+        }
+    }
+
+    #[test]
+    fn unfavouriting_under_the_favourites_filter_removes_the_title() {
+        let mut a = app(cfg(false));
+        grid(&mut a, vec![item("a", true), item("b", true), item("c", false)], "favorites");
+        a.patch_item("a", |i| i.favorite = false);
+        assert_eq!(shown_ids(&a), ["b"]);
+        a.patch_item("c", |i| i.favorite = true);
+        let mut ids = shown_ids(&a);
+        ids.sort();
+        assert_eq!(ids, ["b", "c"]);
+    }
+
+    #[test]
+    fn ok_on_any_episode_opens_its_menu() {
+        let mut a = app(cfg(false));
+        let ep = Item { kind: "Episode".into(), ..item("e1", false) };
+        a.page = Page::Series {
+            series: Item { kind: "Series".into(), ..item("s", false) },
+            seasons: vec![],
+            season: 0,
+            eps: vec![ep],
+            ep: 0,
+            pane: 1,
+        };
+        keys(&mut a, "ok");
+        assert!(a.chooser.is_some(), "menu, not straight into playback");
+        assert!(!a.playing);
+    }
+
+    #[test]
+    fn menu_on_a_recommendation_acts_on_that_title() {
+        let mut a = app(cfg(false));
+        let extras = api::Extras { similar: vec![item("other", false)], ..Default::default() };
+        a.page =
+            Page::Detail { item: item("movie", false), focus: 0, extras: Rc::new(extras), zone: 2, cast: 0, sim: 0 };
+        assert_eq!(a.focused_item().map(|f| f.0.id), Some("other".into()));
+        a.page = Page::Detail { item: item("movie", false), focus: 0, extras: Rc::default(), zone: 1, cast: 0, sim: 0 };
+        assert!(a.focused_item().is_none(), "no title menu on a person");
+    }
 
     fn pad() -> PinPad {
         PinPad { mode: PinMode::Set, digits: String::new(), cur: 0 }

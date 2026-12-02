@@ -23,6 +23,9 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 rodio = { version = "0.23", default-features = false, features = ["playback"] }
 deunicode = "1.6.2"
 
+[dev-dependencies]
+i-slint-backend-testing = "=1.19.1"
+
 [build-dependencies]
 slint-build = "1.19"
 

@@ -34,6 +34,26 @@ cargo test
 
 CI runs the same checks on Linux (x86_64 and aarch64) and macOS.
 
+### Tests
+
+**A bug fix starts with a test that fails without the fix.** Two kinds of test cover most of
+the app:
+
+- **Plain functions** (track choice, filters, the PIN pad, conversion rules): call them
+  directly, like the tests at the bottom of `src/player.rs`.
+- **The app itself, driven by the remote**: tests at the bottom of `src/main.rs` build the
+  real `App` on Slint's headless testing backend and press keys, then check the page state:
+
+  ```rust
+  let mut a = app(cfg(true));                       // signed in, profiles on
+  keys(&mut a, "up right right right ok left ok");  // open "Who's watching?", pick kodi
+  assert!(a.pin.is_some());                         // its PIN is asked first
+  ```
+
+  Nothing is fetched in tests: `spawn` has no runtime there, so set up the page you need
+  (`show_home`, `Page::Grid { … }`) and call what a server reply would trigger (for example
+  `patch_item`) yourself. Tests never write the config file.
+
 ### Where things live
 
 | Path | What |

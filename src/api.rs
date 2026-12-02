@@ -271,6 +271,9 @@ impl Config {
         c
     }
     pub fn save(&self) -> Result<()> {
+        if cfg!(test) {
+            return Ok(()); // tests never touch the real config file
+        }
         let p = Self::path();
         std::fs::create_dir_all(p.parent().unwrap())?;
         let tmp = p.with_extension("tmp");

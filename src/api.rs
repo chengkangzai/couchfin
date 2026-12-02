@@ -50,6 +50,10 @@ pub struct Config {
     pub library_sorts: std::collections::BTreeMap<String, String>,
     /// How each library is shown ("grid", "list" or "showcase"), by library id. Chosen with
     /// the View buttons at the top of a library.
+    /// "Continue watching" cards removed on this TV: the next episode's id. Jellyfin has no way
+    /// to hide a Next Up episode, so this list is kept here; a card comes back when you watch on.
+    #[serde(default, rename = "hiddenNextUp", skip_serializing_if = "Vec::is_empty")]
+    pub hidden_next_up: Vec<String>,
     #[serde(default, rename = "libraryViews", skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub library_views: std::collections::BTreeMap<String, String>,
 }
@@ -230,6 +234,7 @@ pub struct Item {
     pub genres: Vec<String>,
     /// A landscape (16:9) picture for wide cards: the item's Thumb, else its backdrop.
     pub thumb: String,
+    pub favorite: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -553,6 +558,7 @@ impl Jellyfin {
             added: s(v, "DateCreated"),
             genres,
             thumb,
+            favorite: ud.get("IsFavorite").and_then(Value::as_bool).unwrap_or(false),
         }
     }
 
@@ -575,16 +581,22 @@ impl Jellyfin {
             ("sortOrder", "Descending"),
             ("limit", "60"),
         ];
-        let (resume, nextup, views, hist) = tokio::try_join!(
+        let (resume, nextup, views, hist, favs) = tokio::try_join!(
             self.get("/UserItems/Resume", &q_resume),
             self.get("/Shows/NextUp", &q_next),
             self.get("/UserViews", &q_views),
             self.get("/Items", &q_hist),
+            self.favourites(),
         )?;
         let mut shelves = vec![];
-        let cont = continue_watching(self.items(&resume, true), self.items(&nextup, true), &self.items(&hist, true));
+        let mut next = self.items(&nextup, true);
+        next.retain(|n| !self.cfg.hidden_next_up.contains(&n.id));
+        let cont = continue_watching(self.items(&resume, true), next, &self.items(&hist, true));
         if !cont.is_empty() {
-            shelves.push(Shelf { title: "Continue Watching".into(), wide: true, items: cont });
+            shelves.push(Shelf { title: CONTINUE.into(), wide: true, items: cont });
+        }
+        if !favs.is_empty() {
+            shelves.push(Shelf { title: FAVOURITES.into(), wide: false, items: favs });
         }
         let views_v = self.items(&views, true);
         // "Latest in <library>" shelves, fetched concurrently.
@@ -635,6 +647,27 @@ impl Jellyfin {
         Ok(shelves)
     }
 
+    /// Movies, shows and episodes marked as favourites, newest first.
+    pub async fn favourites(&self) -> Result<Vec<Item>> {
+        let uid = self.cfg.user_id.clone();
+        let d = self
+            .get(
+                "/Items",
+                &[
+                    ("userId", uid.as_str()),
+                    ("recursive", "true"),
+                    ("filters", "IsFavorite"),
+                    ("includeItemTypes", "Movie,Series,Episode,BoxSet"),
+                    ("sortBy", "DateCreated"),
+                    ("sortOrder", "Descending"),
+                    ("limit", "40"),
+                    ("fields", "Overview,Genres"),
+                ],
+            )
+            .await?;
+        Ok(self.items(&d, false))
+    }
+
     /// Everything this user has played, most recent first.
     pub async fn history(&self) -> Result<Vec<Item>> {
         let uid = self.cfg.user_id.clone();
@@ -652,7 +685,7 @@ impl Jellyfin {
                 ],
             )
             .await?;
-        Ok(self.items(&d, false).into_iter().filter(|i| !i.last_played.is_empty()).collect())
+        Ok(self.items(&d, false).into_iter().filter(|i| was_played(&i.last_played)).collect())
     }
 
     pub async fn library(&self, view: &Item) -> Result<Vec<Item>> {
@@ -731,6 +764,34 @@ impl Jellyfin {
             )
             .await?;
         Ok(self.items(&d, false))
+    }
+
+    pub async fn set_favorite(&self, id: &str, fav: bool) -> Result<()> {
+        let url = format!("{}/UserFavoriteItems/{id}?userId={}", self.server(), self.cfg.user_id);
+        let r = if fav { self.http.post(url) } else { self.http.delete(url) };
+        let st = r.header("Authorization", self.auth()).send().await?.status();
+        if !st.is_success() {
+            return Err(anyhow!("favourite: HTTP {st}"));
+        }
+        Ok(())
+    }
+
+    /// Changes this user's data for an item (resume point, last played date…). Fields left out
+    /// stay as they are.
+    pub async fn set_user_data(&self, id: &str, data: Value) -> Result<()> {
+        self.post(&format!("/UserItems/{id}/UserData?userId={}", self.cfg.user_id), data).await?;
+        Ok(())
+    }
+
+    /// Takes an item off "Continue watching": forgets where you stopped (the watched flag stays).
+    pub async fn clear_resume(&self, id: &str) -> Result<()> {
+        self.set_user_data(id, json!({ "PlaybackPositionTicks": 0 })).await
+    }
+
+    /// Takes an item off History while keeping it watched. Jellyfin can't clear the date, so it
+    /// is set to the earliest date there is, which Couchfin treats as "never".
+    pub async fn forget_played_date(&self, id: &str) -> Result<()> {
+        self.set_user_data(id, json!({ "LastPlayedDate": NEVER })).await
     }
 
     /// Marks an item watched or unwatched.
@@ -850,6 +911,16 @@ impl Jellyfin {
     }
 }
 
+pub const CONTINUE: &str = "Continue Watching";
+pub const FAVOURITES: &str = "Favourites";
+const NEVER: &str = "0001-01-01T00:00:00Z";
+
+/// A LastPlayedDate that means the item was played ("" and year 1 mean it wasn't, or that it
+/// was taken off History).
+pub fn was_played(date: &str) -> bool {
+    !date.is_empty() && !date.starts_with("0001-")
+}
+
 /// One "Continue Watching" row: episodes and movies in progress plus the next episode of each
 /// show, ordered by when you last watched that show, one card per show.
 pub fn continue_watching(resume: Vec<Item>, next_up: Vec<Item>, history: &[Item]) -> Vec<Item> {
@@ -857,7 +928,7 @@ pub fn continue_watching(resume: Vec<Item>, next_up: Vec<Item>, history: &[Item]
     // Jellyfin's timestamps vary in fractional precision, so compare instants, not strings
     let when = |t: &str| chrono::DateTime::parse_from_rfc3339(t).map(|d| d.timestamp_micros()).unwrap_or(i64::MIN);
     let mut show_last: HashMap<&str, i64> = HashMap::new();
-    for h in history.iter().filter(|h| !h.last_played.is_empty()) {
+    for h in history.iter().filter(|h| was_played(&h.last_played)) {
         let key = if h.series_id.is_empty() { h.id.as_str() } else { h.series_id.as_str() };
         let t = when(&h.last_played);
         let e = show_last.entry(key).or_insert(t);

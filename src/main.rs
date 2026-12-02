@@ -356,6 +356,7 @@ enum Page {
 enum DetailAction {
     Play { resume: bool },
     SetPlayed(bool),
+    Favorite(bool),
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -385,6 +386,7 @@ enum ImgSlot {
 
 struct Chooser {
     item: Item,
+    from: From,
     options: Vec<(String, ChooserAction)>,
     focus: usize,
     /// Seconds left before the next episode starts by itself (None = no countdown).
@@ -396,9 +398,24 @@ const AUTOPLAY_SECS: u32 = 10;
 
 #[derive(Clone)]
 enum ChooserAction {
-    Play { resume: bool },
+    Play {
+        resume: bool,
+    },
     OpenSeries(String),
+    /// the title's own page (a show's seasons, a movie's details)
+    Open,
+    Favorite(bool),
+    SetPlayed(bool),
+    RemoveContinue,
+    RemoveHistory,
     Close,
+}
+
+/// Which row a title's menu was opened from: decides the "Remove from …" choices.
+#[derive(Clone, Copy, Default)]
+struct From {
+    continue_row: bool,
+    history: bool,
 }
 
 struct App {
@@ -501,6 +518,7 @@ impl App {
             progress: it.progress,
             played: it.played,
             unplayed: it.unplayed,
+            favorite: it.favorite,
             pos: pos as i32,
         }
     }
@@ -1196,6 +1214,11 @@ impl App {
         } else {
             ("Mark watched".into(), DetailAction::SetPlayed(true))
         });
+        o.push(if it.favorite {
+            ("♥ Favourite".into(), DetailAction::Favorite(false))
+        } else {
+            ("♡ Favourite".into(), DetailAction::Favorite(true))
+        });
         o
     }
 
@@ -1231,6 +1254,7 @@ impl App {
                 let it = item.clone();
                 match opts[(*focus).min(opts.len() - 1)].1 {
                     DetailAction::Play { resume } => self.play(it, resume),
+                    DetailAction::Favorite(fav) => self.set_favorite(it, fav),
                     DetailAction::SetPlayed(played) => {
                         let (api, id) = (self.api.clone(), it.id.clone());
                         spawn(
@@ -2049,19 +2073,91 @@ impl App {
     }
 
     // ---------------------------------------------------------------- chooser
+    /// OK on an episode: what to do with it.
     fn open_chooser(&mut self, it: Item) {
-        let mut options = vec![];
-        if it.progress > 0.01 && it.progress < 0.95 && it.runtime_min > 0 {
-            let at = it.progress as f64 * it.runtime_min as f64 * 60.0;
-            options.push((format!("Resume {}", fmt_time(at)), ChooserAction::Play { resume: true }));
-            options.push(("Start over".into(), ChooserAction::Play { resume: false }));
-        } else {
-            options.push(("Play".into(), ChooserAction::Play { resume: false }));
+        let from = self.focused_item().map(|f| f.1).unwrap_or_default();
+        self.open_menu(it, from);
+    }
+
+    /// The choices for one title, in the order they are shown.
+    fn menu_options(&self, it: &Item, from: From) -> Vec<(String, ChooserAction)> {
+        let mut o = vec![];
+        let playable = matches!(it.kind.as_str(), "Episode" | "Movie" | "Video" | "MusicVideo");
+        if playable {
+            if it.progress > 0.01 && it.progress < 0.95 && it.runtime_min > 0 {
+                let at = it.progress as f64 * it.runtime_min as f64 * 60.0;
+                o.push((format!("Resume {}", fmt_time(at)), ChooserAction::Play { resume: true }));
+                o.push(("Start over".into(), ChooserAction::Play { resume: false }));
+            } else {
+                o.push(("Play".into(), ChooserAction::Play { resume: false }));
+            }
+        }
+        match it.kind.as_str() {
+            "Series" if !matches!(self.page, Page::Series { .. }) => o.push(("Open show".into(), ChooserAction::Open)),
+            "Movie" | "Video" if !matches!(self.page, Page::Detail { .. }) => {
+                o.push(("Details".into(), ChooserAction::Open))
+            }
+            "BoxSet" => o.push(("Open".into(), ChooserAction::Open)),
+            _ => {}
         }
         if it.kind == "Episode" && !matches!(self.page, Page::Series { .. }) && !it.series_id.is_empty() {
-            options.push(("Go to series".into(), ChooserAction::OpenSeries(it.series_id.clone())));
+            o.push(("Go to series".into(), ChooserAction::OpenSeries(it.series_id.clone())));
         }
-        options.push(("Back".into(), ChooserAction::Close));
+        o.push(if it.favorite {
+            ("♥  Remove from Favourites".into(), ChooserAction::Favorite(false))
+        } else {
+            ("♡  Add to Favourites".into(), ChooserAction::Favorite(true))
+        });
+        if playable || it.kind == "Series" || it.kind == "Season" {
+            let watched = it.played && (it.kind != "Series" || it.unplayed == 0);
+            o.push(if watched {
+                ("Mark unwatched".into(), ChooserAction::SetPlayed(false))
+            } else {
+                ("Mark watched".into(), ChooserAction::SetPlayed(true))
+            });
+        }
+        if from.continue_row {
+            o.push(("Remove from Continue Watching".into(), ChooserAction::RemoveContinue));
+        }
+        if from.history {
+            o.push(("Remove from History".into(), ChooserAction::RemoveHistory));
+        }
+        o.push(("Close".into(), ChooserAction::Close));
+        o
+    }
+
+    /// The title under the remote's focus, and the row it sits in.
+    fn focused_item(&self) -> Option<(Item, From)> {
+        match &self.page {
+            Page::Home if self.header_focus.is_none() => {
+                let s = self.shelves.get(self.focus_row)?;
+                let it = s.items.get(*self.shelf_cols.get(self.focus_row)?)?.clone();
+                Some((it, From { continue_row: s.title == api::CONTINUE, history: false }))
+            }
+            Page::Grid { items, focus, zone: Zone::Items, key, .. } => {
+                Some((items.get(*focus)?.clone(), From { continue_row: false, history: key == "history" }))
+            }
+            Page::Search { results, area: 1, res, .. } => Some((results.get(*res)?.clone(), From::default())),
+            Page::Series { series, pane: 0, .. } => Some((series.clone(), From::default())),
+            Page::Series { eps, ep, pane: 1, .. } => Some((eps.get(*ep)?.clone(), From::default())),
+            Page::Detail { item, .. } => Some((item.clone(), From::default())),
+            _ => None,
+        }
+    }
+
+    /// The Menu key: choices for the focused title.
+    fn open_focused_menu(&mut self) -> bool {
+        match self.focused_item() {
+            Some((it, from)) if !matches!(it.kind.as_str(), "App" | "CollectionFolder" | "UserView" | "Folder") => {
+                self.open_menu(it, from);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    fn open_menu(&mut self, it: Item, from: From) {
+        let options = self.menu_options(&it, from);
         let card = self.card(&it, 0);
         self.ui.set_chooser_card(card);
         self.ui.set_chooser_overview(it.overview.clone().into());
@@ -2071,7 +2167,7 @@ impl App {
         self.ui.set_chooser_focus(0);
         self.ui.set_chooser_open(true);
         self.want_image(&it.image, ImgSlot::Chooser, 0);
-        self.chooser = Some(Chooser { item: it, options, focus: 0, countdown: None });
+        self.chooser = Some(Chooser { item: it, from, options, focus: 0, countdown: None });
     }
 
     /// After an episode ends: show the next one and play it after a countdown.
@@ -2131,17 +2227,27 @@ impl App {
         }
         let Some(ch) = self.chooser.as_mut() else { return false };
         match k {
-            "left" if ch.focus > 0 => ch.focus -= 1,
-            "right" if ch.focus + 1 < ch.options.len() => ch.focus += 1,
-            "back" => {
+            "up" | "left" if ch.focus > 0 => ch.focus -= 1,
+            "down" | "right" if ch.focus + 1 < ch.options.len() => ch.focus += 1,
+            "back" | "menu" | "info" => {
                 self.close_chooser();
                 return true;
             }
             "ok" => {
                 let action = ch.options[ch.focus].1.clone();
                 let item = ch.item.clone();
+                let from = ch.from;
                 self.close_chooser();
                 match action {
+                    ChooserAction::Open => match item.kind.as_str() {
+                        "Series" => self.open_series(item, None),
+                        "BoxSet" => self.open_grid(item),
+                        _ => self.open_detail(item),
+                    },
+                    ChooserAction::Favorite(fav) => self.set_favorite(item, fav),
+                    ChooserAction::SetPlayed(played) => self.set_watched(item, played),
+                    ChooserAction::RemoveContinue => self.remove_from_continue(item),
+                    ChooserAction::RemoveHistory => self.remove_from_history(item, from),
                     ChooserAction::Play { resume } => self.play(item, resume),
                     ChooserAction::OpenSeries(id) => {
                         let (api, nav) = (self.api.clone(), self.nav_gen);
@@ -2159,6 +2265,150 @@ impl App {
         }
         self.ui.set_chooser_focus(ch.focus as i32);
         true
+    }
+
+    /// Applies `f` to every copy of the title on the current page (and the page under it), so
+    /// badges update without reloading the page.
+    fn patch_item(&mut self, id: &str, f: impl Fn(&mut Item)) {
+        let fix = |items: &mut Vec<Item>| items.iter_mut().filter(|i| i.id == id).for_each(&f);
+        for page in std::iter::once(&mut self.page).chain(self.stack.iter_mut()) {
+            match page {
+                Page::Grid { items, .. } => fix(items),
+                Page::Search { results, .. } => fix(results),
+                Page::Series { series, eps, .. } => {
+                    fix(eps);
+                    if series.id == id {
+                        f(series);
+                    }
+                }
+                Page::Detail { item, .. } if item.id == id => f(item),
+                _ => {}
+            }
+        }
+        for s in &mut self.shelves {
+            fix(&mut s.items);
+        }
+        self.redraw();
+    }
+
+    /// Draws the current page again from its state (after a title changed).
+    fn redraw(&mut self) {
+        match &self.page {
+            Page::Home => {
+                let rows: Vec<(usize, Vec<Card>)> = self
+                    .shelves
+                    .iter()
+                    .enumerate()
+                    .map(|(r, s)| (r, s.items.iter().enumerate().map(|(i, it)| self.card(it, i)).collect()))
+                    .collect();
+                for (r, cards) in rows {
+                    if let Some(m) = self.shelf_models.get(r) {
+                        for (i, mut c) in cards.into_iter().enumerate() {
+                            if let Some(old) = m.row_data(i) {
+                                c.img = old.img;
+                                c.has_img = old.has_img;
+                            }
+                            m.set_row_data(i, c);
+                        }
+                    }
+                }
+            }
+            Page::Grid { .. } => self.render_grid(),
+            Page::Search { .. } => self.render_search(),
+            Page::Series { .. } => {
+                if let Page::Series { ep, .. } = &self.page {
+                    let f = *ep;
+                    self.ep_window = (usize::MAX, 0);
+                    self.update_eps(f);
+                }
+            }
+            Page::Detail { .. } => self.render_detail(),
+            Page::Settings { .. } => {}
+        }
+    }
+
+    fn set_favorite(&mut self, it: Item, fav: bool) {
+        let (api, id) = (self.api.clone(), it.id.clone());
+        spawn(async move { api.set_favorite(&id, fav).await }, move |app, r| match r {
+            Ok(()) => {
+                app.patch_item(&it.id, |i| i.favorite = fav);
+                app.status(if fav { "Added to Favourites" } else { "Removed from Favourites" });
+                if matches!(app.page, Page::Home) {
+                    app.load_home(); // the Favourites row changes
+                }
+            }
+            Err(e) => app.status(format!("Couldn't update: {e:#}")),
+        });
+    }
+
+    fn set_watched(&mut self, it: Item, played: bool) {
+        let (api, id) = (self.api.clone(), it.id.clone());
+        spawn(async move { api.set_played(&id, played).await }, move |app, r| match r {
+            Ok(()) => {
+                app.patch_item(&it.id, |i| {
+                    i.played = played;
+                    i.progress = 0.0;
+                    if played {
+                        i.unplayed = 0;
+                    }
+                });
+                app.status(if played { "Marked as watched" } else { "Marked as unwatched" });
+                app.refresh_current();
+            }
+            Err(e) => app.status(format!("Couldn't update: {e:#}")),
+        });
+    }
+
+    /// Takes a card off Continue Watching. Something half-watched forgets its resume point (on
+    /// the server, so every device agrees); a show's next episode is hidden on this TV, because
+    /// Jellyfin can't hide Next Up episodes.
+    fn remove_from_continue(&mut self, it: Item) {
+        if it.progress > 0.0 {
+            let (api, id) = (self.api.clone(), it.id.clone());
+            spawn(async move { api.clear_resume(&id).await }, |app, r| match r {
+                Ok(()) => {
+                    app.status("Removed from Continue Watching");
+                    app.load_home();
+                }
+                Err(e) => app.status(format!("Couldn't update: {e:#}")),
+            });
+        } else {
+            let hidden = &mut self.api.cfg.hidden_next_up;
+            hidden.push(it.id.clone());
+            // keep the list short: old entries are episodes you have long moved past
+            if hidden.len() > 200 {
+                hidden.remove(0);
+            }
+            self.save_cfg();
+            self.status("Removed from Continue Watching");
+            self.load_home();
+        }
+    }
+
+    /// Takes a title off History; it stays marked as watched.
+    fn remove_from_history(&mut self, it: Item, from: From) {
+        let (api, id) = (self.api.clone(), it.id.clone());
+        spawn(async move { api.forget_played_date(&id).await }, move |app, r| match r {
+            Ok(()) => {
+                app.status("Removed from History");
+                if !from.history {
+                    return;
+                }
+                if let Page::Grid { items, focus, rows, key, .. } = &mut app.page
+                    && key == "history"
+                {
+                    items.retain(|i| i.id != it.id);
+                    *focus = (*focus).min(items.len().saturating_sub(1));
+                    rows.clear(); // Showcase rows are rebuilt from the new list
+                    if items.is_empty() {
+                        app.back();
+                        return;
+                    }
+                    app.render_grid();
+                }
+            }
+            Err(e) => app.status(format!("Couldn't update: {e:#}")),
+        });
     }
 
     fn close_chooser(&mut self) {
@@ -2287,6 +2537,9 @@ impl App {
             self.ui.set_page("home".into());
             self.load_home();
             return true;
+        }
+        if matches!(k, "menu" | "info") {
+            return self.open_focused_menu();
         }
         if matches!(self.page, Page::Search { .. }) {
             return self.search_key(k);

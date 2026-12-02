@@ -41,6 +41,16 @@ fn set_scale(s: f32) {
 /// Settings → Display → Screensaver: (label, minutes; 0 = off).
 const SAVER_MINS: [(&str, u32); 5] =
     [("Off", 0), ("After 5 minutes", 5), ("After 10 minutes", 10), ("After 20 minutes", 20), ("After 30 minutes", 30)];
+/// Settings → Playback → Second subtitle: (language, label). More languages, or an ordered
+/// list, can be set as `secondarySubtitlePrefs` in config.json.
+const SECOND_SUBS: [(&str, &str); 6] = [
+    ("", "Off"),
+    ("ja", "Japanese on top"),
+    ("zh", "Chinese on top"),
+    ("en", "English on top"),
+    ("ko", "Korean on top"),
+    ("es", "Spanish on top"),
+];
 /// Settings → Playback → Server conversion: (config value, label).
 const CONVERSIONS: [(&str, &str); 3] = [("auto", "Automatic"), ("always", "Always"), ("never", "Never")];
 const SIZES: [(&str, f32); 3] = [("Standard", 1.0), ("Large", 1.2), ("Extra large", 1.4)];
@@ -417,6 +427,7 @@ enum DetailAction {
 enum SettingId {
     Key(u8),
     Conversion,
+    SecondSub,
     Screensaver,
     SwitchUser,
     Size,
@@ -1483,6 +1494,16 @@ impl App {
                     "\"Show controls\" opens a bar with play/pause, seek, subtitles, audio and next episode.",
                 ),
                 (
+                    SettingId::SecondSub,
+                    "Second subtitle",
+                    SECOND_SUBS
+                        .iter()
+                        .find(|m| c.secondary_subtitle_prefs.first().map(String::as_str).unwrap_or("") == m.0)
+                        .map_or("Custom", |m| m.1)
+                        .into(),
+                    "Shows a second subtitle at the top of the picture, over your usual one. Change it while watching with the Aa button.",
+                ),
+                (
                     SettingId::Conversion,
                     "Server conversion",
                     CONVERSIONS.iter().find(|m| m.0 == c.server_conversion).map_or("Automatic", |m| m.1).into(),
@@ -1624,6 +1645,13 @@ impl App {
             SettingId::Screensaver => (
                 SAVER_MINS.iter().map(|m| m.0.to_string()).collect(),
                 SAVER_MINS.iter().position(|m| m.1 == c.screensaver_min).unwrap_or(0),
+            ),
+            SettingId::SecondSub => (
+                SECOND_SUBS.iter().map(|m| m.1.to_string()).collect(),
+                SECOND_SUBS
+                    .iter()
+                    .position(|m| c.secondary_subtitle_prefs.first().map(String::as_str).unwrap_or("") == m.0)
+                    .unwrap_or(0),
             ),
             SettingId::Conversion => (
                 CONVERSIONS.iter().map(|m| m.1.to_string()).collect(),
@@ -1769,6 +1797,10 @@ impl App {
             SettingId::Volume => cfg.sound_volume = VOLUMES[i.min(VOLUMES.len() - 1)].1,
             SettingId::Size => cfg.ui_scale = SIZES[i.min(SIZES.len() - 1)].1,
             SettingId::Conversion => cfg.server_conversion = CONVERSIONS[i.min(CONVERSIONS.len() - 1)].0.into(),
+            SettingId::SecondSub => {
+                let code = SECOND_SUBS[i.min(SECOND_SUBS.len() - 1)].0;
+                cfg.secondary_subtitle_prefs = if code.is_empty() { vec![] } else { vec![code.into()] };
+            }
             SettingId::Screensaver => cfg.screensaver_min = SAVER_MINS[i.min(SAVER_MINS.len() - 1)].1,
             _ => {}
         }

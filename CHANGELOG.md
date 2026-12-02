@@ -30,6 +30,9 @@ All notable changes are listed here. The format follows
   stop watching
 - Screensaver: backdrops of random titles with the clock (Settings → Display; off, or after
   5–30 minutes; 10 by default)
+- Second subtitle: Settings → Playback → Second subtitle shows another language at the top of
+  the picture (for example Japanese over Chinese); off by default. Change it while watching
+  in the Aa panel (Top line). `secondarySubtitlePrefs` in config.json takes an ordered list
 - Switch user: every sign-in is remembered (each as its own device, so they stay signed in);
   Settings → Account → User switches between them or adds one with Quick Connect
 

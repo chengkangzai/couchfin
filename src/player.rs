@@ -601,36 +601,56 @@ async fn thumb(
     Ok(path.display().to_string())
 }
 
+/// The subtitle track that best matches `prefs` (score, mpv track id), never `skip`.
+fn best_sub(subs: &[&Value], ext: &[(String, &SubTrack)], prefs: &[String], skip: Option<i64>) -> Option<(i32, i64)> {
+    let mut best: Option<(i32, i64)> = None;
+    for t in subs {
+        let id = t["id"].as_i64().unwrap_or(0);
+        if Some(id) == skip {
+            continue;
+        }
+        let title = t["title"].as_str().unwrap_or("");
+        // external tracks are recognised by the URL we added, never by title (an embedded
+        // track can have the same title as a sidecar)
+        let external = t["external"].as_bool().unwrap_or(false);
+        let sidecar = if external {
+            let file = t["external-filename"].as_str().unwrap_or("");
+            ext.iter().find(|(_, s)| s.url == file).map(|(_, s)| *s)
+        } else {
+            None
+        };
+        let score = match sidecar {
+            Some(s) => sub_score(prefs, &s.title, &s.lang, &s.path),
+            None => sub_score(prefs, title, t["lang"].as_str().unwrap_or(""), ""),
+        };
+        if score > 0 && best.is_none_or(|(b, _)| score > b) {
+            best = Some((score, id));
+        }
+    }
+    best
+}
+
 async fn choose_tracks(ipc: &mut Ipc, tracks: &[Value], ext: &[(String, &SubTrack)], p: &Playback) {
     let subs: Vec<&Value> = tracks.iter().filter(|t| t["type"] == "sub").collect();
     if p.subtitle_mode == "None" {
         ipc.cmd(json!(["set_property", "sid", "no"])).await;
     } else {
-        let mut best: Option<(i32, i64)> = None;
-        for t in &subs {
-            let id = t["id"].as_i64().unwrap_or(0);
-            let title = t["title"].as_str().unwrap_or("");
-            // external tracks are recognised by the URL we added, never by title (an embedded
-            // track can have the same title as a sidecar)
-            let external = t["external"].as_bool().unwrap_or(false);
-            let sidecar = if external {
-                let file = t["external-filename"].as_str().unwrap_or("");
-                ext.iter().find(|(_, s)| s.url == file).map(|(_, s)| *s)
-            } else {
-                None
-            };
-            let score = match sidecar {
-                Some(s) => sub_score(&p.subtitle_prefs, &s.title, &s.lang, &s.path),
-                None => sub_score(&p.subtitle_prefs, title, t["lang"].as_str().unwrap_or(""), ""),
-            };
-            if score > 0 && best.is_none_or(|(b, _)| score > b) {
-                best = Some((score, id));
-            }
-        }
+        let best = best_sub(&subs, ext, &p.subtitle_prefs, None);
         eprintln!("[player] subtitle pick: {best:?} from {} sub tracks", subs.len());
         // No match: leave mpv's own choice (the file's default/forced flags) alone.
         if let Some((_, id)) = best {
             ipc.cmd(json!(["set_property", "sid", id])).await;
+        }
+        // a second subtitle on top (Settings → Playback → Second subtitle), never the same track
+        if !p.secondary_prefs.is_empty() {
+            let primary = best.map(|b| b.1).or_else(|| {
+                subs.iter().find(|t| t["selected"].as_bool().unwrap_or(false)).and_then(|t| t["id"].as_i64())
+            });
+            let top = best_sub(&subs, ext, &p.secondary_prefs, primary);
+            eprintln!("[player] second subtitle pick: {top:?}");
+            if let Some((_, id)) = top {
+                ipc.cmd(json!(["set_property", "secondary-sid", id])).await;
+            }
         }
     }
     for want in &p.audio_prefs {
@@ -659,6 +679,17 @@ mod tests {
         p.video_codec = codec.into();
         p.height = height;
         p
+    }
+
+    #[test]
+    fn second_subtitle_never_reuses_the_first() {
+        let t = |id: i64, lang: &str| json!({ "id": id, "type": "sub", "lang": lang, "title": "" });
+        let (zh, ja) = (t(1, "chi"), t(2, "jpn"));
+        let subs = vec![&zh, &ja];
+        assert_eq!(best_sub(&subs, &[], &prefs(&["zh"]), None).map(|b| b.1), Some(1));
+        assert_eq!(best_sub(&subs, &[], &prefs(&["ja"]), Some(1)).map(|b| b.1), Some(2));
+        // only Japanese is wanted on top, and it is already the bottom line: no top line
+        assert_eq!(best_sub(&subs, &[], &prefs(&["ja"]), Some(2)), None);
     }
 
     #[test]

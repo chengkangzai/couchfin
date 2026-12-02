@@ -27,6 +27,10 @@ pub struct Config {
     /// Empty = use the Jellyfin user's "preferred subtitle language" setting.
     #[serde(default, rename = "subtitlePrefs", skip_serializing_if = "Vec::is_empty")]
     pub subtitle_prefs: Vec<String>,
+    /// A second subtitle shown at the top of the picture (for example Japanese over Chinese),
+    /// in order of preference; empty = only one subtitle.
+    #[serde(default, rename = "secondarySubtitlePrefs", skip_serializing_if = "Vec::is_empty")]
+    pub secondary_subtitle_prefs: Vec<String>,
     /// Ordered audio language preferences. Empty = the Jellyfin user's audio language setting.
     #[serde(default, rename = "audioPrefs", skip_serializing_if = "Vec::is_empty")]
     pub audio_prefs: Vec<String>,
@@ -360,6 +364,8 @@ pub struct Playback {
     pub video_codec: String,
     pub bit_depth: i64,
     pub subtitle_prefs: Vec<String>,
+    /// the top subtitle's preferences (empty = none)
+    pub secondary_prefs: Vec<String>,
     pub audio_prefs: Vec<String>,
     /// Jellyfin user setting: "Default", "Always", "OnlyForced", "None", "Smart".
     pub subtitle_mode: String,
@@ -414,6 +420,7 @@ impl Playback {
             video_codec: "h264".into(),
             bit_depth: 8,
             subtitle_prefs: vec![],
+            secondary_prefs: vec![],
             audio_prefs: vec![],
             subtitle_mode: "None".into(),
             web: true,
@@ -1162,6 +1169,7 @@ impl Jellyfin {
             } else {
                 self.cfg.subtitle_prefs.clone()
             },
+            secondary_prefs: self.cfg.secondary_subtitle_prefs.clone(),
             audio_prefs: if self.cfg.audio_prefs.is_empty() { user_audio } else { self.cfg.audio_prefs.clone() },
             web: false,
             subtitle_mode,

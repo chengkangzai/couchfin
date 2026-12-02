@@ -204,7 +204,30 @@ local SUB_ROWS = {
     { id = "size", label = "Size" },
     { id = "pos", label = "Height" },
     { id = "delay", label = "Timing" },
+    { id = "top", label = "Top line" },
 }
+
+-- a subtitle track's name for the panel
+local function track_name(id)
+    for _, t in ipairs(mp.get_property_native("track-list") or {}) do
+        if t.type == "sub" and t.id == id then
+            local name = t.title or t.lang or ("Track " .. id)
+            if t.title and t.lang and not t.title:find(t.lang, 1, true) then name = t.title end
+            return name
+        end
+    end
+    return "Off"
+end
+
+-- the top subtitle's choices: Off, then every track except the one at the bottom
+local function top_choices()
+    local list = { "no" }
+    local main = mp.get_property_number("sid")
+    for _, t in ipairs(mp.get_property_native("track-list") or {}) do
+        if t.type == "sub" and t.id ~= main then list[#list + 1] = t.id end
+    end
+    return list
+end
 
 local function sub_value(id)
     if id == "size" then
@@ -213,6 +236,21 @@ local function sub_value(id)
         local p = mp.get_property_number("sub-pos", 100)
         if p >= 100 then return "Bottom" end
         return string.format("%d higher", 100 - p)
+    elseif id == "top" then
+        local sid = mp.get_property_number("secondary-sid")
+        if not sid then return "Off" end
+        local name = track_name(sid)
+        -- titles can be any script; cut by characters, not bytes
+        local n, cut = 0, #name
+        for pos = 1, #name do
+            local byte = name:byte(pos)
+            if byte < 0x80 or byte >= 0xC0 then -- the first byte of a character
+                n = n + 1
+                if n > 18 then cut = pos - 1 break end
+            end
+        end
+        if cut < #name then name = name:sub(1, cut) .. "…" end
+        return esc(name)
     else
         local d = mp.get_property_number("sub-delay", 0)
         if math.abs(d) < 0.05 then return "In sync" end
@@ -297,7 +335,7 @@ local function render()
 
     -- subtitle size & timing panel, above the bar on the right
     if zone == "subs" then
-        local px0, py0, pw = W - 96 - 620, 330, 620
+        local px0, py0, pw = W - 96 - 680, 240, 680
         local rh = 92
         box(a, px0, py0, px0 + pw, py0 + 90 + #SUB_ROWS * rh, 22, "221B16", "08")
         text(a, px0 + 36, py0 + 48, 4, 34, TEXT, "Subtitles", true)
@@ -443,11 +481,18 @@ local function change_sub(dir)
     elseif id == "pos" then
         local v = mp.get_property_number("sub-pos", 100) - dir * 5
         mp.set_property_number("sub-pos", math.min(math.max(v, 50), 100))
+    elseif id == "top" then
+        local list = top_choices()
+        local cur = mp.get_property_number("secondary-sid") or "no"
+        local i = 1
+        for k, v in ipairs(list) do if v == cur then i = k end end
+        i = (i - 1 + dir) % #list + 1
+        mp.set_property("secondary-sid", tostring(list[i]))
     else
         mp.set_property_number("sub-delay", mp.get_property_number("sub-delay", 0) + dir * 0.1)
     end
     sound("move")
-    if id ~= "delay" then
+    if id == "size" or id == "pos" then
         mp.commandv("script-message", "couchfin-sub-style",
             string.format("%.2f", mp.get_property_number("sub-scale", 1)),
             tostring(math.floor(mp.get_property_number("sub-pos", 100))))

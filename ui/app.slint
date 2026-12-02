@@ -420,6 +420,10 @@ export component AppWindow inherits Window {
     in property <[string]> grid-letters;     // A–Z rail
     in property <int> grid-letter;           // rail letter of the focused item
     in property <string> search-title: "Search";
+    in property <int> grid-menu: -1;         // open dropdown: 1 Sort, 2 View
+    in property <[string]> grid-menu-items;
+    in property <int> grid-menu-sel;         // highlighted option
+    in property <int> grid-menu-cur;         // current choice (ticked)
     in property <int> show-cols: 7;
     in property <length> grid-poster-w: 168px;
     in property <length> home-poster-w: 168px;
@@ -634,7 +638,7 @@ export component AppWindow inherits Window {
         color: Theme.text;
         font-size: 24px * Theme.scale;
         font-weight: 700;
-        width: parent.width - 2 * Theme.margin - (root.page == "grid" ? 212px + 4 * (96px * Theme.scale + 8px) + (root.grid-sort == "" ? 0px : 196px * Theme.scale + 8px) : root.page == "home" ? 1000px : 200px);
+        width: parent.width - 2 * Theme.margin - (root.page == "grid" ? 212px + 16px + 276px * Theme.scale + (root.grid-sort == "" ? 0px : 210px * Theme.scale + 8px) : root.page == "home" ? 1000px : 200px);
         overflow: elide;
     }
     Text {
@@ -967,34 +971,78 @@ export component AppWindow inherits Window {
         color: Theme.dim;
         font-size: 14px * Theme.scale;
     }
-    // Header buttons: Up from the first row reaches them, Left / Right move, OK chooses
-    if root.page == "grid": HorizontalLayout {
-        property <length> chip: 96px * Theme.scale;
-        property <length> sort-w: root.grid-sort == "" ? 0px : 196px * Theme.scale;
-        x: parent.width - Theme.margin - 200px - 12px - self.width;
-        y: 16px;
-        height: 36px * Theme.scale;
-        width: 4 * chip + sort-w + (root.grid-sort == "" ? 3 : 4) * 8px;
-        spacing: 8px;
+    // Header: Search, then Sort ▾ and View ▾ dropdowns. Up from the first row reaches them,
+    // Left / Right move, OK opens; in a dropdown Up / Down choose and OK picks.
+    if root.page == "grid": Rectangle {
+        property <length> gap: 8px;
+        property <length> search-w: 104px * Theme.scale;
+        property <length> sort-w: root.grid-sort == "" ? 0px : 210px * Theme.scale;
+        property <length> view-w: 172px * Theme.scale;
+        property <length> right: root.width - Theme.margin - 200px - 12px;
+        property <length> view-x: right - view-w;
+        property <length> sort-x: view-x - (root.grid-sort == "" ? 0px : gap + sort-w);
+        property <length> search-x: sort-x - gap - search-w;
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
         for b[i] in [
-            { label: "Search", w: chip, on: false, show: true },
-            { label: "Sort: " + root.grid-sort, w: sort-w, on: false, show: root.grid-sort != "" },
-            { label: "Grid", w: chip, on: root.grid-view == "grid", show: true },
-            { label: "List", w: chip, on: root.grid-view == "list", show: true },
-            { label: "Showcase", w: chip, on: root.grid-view == "showcase", show: true },
+            { label: "Search", x: search-x, w: search-w, show: true },
+            { label: "Sort: " + root.grid-sort + "  ▾", x: sort-x, w: sort-w, show: root.grid-sort != "" },
+            { label: "View: " + (root.grid-view == "grid" ? "Grid" : root.grid-view == "list" ? "List" : "Showcase") + "  ▾", x: view-x, w: view-w, show: true },
         ]: Rectangle {
             property <bool> lit: root.grid-zone == "bar" && root.grid-chip == i;
             visible: b.show;
-            width: b.show ? b.w : 0px;
+            x: b.x;
+            y: 16px;
+            width: b.w;
+            height: 36px * Theme.scale;
             border-radius: 18px * Theme.scale;
-            background: lit ? Theme.accent : b.on ? #2d3743 : #161b22c0;
+            background: lit ? Theme.accent : #161b22d0;
             Text {
                 text: b.label;
-                color: lit || b.on ? white : Theme.dim;
+                color: lit ? white : #c9d1d9;
                 font-size: 15px * Theme.scale;
-                font-weight: lit || b.on ? 700 : 400;
+                font-weight: lit ? 700 : 400;
                 horizontal-alignment: center;
                 vertical-alignment: center;
+            }
+        }
+        // the open dropdown, under its button
+        if root.grid-menu >= 0: Rectangle {
+            property <length> opt-h: 44px * Theme.scale;
+            x: root.grid-menu == 1 ? sort-x : view-x;
+            y: 16px + 36px * Theme.scale + 8px;
+            width: max(root.grid-menu == 1 ? sort-w : view-w, 190px * Theme.scale);
+            height: root.grid-menu-items.length * opt-h + 12px;
+            border-radius: 14px;
+            background: #1c2330;
+            border-width: 1px;
+            border-color: #30363d;
+            drop-shadow-blur: 24px;
+            drop-shadow-color: #000000a0;
+            for o[j] in root.grid-menu-items: Rectangle {
+                x: 6px;
+                y: 6px + j * parent.opt-h;
+                width: parent.width - 12px;
+                height: parent.opt-h;
+                border-radius: 10px;
+                background: j == root.grid-menu-sel ? Theme.accent : transparent;
+                Text {
+                    x: 14px;
+                    text: o;
+                    color: j == root.grid-menu-sel ? white : Theme.text;
+                    font-size: 17px * Theme.scale;
+                    font-weight: j == root.grid-menu-cur ? 700 : 400;
+                    vertical-alignment: center;
+                }
+                if j == root.grid-menu-cur: Text {
+                    x: parent.width - 34px;
+                    text: "✓";
+                    color: j == root.grid-menu-sel ? white : Theme.accent;
+                    font-size: 18px * Theme.scale;
+                    vertical-alignment: center;
+                }
             }
         }
     }

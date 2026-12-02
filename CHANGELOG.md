@@ -11,6 +11,10 @@ All notable changes are listed here. The format follows
 - Library views: Grid, List (poster, details, description) and Showcase (the focused
   title's backdrop fills the screen with its details, over rows of posters). Switch with the
   View buttons (Up from the top row); the choice is remembered per library and for History
+- Image cache on disk (`~/.cache/couchfin/images`, 400 MB cap, least recently used removed
+  first). Image URLs carry Jellyfin's image tag, so a changed picture is fetched again
+- Posters are requested at 280×420 (was 168×252) so they stay sharp at larger sizes
+- Library header: Search button plus Sort ▾ and View ▾ dropdown menus
 - Library sorting (A–Z, newly added, year, rating), remembered per library. A–Z orders
   Chinese by pinyin among Latin titles, then Korean (ㄱ–ㅎ), Japanese kana (あ–わ); digits go
   under #. An A–Z rail (Right at the end of a row) jumps to a letter

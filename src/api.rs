@@ -270,10 +270,12 @@ pub struct Jellyfin {
 
 // Image sizes are chosen to match the on-screen card size at 1280x720 so the Pi never
 // decodes or scales more pixels than it draws.
-pub const WIDE_W: u32 = 288;
-pub const WIDE_H: u32 = 162;
-pub const POSTER_W: u32 = 168;
-pub const POSTER_H: u32 = 252;
+// Image sizes asked of the server: big enough for the Extra large size setting, so pictures
+// stay sharp at every size. They are cached on disk, so the size costs little after the first view.
+pub const WIDE_W: u32 = 400;
+pub const WIDE_H: u32 = 225;
+pub const POSTER_W: u32 = 280;
+pub const POSTER_H: u32 = 420;
 pub const BACKDROP_W: u32 = 960;
 pub const BACKDROP_H: u32 = 540;
 
@@ -433,23 +435,29 @@ impl Jellyfin {
     }
 
     // ---- browsing -----------------------------------------------------------
-    pub fn image_url(&self, id: &str, kind: &str, w: u32, h: u32) -> String {
-        format!("{}/Items/{id}/Images/{kind}?fillWidth={w}&fillHeight={h}&quality=82&format=Jpg", self.server())
+    /// `tag` is Jellyfin's version of the image: it changes when the picture does, so a URL
+    /// with a tag can be cached for good.
+    pub fn image_url(&self, id: &str, kind: &str, w: u32, h: u32, tag: &str) -> String {
+        format!(
+            "{}/Items/{id}/Images/{kind}?fillWidth={w}&fillHeight={h}&quality=82&format=Jpg&tag={tag}",
+            self.server()
+        )
     }
 
     /// The item's own backdrop, else its show's (episodes, seasons).
     fn backdrop_url(&self, v: &Value) -> String {
         let has_own = v["BackdropImageTags"].as_array().is_some_and(|a| !a.is_empty());
         let parent = s(v, "ParentBackdropItemId");
-        let id = if has_own {
-            s(v, "Id")
+        let first = |k: &str| v[k].as_array().and_then(|a| a.first()).and_then(Value::as_str).unwrap_or("").to_string();
+        let (id, tag) = if has_own {
+            (s(v, "Id"), first("BackdropImageTags"))
         } else if !parent.is_empty() && v["ParentBackdropImageTags"].as_array().is_some_and(|a| !a.is_empty()) {
-            parent
+            (parent, first("ParentBackdropImageTags"))
         } else {
             return String::new();
         };
         format!(
-            "{}/Items/{id}/Images/Backdrop?fillWidth={BACKDROP_W}&fillHeight={BACKDROP_H}&quality=80&format=Jpg",
+            "{}/Items/{id}/Images/Backdrop?fillWidth={BACKDROP_W}&fillHeight={BACKDROP_H}&quality=80&format=Jpg&tag={tag}",
             self.server()
         )
     }
@@ -459,27 +467,35 @@ impl Jellyfin {
         let id = s(v, "Id");
         let tags = &v["ImageTags"];
         let has = |k: &str| tags.get(k).is_some();
+        let tag = |k: &str| tags.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+        let first = |k: &str| v[k].as_array().and_then(|a| a.first()).and_then(Value::as_str).unwrap_or("").to_string();
         let image = if wide {
             if kind == "Episode" && has("Primary") {
-                self.image_url(&id, "Primary", WIDE_W, WIDE_H)
+                self.image_url(&id, "Primary", WIDE_W, WIDE_H, &tag("Primary"))
             } else if !s(v, "ParentThumbItemId").is_empty() {
-                self.image_url(&s(v, "ParentThumbItemId"), "Thumb", WIDE_W, WIDE_H)
+                self.image_url(&s(v, "ParentThumbItemId"), "Thumb", WIDE_W, WIDE_H, &s(v, "ParentThumbImageTag"))
             } else if has("Thumb") {
-                self.image_url(&id, "Thumb", WIDE_W, WIDE_H)
+                self.image_url(&id, "Thumb", WIDE_W, WIDE_H, &tag("Thumb"))
             } else if !s(v, "ParentBackdropItemId").is_empty() {
-                self.image_url(&s(v, "ParentBackdropItemId"), "Backdrop", WIDE_W, WIDE_H)
+                self.image_url(
+                    &s(v, "ParentBackdropItemId"),
+                    "Backdrop",
+                    WIDE_W,
+                    WIDE_H,
+                    &first("ParentBackdropImageTags"),
+                )
             } else if has("Primary") {
-                self.image_url(&id, "Primary", WIDE_W, WIDE_H)
+                self.image_url(&id, "Primary", WIDE_W, WIDE_H, &tag("Primary"))
             } else {
                 String::new()
             }
         } else if kind == "Episode" && !s(v, "SeriesId").is_empty() && v.get("SeriesPrimaryImageTag").is_some() {
             // a poster-shaped slot: the show's poster reads better than a cropped episode still
-            self.image_url(&s(v, "SeriesId"), "Primary", POSTER_W, POSTER_H)
+            self.image_url(&s(v, "SeriesId"), "Primary", POSTER_W, POSTER_H, &s(v, "SeriesPrimaryImageTag"))
         } else if has("Primary") {
-            self.image_url(&id, "Primary", POSTER_W, POSTER_H)
+            self.image_url(&id, "Primary", POSTER_W, POSTER_H, &tag("Primary"))
         } else if !s(v, "SeriesId").is_empty() && v.get("SeriesPrimaryImageTag").is_some() {
-            self.image_url(&s(v, "SeriesId"), "Primary", POSTER_W, POSTER_H)
+            self.image_url(&s(v, "SeriesId"), "Primary", POSTER_W, POSTER_H, &s(v, "SeriesPrimaryImageTag"))
         } else {
             String::new()
         };

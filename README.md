@@ -67,11 +67,15 @@ heavy lifting to the Pi's video hardware through mpv.
 - Home screen: Continue Watching, Next Up, your libraries, and the latest items in each library
 - Libraries in three views, remembered per library: **Grid** (posters), **List** (poster,
   details and description) or **Showcase** (the focused title's backdrop fills the screen
-  with its details, over rows of posters). Press Up from the top row to reach the header buttons
+  with its details, over rows of posters). Press Up from the top row for the Search button
+  and the Sort ▾ and View ▾ menus
 - Sort each library A–Z, by date added, year or rating. A–Z works across scripts the way phone
   contact lists do: Chinese titles sort by pinyin among the Latin ones (北京 under B), Korean
   titles follow in 가나다 order under ㄱ–ㅎ, Japanese kana under あ–わ, digits under #.
   Press Right at the end of a row for the A–Z rail and jump straight to a letter
+- Posters and backdrops are kept on disk (`~/.cache/couchfin/images`, up to 400 MB), so
+  pages fill in at once after a restart; a picture is downloaded again only when it changes
+  on the server
 - Search inside a library (the Search button, or just start typing on a library page). It
   matches romanised titles too: "zmlx" finds 咱们裸熊, "sarang" finds 사랑
 - A series page with seasons and episodes

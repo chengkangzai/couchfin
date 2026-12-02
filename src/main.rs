@@ -8,6 +8,7 @@
 
 mod api;
 mod collate;
+mod imgcache;
 mod player;
 mod sound;
 
@@ -160,8 +161,10 @@ fn sort_items(items: &mut [Item], sort: Sort) -> Vec<(String, usize)> {
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Zone {
     Items,
-    /// header buttons: 0 Search, 1 Sort, 2 Grid, 3 List, 4 Showcase
+    /// header buttons: 0 Search, 1 Sort, 2 View
     Bar(usize),
+    /// a header dropdown open: (1 Sort / 2 View, highlighted option)
+    Menu(usize, usize),
     /// the A–Z rail, on this letter
     Rail(usize),
 }
@@ -193,6 +196,14 @@ impl View {
             View::Grid => "grid",
             View::List => "list",
             View::Showcase => "showcase",
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            View::Grid => "Grid",
+            View::List => "List",
+            View::Showcase => "Showcase",
         }
     }
 
@@ -479,17 +490,36 @@ impl App {
         let url_s = url.to_string();
         spawn(
             async move {
-                let _permit = IMG_SEM.get().unwrap().clone().acquire_owned().await;
-                let buf = match api.image_bytes(&url_s).await {
-                    Ok(bytes) => tokio::task::spawn_blocking(move || {
-                        let rgb = image::load_from_memory(&bytes).ok()?.to_rgb8();
+                // the disk cache first: no server round trip, and no waiting for a network slot
+                let u = url_s.clone();
+                let cached = tokio::task::spawn_blocking(move || imgcache::read(&u)).await.ok().flatten();
+                let (bytes, fresh) = match cached {
+                    Some(b) => (Some(b), false),
+                    None => {
+                        let _permit = IMG_SEM.get().unwrap().clone().acquire_owned().await;
+                        (api.image_bytes(&url_s).await.ok(), true)
+                    }
+                };
+                let u = url_s.clone();
+                let buf = match bytes {
+                    Some(bytes) => tokio::task::spawn_blocking(move || {
+                        let Ok(img) = image::load_from_memory(&bytes) else {
+                            if !fresh {
+                                imgcache::forget(&u); // damaged file: fetch it again next time
+                            }
+                            return None;
+                        };
+                        if fresh {
+                            imgcache::write(&u, &bytes);
+                        }
+                        let rgb = img.to_rgb8();
                         let (w, h) = rgb.dimensions();
                         Some(SharedPixelBuffer::<Rgb8Pixel>::clone_from_slice(rgb.as_raw(), w, h))
                     })
                     .await
                     .ok()
                     .flatten(),
-                    Err(_) => None,
+                    None => None,
                 };
                 (url_s, buf)
             },
@@ -506,8 +536,8 @@ impl App {
                     }
                     app.backdrops.insert(url.clone(), img.clone());
                 } else {
-                    if app.images.len() > 2500 {
-                        app.images.clear(); // crude cap (~300 MB of thumbnails); rarely hit
+                    if app.images.len() > 800 {
+                        app.images.clear(); // crude cap (~280 MB of decoded posters); the disk cache refills fast
                     }
                     app.images.insert(url.clone(), img.clone());
                 }
@@ -1121,7 +1151,7 @@ impl App {
         self.ui.set_detail_poster(Image::default());
         self.ui.set_detail_has_poster(false);
         self.ui.set_page("detail".into());
-        let poster = self.api.image_url(&it.id, "Primary", 230 * 2, 345 * 2);
+        let poster = self.api.image_url(&it.id, "Primary", 230 * 2, 345 * 2, "");
         self.want_image(&it.backdrop, ImgSlot::DetailBackdrop, 0);
         self.want_image(&poster, ImgSlot::DetailPoster, 0);
     }
@@ -1415,11 +1445,32 @@ impl App {
     fn set_grid_zone(&mut self, zone: Zone) {
         let (name, chip, letter) = match zone {
             Zone::Items => ("items", -1, -1),
-            Zone::Bar(c) => ("bar", c as i32, -1),
+            Zone::Bar(c) | Zone::Menu(c, _) => ("bar", c as i32, -1),
             Zone::Rail(l) => ("rail", -1, l as i32),
         };
         self.ui.set_grid_zone(name.into());
         self.ui.set_grid_chip(chip);
+        let (menu, sel, cur, opts): (i32, usize, usize, Vec<&str>) = match (zone, &self.page) {
+            (Zone::Menu(1, sel), Page::Grid { sort, .. }) => (
+                1,
+                sel,
+                Sort::ALL.iter().position(|x| x == sort).unwrap_or(0),
+                Sort::ALL.iter().map(|x| x.label()).collect(),
+            ),
+            (Zone::Menu(_, sel), Page::Grid { view, .. }) => (
+                2,
+                sel,
+                View::ALL.iter().position(|x| x == view).unwrap_or(0),
+                View::ALL.iter().map(|x| x.label()).collect(),
+            ),
+            _ => (-1, 0, 0, vec![]),
+        };
+        self.ui.set_grid_menu(menu);
+        self.ui.set_grid_menu_sel(sel as i32);
+        self.ui.set_grid_menu_cur(cur as i32);
+        self.ui.set_grid_menu_items(ModelRc::from(Rc::new(VecModel::from(
+            opts.into_iter().map(SharedString::from).collect::<Vec<_>>(),
+        ))));
         if letter >= 0 {
             self.ui.set_grid_letter(letter);
         }
@@ -1478,17 +1529,36 @@ impl App {
                 let skip = |c: usize| history && c == 1;
                 let nz = match k {
                     "left" => (0..c).rev().find(|&x| !skip(x)).map(Zone::Bar),
-                    "right" => (c + 1..5).find(|&x| !skip(x)).map(Zone::Bar),
+                    "right" => (c + 1..3).find(|&x| !skip(x)).map(Zone::Bar),
                     "down" | "back" => Some(Zone::Items),
                     "up" => None,
+                    "ok" if c == 0 => {
+                        let scope = Scope { title: self.ui.get_grid_title().to_string(), items: items.clone() };
+                        self.open_search_in(String::new(), Some(Rc::new(scope)));
+                        return true;
+                    }
+                    // open the dropdown on the current choice
+                    "ok" if c == 1 => Some(Zone::Menu(1, Sort::ALL.iter().position(|x| x == sort).unwrap_or(0))),
+                    "ok" => Some(Zone::Menu(2, View::ALL.iter().position(|x| x == view).unwrap_or(0))),
+                    _ => return false,
+                };
+                if let Some(z) = nz {
+                    *zone = z;
+                    self.set_grid_zone(z);
+                }
+                return true;
+            }
+            Zone::Menu(c, sel) => {
+                let n_opts = if c == 1 { Sort::ALL.len() } else { View::ALL.len() };
+                match k {
+                    "up" => *zone = Zone::Menu(c, sel.saturating_sub(1)),
+                    "down" => *zone = Zone::Menu(c, (sel + 1).min(n_opts - 1)),
+                    "back" | "left" | "right" => *zone = Zone::Bar(c),
                     "ok" => {
-                        match c {
-                            0 => {
-                                let scope = Scope { title: self.ui.get_grid_title().to_string(), items: items.clone() };
-                                self.open_search_in(String::new(), Some(Rc::new(scope)));
-                            }
-                            1 => {
-                                let next = Sort::ALL[(Sort::ALL.iter().position(|x| x == sort).unwrap_or(0) + 1) % 4];
+                        *zone = Zone::Items;
+                        if c == 1 {
+                            let next = Sort::ALL[sel];
+                            if next != *sort {
                                 *sort = next;
                                 let cur = items.get(*focus).map(|it| it.id.clone());
                                 *letters = sort_items(items, next);
@@ -1496,26 +1566,22 @@ impl App {
                                 *focus = cur.and_then(|id| items.iter().position(|it| it.id == id)).unwrap_or(0);
                                 self.api.cfg.library_sorts.insert(key.clone(), next.id().into());
                                 self.save_cfg();
-                                self.render_grid();
                             }
-                            _ => {
-                                let v = View::ALL[c - 2];
-                                if v != *view {
-                                    *view = v;
-                                    self.api.cfg.library_views.insert(key.clone(), v.id().into());
-                                    self.save_cfg();
-                                    self.render_grid();
-                                }
+                        } else {
+                            let v = View::ALL[sel];
+                            if v != *view {
+                                *view = v;
+                                self.api.cfg.library_views.insert(key.clone(), v.id().into());
+                                self.save_cfg();
                             }
                         }
+                        self.render_grid();
                         return true;
                     }
                     _ => return false,
-                };
-                if let Some(z) = nz {
-                    *zone = z;
-                    self.set_grid_zone(z);
                 }
+                let z = *zone;
+                self.set_grid_zone(z);
                 return true;
             }
             Zone::Rail(l) => {
@@ -1557,7 +1623,7 @@ impl App {
             }
             "up" if f >= cols => f - cols,
             "up" => {
-                let z = Zone::Bar(2 + View::ALL.iter().position(|v| v == view).unwrap_or(0));
+                let z = Zone::Bar(2);
                 *zone = z;
                 self.set_grid_zone(z);
                 return true;
@@ -1613,7 +1679,7 @@ impl App {
         self.ui.set_series_title(series.title.clone().into());
         self.ui.set_series_overview(series.overview.clone().into());
         self.ui.set_series_backdrop(Image::default());
-        let bd = self.api.image_url(&series.id, "Backdrop", 1280, 720);
+        let bd = self.api.image_url(&series.id, "Backdrop", 1280, 720, "");
         self.want_image(&bd, ImgSlot::Backdrop, 0);
         self.season_model.set_vec(seasons.iter().enumerate().map(|(i, s)| self.card(s, i)).collect::<Vec<_>>());
         self.ui.set_season_focus(season as i32);
@@ -1965,7 +2031,7 @@ impl App {
         if matches!(self.page, Page::Settings { pane: 1, .. }) {
             return self.settings_key(k);
         }
-        if k == "back" && matches!(self.page, Page::Grid { zone: Zone::Bar(_) | Zone::Rail(_), .. }) {
+        if k == "back" && matches!(self.page, Page::Grid { zone: Zone::Bar(_) | Zone::Menu(..) | Zone::Rail(_), .. }) {
             return self.grid_key(k);
         }
         if k == "back" {
@@ -2179,6 +2245,7 @@ fn main() -> anyhow::Result<()> {
 
     RT.set(tokio::runtime::Builder::new_multi_thread().worker_threads(3).enable_all().build()?).ok();
     IMG_SEM.set(Arc::new(Semaphore::new(6))).ok();
+    std::thread::spawn(imgcache::prune);
 
     if let Some(user) = arg_value(&args, "--user") {
         if cfg.server.is_empty() {

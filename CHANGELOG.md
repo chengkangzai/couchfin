@@ -33,8 +33,10 @@ All notable changes are listed here. The format follows
 - Second subtitle: Settings → Playback → Second subtitle shows another language at the top of
   the picture (for example Japanese over Chinese); off by default. Change it while watching
   in the Aa panel (Top line). `secondarySubtitlePrefs` in config.json takes an ordered list
-- Switch user: every sign-in is remembered (each as its own device, so they stay signed in);
-  Settings → Account → User switches between them or adds one with Quick Connect
+- Profiles (Settings → Account → Profiles, off by default): every sign-in is remembered (each
+  as its own device, so they stay signed in), and a profile button on Home opens "Who's
+  watching?" to switch between them without signing in again, or add one with Quick Connect.
+  A profile can have a 4-digit PIN, asked before anyone switches to it (kept on the TV only)
 
 - Library views: Grid, List (poster, details, description) and Showcase (the focused
   title's backdrop fills the screen with its details, over rows of posters). Switch with the

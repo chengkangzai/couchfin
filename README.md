@@ -109,7 +109,8 @@ heavy lifting to the Pi's video hardware through mpv.
   Only RealVideo and AV1 above 720p are converted automatically on a Raspberry Pi; choose
   Always or Never in Settings → Playback
 - **Screensaver**: a slideshow of backdrops with the clock after a few idle minutes
-- **More than one user**: everyone who signs in is remembered; switch in Settings → Account
+- **Profiles** (opt-in): everyone who signs in is remembered; a profile button on Home
+  switches between them without signing in again, and a profile can be locked with a PIN
 - **Search** with an on-screen keyboard built for the remote (or just type on a keyboard)
 - **Settings** page in the style of Kodi: remote buttons during playback, sounds, size and account. ▲ ▼ move,
   ◀ ▶ switch between the category and option panels, OK flips a switch or opens a list of

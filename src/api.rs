@@ -61,6 +61,9 @@ pub struct Config {
     /// Everyone who has signed in on this device, for Settings → Account → Switch user.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub accounts: Vec<Account>,
+    /// Profiles: a button on Home to switch between saved users (Settings → Account).
+    #[serde(default)]
+    pub profiles: bool,
     /// Minutes without a key press before the screensaver starts (0 = never).
     #[serde(default = "ten", rename = "screensaverMinutes")]
     pub screensaver_min: u32,
@@ -184,6 +187,21 @@ pub struct Account {
     /// arrives from the same device id.
     #[serde(default, rename = "deviceId")]
     pub device_id: String,
+    /// Profile lock: a hash of the 4-digit PIN asked before switching to this user (empty =
+    /// none). A light lock against the wrong person picking a profile, kept on this device only.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub pin: String,
+}
+
+impl Account {
+    pub fn pin_hash(&self, pin: &str) -> String {
+        // FNV-1a over user id + PIN: keeps the PIN itself out of the file
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        for b in self.user_id.bytes().chain(pin.bytes()) {
+            h = (h ^ b as u64).wrapping_mul(0x0100_0000_01b3);
+        }
+        format!("{h:016x}")
+    }
 }
 
 impl Default for Config {
@@ -204,9 +222,10 @@ impl Config {
             user_name: self.user_name.clone(),
             token: self.token.clone(),
             device_id: self.device_id.clone(),
+            pin: String::new(),
         };
         match self.accounts.iter_mut().find(|x| x.user_id == a.user_id) {
-            Some(x) => *x = a,
+            Some(x) => *x = Account { pin: std::mem::take(&mut x.pin), ..a },
             None => self.accounts.push(a),
         }
     }
@@ -1424,6 +1443,20 @@ where
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn pin_survives_a_new_sign_in() {
+        let mut c = Config { user_id: "u1".into(), user_name: "CK".into(), token: "t1".into(), ..Default::default() };
+        c.remember_account();
+        let hash = c.accounts[0].pin_hash("1234");
+        c.accounts[0].pin = hash.clone();
+        assert_ne!(hash, c.accounts[0].pin_hash("1235"));
+        c.token = "t2".into(); // signed in again
+        c.remember_account();
+        assert_eq!(c.accounts.len(), 1);
+        assert_eq!(c.accounts[0].token, "t2");
+        assert_eq!(c.accounts[0].pin, hash);
+    }
+
     use super::*;
     fn it(id: &str, series: &str, last: &str) -> Item {
         Item { id: id.into(), series_id: series.into(), last_played: last.into(), ..Default::default() }

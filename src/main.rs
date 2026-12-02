@@ -432,6 +432,8 @@ enum SettingId {
     SecondSub,
     Screensaver,
     SwitchUser,
+    Profiles,
+    Pin,
     Size,
     Sounds,
     Volume,
@@ -467,6 +469,34 @@ struct Chooser {
 
 /// Seconds the "next episode" dialog waits before playing it.
 const AUTOPLAY_SECS: u32 = 10;
+
+/// What the PIN pad is for.
+#[derive(Clone, PartialEq)]
+enum PinMode {
+    /// switching to saved account `n`
+    Unlock(usize),
+    /// choosing a PIN for the current profile, then typing it again
+    Set,
+    Confirm(String),
+}
+
+struct PinPad {
+    mode: PinMode,
+    digits: String,
+    cur: u8,
+}
+
+/// A profile's colour: the same name always gets the same one.
+fn profile_tint(name: &str) -> slint::Color {
+    const TINTS: [u32; 8] = [0x7c5cff, 0x2f81f7, 0x2ea043, 0xd29922, 0xdb6d28, 0xcf4fa0, 0x1f9e9e, 0xa371f7];
+    let h = name.bytes().fold(0u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32));
+    let c = TINTS[h as usize % TINTS.len()];
+    slint::Color::from_rgb_u8((c >> 16) as u8, (c >> 8) as u8, c as u8)
+}
+
+fn profile_initial(name: &str) -> String {
+    name.chars().next().map(|c| c.to_uppercase().collect()).unwrap_or_default()
+}
 
 #[derive(Clone)]
 enum ChooserAction {
@@ -538,6 +568,9 @@ struct App {
     idle_timer: slint::Timer,
     /// Adding a user from Settings: Back on the Quick Connect screen returns to this one.
     login_return: Option<api::Account>,
+    /// the "Who's watching?" picker: the focused profile
+    picker: Option<usize>,
+    pin: Option<PinPad>,
     /// bumps on every key press: a screensaver request from before it is dropped
     saver_gen: u64,
     /// bumps when a Quick Connect wait is abandoned, so its late result is ignored
@@ -928,13 +961,14 @@ impl App {
         if let Some(h) = self.header_focus {
             let nh = match k {
                 "left" => Some(h.saturating_sub(1)),
-                "right" => Some((h + 1).min(2)),
+                "right" => Some((h + 1).min(if self.api.cfg.profiles { 3 } else { 2 })),
                 "down" => None,
                 "ok" => {
                     match h {
                         0 => self.open_search(String::new()),
                         1 => self.open_history(),
-                        _ => self.open_settings(),
+                        2 => self.open_settings(),
+                        _ => self.open_profiles(),
                     }
                     return true;
                 }
@@ -1537,21 +1571,39 @@ impl App {
                     "Shows a slideshow of backdrops when the remote hasn't been touched for a while.",
                 ),
             ],
-            3 => vec![
-                (SettingId::Info, "Server", c.server.clone(), "The Jellyfin server Couchfin is connected to."),
-                (
-                    SettingId::SwitchUser,
-                    "User",
-                    c.user_name.clone(),
-                    "Switch to someone else who has signed in here, or add a user with Quick Connect.",
-                ),
-                (
+            3 => {
+                let mut rows = vec![
+                    (SettingId::Info, "Server", c.server.clone(), "The Jellyfin server Couchfin is connected to."),
+                    (
+                        SettingId::Profiles,
+                        "Profiles",
+                        on(c.profiles),
+                        "A profile button on Home to switch between people who have signed in here, without signing in again.",
+                    ),
+                ];
+                if c.profiles {
+                    let locked = c.accounts.iter().any(|a| a.user_id == c.user_id && !a.pin.is_empty());
+                    rows.push((
+                        SettingId::SwitchUser,
+                        "User",
+                        c.user_name.clone(),
+                        "Switch to someone else who has signed in here, or add a user with Quick Connect.",
+                    ));
+                    rows.push((
+                        SettingId::Pin,
+                        "Profile PIN",
+                        on(locked),
+                        "Asks for a 4-digit PIN before anyone switches to this profile. Kept on this TV only.",
+                    ));
+                }
+                rows.push((
                     SettingId::SignOut,
                     "Sign out",
                     c.user_name.clone(),
                     "Press OK to sign this user out of this device and show a new Quick Connect code.",
-                ),
-            ],
+                ));
+                rows
+            }
             _ => vec![
                 (
                     SettingId::Info,
@@ -1596,7 +1648,7 @@ impl App {
                     label: (*l).into(),
                     value: v.clone().into(),
                     kind: match id {
-                        SettingId::Sounds => "toggle",
+                        SettingId::Sounds | SettingId::Profiles => "toggle",
                         SettingId::SignOut => "action",
                         SettingId::Info => "info",
                         _ => "choice",
@@ -1646,6 +1698,10 @@ impl App {
                 names.push("Add a user…".into());
                 (names, c.accounts.iter().position(|a| a.user_id == c.user_id).unwrap_or(0))
             }
+            SettingId::Pin => (
+                vec!["Off".into(), "Set a new PIN…".into()],
+                usize::from(c.accounts.iter().any(|a| a.user_id == c.user_id && !a.pin.is_empty())),
+            ),
             SettingId::Screensaver => (
                 SAVER_MINS.iter().map(|m| m.0.to_string()).collect(),
                 SAVER_MINS.iter().position(|m| m.1 == c.screensaver_min).unwrap_or(0),
@@ -1676,7 +1732,7 @@ impl App {
             }
             self.api.cfg.use_account(&a);
             self.save_cfg();
-            self.ui.set_user(a.user_name.clone().into());
+            self.refresh_profile_chip();
             self.status(format!("Switched to {}", a.user_name));
             self.go_home();
         } else {
@@ -1688,6 +1744,163 @@ impl App {
                 self.status("Press Back to cancel");
             }
         }
+    }
+
+    /// The profile button on Home: name, initial and colour of who is signed in.
+    fn refresh_profile_chip(&mut self) {
+        let c = &self.api.cfg;
+        self.ui.set_user(c.user_name.clone().into());
+        self.ui.set_user_initial(profile_initial(&c.user_name).into());
+        self.ui.set_user_tint(profile_tint(&c.user_name));
+        self.ui.set_profiles_on(c.profiles);
+    }
+
+    /// "Who's watching?": everyone signed in here, then Add profile.
+    fn open_profiles(&mut self) {
+        let c = &self.api.cfg;
+        let mut list: Vec<Profile> = c
+            .accounts
+            .iter()
+            .map(|a| Profile {
+                name: a.user_name.clone().into(),
+                initial: profile_initial(&a.user_name).into(),
+                tint: profile_tint(&a.user_name),
+                locked: !a.pin.is_empty(),
+                current: a.user_id == c.user_id,
+                add: false,
+            })
+            .collect();
+        list.push(Profile { name: "Add profile".into(), add: true, ..Default::default() });
+        let focus = c.accounts.iter().position(|a| a.user_id == c.user_id).unwrap_or(0);
+        self.picker = Some(focus);
+        self.ui.set_profiles(ModelRc::from(Rc::new(VecModel::from(list))));
+        self.ui.set_profiles_focus(focus as i32);
+        self.ui.set_profiles_open(true);
+    }
+
+    fn close_profiles(&mut self) {
+        self.picker = None;
+        self.ui.set_profiles_open(false);
+    }
+
+    fn profiles_key(&mut self, k: &str) -> bool {
+        let Some(f) = self.picker else { return false };
+        let n = self.api.cfg.accounts.len() + 1;
+        match k {
+            "left" => self.picker = Some(f.saturating_sub(1)),
+            "right" => self.picker = Some((f + 1).min(n - 1)),
+            "back" | "home" => self.close_profiles(),
+            "ok" => {
+                self.close_profiles();
+                self.pick_profile(f);
+                return true;
+            }
+            _ => return true,
+        }
+        if let Some(f) = self.picker {
+            self.ui.set_profiles_focus(f as i32);
+        }
+        true
+    }
+
+    /// Switches to saved account `i` (past the end: add one), asking for its PIN if it has one.
+    fn pick_profile(&mut self, i: usize) {
+        let c = &self.api.cfg;
+        match c.accounts.get(i) {
+            Some(a) if !a.pin.is_empty() && a.user_id != c.user_id => {
+                let title = format!("Enter {}'s PIN", a.user_name);
+                self.open_pin(PinMode::Unlock(i), title);
+            }
+            _ => self.switch_user(i),
+        }
+    }
+
+    fn open_pin(&mut self, mode: PinMode, title: String) {
+        self.pin = Some(PinPad { mode, digits: String::new(), cur: 0 });
+        self.ui.set_pin_title(title.into());
+        self.ui.set_pin_error("".into());
+        self.ui.set_pin_open(true);
+        self.render_pin();
+    }
+
+    fn render_pin(&mut self) {
+        if let Some(p) = &self.pin {
+            self.ui.set_pin_len(p.digits.len() as i32);
+            self.ui.set_pin_cur(p.cur as i32);
+        }
+    }
+
+    fn close_pin(&mut self) {
+        self.pin = None;
+        self.ui.set_pin_open(false);
+    }
+
+    /// PIN pad: ▲ ▼ pick the digit, OK (or ▶) takes it, ◀ deletes; number keys type directly.
+    /// Back with nothing typed cancels.
+    fn pin_key(&mut self, k: &str) -> bool {
+        let Some(p) = self.pin.as_mut() else { return false };
+        match k {
+            "up" => p.cur = (p.cur + 1) % 10,
+            "down" => p.cur = (p.cur + 9) % 10,
+            "ok" | "right" => p.digits.push(char::from(b'0' + p.cur)),
+            d if d.len() == 1 && d.as_bytes()[0].is_ascii_digit() => p.digits.push_str(d),
+            "left" | "back" | "del" if !p.digits.is_empty() => {
+                p.digits.pop();
+            }
+            "back" | "home" => {
+                self.close_pin();
+                return true;
+            }
+            _ => return true,
+        }
+        if p.digits.len() < 4 {
+            p.cur = 0;
+            self.ui.set_pin_error("".into());
+            self.render_pin();
+            return true;
+        }
+        let (mode, typed) = (p.mode.clone(), std::mem::take(&mut p.digits));
+        p.cur = 0;
+        match mode {
+            PinMode::Unlock(i) => {
+                let ok = self.api.cfg.accounts.get(i).is_some_and(|a| a.pin == a.pin_hash(&typed));
+                if ok {
+                    self.close_pin();
+                    self.switch_user(i);
+                    return true;
+                }
+                self.ui.set_pin_error("Wrong PIN — try again".into());
+            }
+            PinMode::Set => {
+                if let Some(p) = self.pin.as_mut() {
+                    p.mode = PinMode::Confirm(typed);
+                }
+                self.ui.set_pin_title("Type the same PIN again".into());
+                self.ui.set_pin_error("".into());
+            }
+            PinMode::Confirm(first) => {
+                if first != typed {
+                    if let Some(p) = self.pin.as_mut() {
+                        p.mode = PinMode::Set;
+                    }
+                    self.ui.set_pin_title("Choose a 4-digit PIN".into());
+                    self.ui.set_pin_error("The two PINs were different — start again".into());
+                } else {
+                    let c = &mut self.api.cfg;
+                    let me = c.user_id.clone();
+                    if let Some(a) = c.accounts.iter_mut().find(|a| a.user_id == me) {
+                        a.pin = a.pin_hash(&typed);
+                    }
+                    self.close_pin();
+                    self.save_cfg();
+                    self.status("PIN set: it is asked before switching to this profile");
+                    self.render_settings();
+                    return true;
+                }
+            }
+        }
+        self.render_pin();
+        true
     }
 
     /// Back to a fresh home screen (after the user changed).
@@ -1732,7 +1945,22 @@ impl App {
                 "back" | "left" => self.page = Page::Settings { cat, focus, pane: 1 },
                 "ok" if id == SettingId::SwitchUser => {
                     self.page = Page::Settings { cat, focus, pane: 1 };
-                    self.switch_user(self.settings_pick);
+                    self.render_settings();
+                    self.pick_profile(self.settings_pick);
+                    return true;
+                }
+                "ok" if id == SettingId::Pin => {
+                    self.page = Page::Settings { cat, focus, pane: 1 };
+                    if self.settings_pick == 0 {
+                        let c = &mut self.api.cfg;
+                        let me = c.user_id.clone();
+                        c.accounts.iter_mut().filter(|a| a.user_id == me).for_each(|a| a.pin.clear());
+                        self.after_setting_change();
+                        self.status("PIN removed");
+                    } else {
+                        self.render_settings();
+                        self.open_pin(PinMode::Set, "Choose a 4-digit PIN".into());
+                    }
                     return true;
                 }
                 "ok" => {
@@ -1756,6 +1984,12 @@ impl App {
                 SettingId::Sounds => {
                     self.api.cfg.sounds = !self.api.cfg.sounds;
                     self.after_setting_change();
+                    return true;
+                }
+                SettingId::Profiles => {
+                    self.api.cfg.profiles = !self.api.cfg.profiles;
+                    self.after_setting_change();
+                    self.refresh_profile_chip();
                     return true;
                 }
                 SettingId::SignOut => {
@@ -3064,6 +3298,12 @@ impl App {
             }
             return true;
         }
+        if self.pin.is_some() {
+            return self.pin_key(k);
+        }
+        if self.picker.is_some() {
+            return self.profiles_key(k);
+        }
         if self.chooser.is_some() {
             return self.chooser_key(k);
         }
@@ -3157,7 +3397,7 @@ fn start(ui_weak: slint::Weak<AppWindow>) {
                 app.api.cfg.remember_account();
                 app.save_cfg();
             }
-            app.ui.set_user(app.api.cfg.user_name.clone().into());
+            app.refresh_profile_chip();
             app.load_home();
         }
         Ok(false) => quick_connect(app),
@@ -3212,7 +3452,7 @@ fn quick_connect(app: &mut App) {
                 c.remember_account();
                 app.save_cfg();
                 app.login_return = None;
-                app.ui.set_user(app.api.cfg.user_name.clone().into());
+                app.refresh_profile_chip();
                 app.go_home();
             }
             Err(e) => {
@@ -3415,6 +3655,8 @@ fn main() -> anyhow::Result<()> {
         idle_timer: slint::Timer::default(),
         login_return: None,
         saver_gen: 0,
+        picker: None,
+        pin: None,
         login_gen: 0,
         saver: None,
         saver_timer: slint::Timer::default(),

@@ -25,6 +25,15 @@ export struct SettingRow {
     kind: string,      // choice (OK opens a list) | toggle (OK flips) | action | info
 }
 
+export struct Profile {
+    name: string,
+    initial: string,
+    tint: color,
+    locked: bool,
+    current: bool,
+    add: bool,         // the "Add profile" tile
+}
+
 export struct Shelf {
     title: string,
     wide: bool,
@@ -386,6 +395,18 @@ export component AppWindow inherits Window {
     in property <bool> saver-show-b;
     in property <string> saver-title;
     in property <string> user;
+    // profiles: a button on Home, the "Who's watching?" picker and the PIN pad
+    in property <bool> profiles-on;
+    in property <color> user-tint;
+    in property <string> user-initial;
+    in property <[Profile]> profiles;
+    in property <bool> profiles-open;
+    in property <int> profiles-focus;
+    in property <bool> pin-open;
+    in property <string> pin-title;
+    in property <int> pin-len;         // digits entered so far
+    in property <int> pin-cur;         // the digit at the cursor
+    in property <string> pin-error;
 
     // login
     in property <string> login-code;
@@ -776,6 +797,39 @@ export component AppWindow inherits Window {
             font-weight: 600;
             horizontal-alignment: center;
             vertical-alignment: center;
+        }
+    }
+
+    // the profile button, left of the clock
+    if root.page == "home" && root.profiles-on: Rectangle {
+        x: parent.width - Theme.margin - 200px - 12px - self.width;
+        y: 16px;
+        width: min(260px * Theme.scale, 52px * Theme.scale + prof-name.preferred-width);
+        height: 34px * Theme.scale;
+        border-radius: 17px * Theme.scale;
+        background: root.header-focus == 3 ? Theme.accent : #ffffff14;
+        Rectangle {
+            x: 3px * Theme.scale;
+            width: 28px * Theme.scale;
+            height: 28px * Theme.scale;
+            border-radius: 14px * Theme.scale;
+            background: root.user-tint;
+            Text {
+                text: root.user-initial;
+                color: #ffffff;
+                font-size: 15px * Theme.scale;
+                font-weight: 700;
+            }
+        }
+        prof-name := Text {
+            x: 38px * Theme.scale;
+            width: parent.width - 50px * Theme.scale;
+            text: root.user;
+            color: root.header-focus == 3 ? #ffffff : Theme.dim;
+            font-size: 17px * Theme.scale;
+            font-weight: 600;
+            vertical-alignment: center;
+            overflow: elide;
         }
     }
 
@@ -1590,6 +1644,118 @@ export component AppWindow inherits Window {
             color: white;
             font-size: 64px * Theme.scale;
             font-weight: 300;
+        }
+    }
+
+    // ---------------------------------------------------------------- profiles: who's watching?
+    if root.profiles-open: Rectangle {
+        background: #000000e6;
+        Text {
+            y: parent.height * 0.22;
+            width: parent.width;
+            horizontal-alignment: center;
+            text: "Who's watching?";
+            color: Theme.text;
+            font-size: 40px * Theme.scale;
+            font-weight: 700;
+        }
+        for pr[i] in root.profiles: Rectangle {
+            property <length> slot: 190px * Theme.scale;
+            property <length> d: 140px * Theme.scale;
+            x: (parent.width - root.profiles.length * self.slot) / 2 + i * self.slot;
+            y: parent.height * 0.36;
+            width: self.slot;
+            height: self.d + 70px * Theme.scale;
+            Rectangle {
+                x: (parent.width - parent.d) / 2;
+                y: 0;
+                width: parent.d;
+                height: parent.d;
+                border-radius: parent.d / 2;
+                background: pr.add ? #ffffff14 : pr.tint;
+                border-width: i == root.profiles-focus ? 5px : 0px;
+                border-color: #ffffff;
+                Text {
+                    text: pr.add ? "+" : pr.initial;
+                    color: #ffffff;
+                    font-size: 64px * Theme.scale;
+                    font-weight: 700;
+                }
+            }
+            Text {
+                y: parent.d + 14px * Theme.scale;
+                height: 30px * Theme.scale;
+                width: parent.width;
+                horizontal-alignment: center;
+                text: pr.name + (pr.locked ? "  · PIN" : "");
+                color: i == root.profiles-focus ? #ffffff : Theme.dim;
+                font-size: 20px * Theme.scale;
+                font-weight: pr.current ? 700 : 400;
+                overflow: elide;
+            }
+        }
+        Text {
+            y: parent.height - 110px;
+            width: parent.width;
+            horizontal-alignment: center;
+            text: "◀ ▶ choose · OK switch · Back cancel";
+            color: Theme.dim;
+            font-size: 16px * Theme.scale;
+        }
+    }
+
+    // ---------------------------------------------------------------- PIN pad
+    if root.pin-open: Rectangle {
+        background: #000000e6;
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: 560px * Theme.scale;
+            height: 330px * Theme.scale;
+            border-radius: 14px;
+            background: Theme.panel;
+            Text {
+                y: 28px * Theme.scale;
+                width: parent.width;
+                horizontal-alignment: center;
+                text: root.pin-title;
+                color: Theme.text;
+                font-size: 24px * Theme.scale;
+                font-weight: 700;
+            }
+            for d in 4: Rectangle {
+                property <length> bw: 76px * Theme.scale;
+                x: (parent.width - 4 * self.bw - 3 * 18px) / 2 + d * (self.bw + 18px);
+                y: 90px * Theme.scale;
+                width: self.bw;
+                height: 96px * Theme.scale;
+                border-radius: 10px;
+                background: Theme.tile;
+                border-width: d == root.pin-len ? 3px : 0px;
+                border-color: Theme.accent;
+                Text {
+                    text: d < root.pin-len ? "•" : d == root.pin-len ? root.pin-cur : "";
+                    color: d == root.pin-len ? #ffffff : Theme.dim;
+                    font-size: 44px * Theme.scale;
+                    font-weight: 700;
+                }
+            }
+            Text {
+                y: 206px * Theme.scale;
+                width: parent.width;
+                horizontal-alignment: center;
+                text: root.pin-error;
+                color: #ff7b72;
+                font-size: 17px * Theme.scale;
+            }
+            Text {
+                y: 262px * Theme.scale;
+                width: parent.width;
+                horizontal-alignment: center;
+                text: "▲ ▼ digit · OK next · ◀ delete · or type with number keys";
+                color: Theme.dim;
+                font-size: 15px * Theme.scale;
+            }
         }
     }
 

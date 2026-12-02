@@ -12,6 +12,15 @@ All notable changes are listed here. The format follows
   and description. The backdrop loads once focus rests, so fast scrolling stays smooth
 - Movie page: backdrop, poster, details, description; Play / Resume / Start over and
   Mark watched / unwatched
+
+### Changed
+
+- Control bar buttons are icons (drawn as shapes, no font needed); the focused one is named
+  underneath
+
+### Fixed
+
+- Removed an `INFO` key binding mpv doesn't know (it logged "Unknown key" on every start)
 - History page (header button): everything you've played, newest first, marked
   "Today", "Yesterday" or the date
 

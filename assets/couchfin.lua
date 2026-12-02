@@ -25,12 +25,6 @@ local focus = 2
 local next_label = nil
 local refresh_timer, hide_timer
 
--- character count that works on LuaJIT (no utf8 library there)
-local function ulen(s)
-    local _, n = s:gsub("[^\128-\191]", "")
-    return n
-end
-
 local function sound(name)
     mp.commandv("script-message", "couchfin-sound", name)
 end
@@ -46,14 +40,14 @@ end
 local function buttons()
     local paused = mp.get_property_bool("pause")
     local b = {
-        { id = "back", label = "« 10 s" },
-        { id = "pause", label = paused and "▶  Play" or "❚❚  Pause" },
-        { id = "fwd", label = "30 s »" },
-        { id = "subs", label = "Subtitles" },
-        { id = "audio", label = "Audio" },
+        { id = "back", label = "Back 10 s", icon = "rewind" },
+        { id = "pause", label = paused and "Play" or "Pause", icon = paused and "play" or "pause" },
+        { id = "fwd", label = "Forward 30 s", icon = "forward" },
+        { id = "subs", label = "Subtitles", icon = "subs", group = true },
+        { id = "audio", label = "Audio", icon = "audio" },
     }
-    if next_label then b[#b + 1] = { id = "next", label = "Next episode" } end
-    b[#b + 1] = { id = "stop", label = "Stop" }
+    if next_label then b[#b + 1] = { id = "next", label = "Next episode", icon = "next" } end
+    b[#b + 1] = { id = "stop", label = "Stop", icon = "stop" }
     return b
 end
 
@@ -63,6 +57,62 @@ local function box(a, x0, y0, x1, y1, r, color, alpha)
     a:draw_start()
     a:round_rect_cw(x0, y0, x1, y1, r)
     a:draw_stop()
+end
+
+-- a filled polygon in screen coordinates
+local function poly(a, color, pts)
+    a:new_event()
+    a:append(string.format("{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H%s&\\1a&H00&}", color))
+    a:draw_start()
+    a:move_to(pts[1], pts[2])
+    for i = 3, #pts, 2 do a:line_to(pts[i], pts[i + 1]) end
+    a:draw_stop()
+end
+
+-- Icons are drawn as shapes (no font needed), centred on (x, y), about 2*r across.
+local ICONS = {}
+function ICONS.play(a, x, y, r, c, _)
+    poly(a, c, { x - 0.45 * r, y - 0.62 * r, x + 0.65 * r, y, x - 0.45 * r, y + 0.62 * r })
+end
+function ICONS.pause(a, x, y, r, c, _)
+    poly(a, c, { x - 0.5 * r, y - 0.6 * r, x - 0.14 * r, y - 0.6 * r, x - 0.14 * r, y + 0.6 * r, x - 0.5 * r, y + 0.6 * r })
+    poly(a, c, { x + 0.14 * r, y - 0.6 * r, x + 0.5 * r, y - 0.6 * r, x + 0.5 * r, y + 0.6 * r, x + 0.14 * r, y + 0.6 * r })
+end
+function ICONS.rewind(a, x, y, r, c, _)
+    poly(a, c, { x + 0.05 * r, y - 0.5 * r, x - 0.65 * r, y, x + 0.05 * r, y + 0.5 * r })
+    poly(a, c, { x + 0.7 * r, y - 0.5 * r, x, y, x + 0.7 * r, y + 0.5 * r })
+end
+function ICONS.forward(a, x, y, r, c, _)
+    poly(a, c, { x - 0.05 * r, y - 0.5 * r, x + 0.65 * r, y, x - 0.05 * r, y + 0.5 * r })
+    poly(a, c, { x - 0.7 * r, y - 0.5 * r, x, y, x - 0.7 * r, y + 0.5 * r })
+end
+function ICONS.next(a, x, y, r, c, _)
+    poly(a, c, { x - 0.55 * r, y - 0.55 * r, x + 0.3 * r, y, x - 0.55 * r, y + 0.55 * r })
+    poly(a, c, { x + 0.35 * r, y - 0.55 * r, x + 0.58 * r, y - 0.55 * r, x + 0.58 * r, y + 0.55 * r, x + 0.35 * r, y + 0.55 * r })
+end
+function ICONS.stop(a, x, y, r, c, _)
+    poly(a, c, { x - 0.48 * r, y - 0.48 * r, x + 0.48 * r, y - 0.48 * r, x + 0.48 * r, y + 0.48 * r, x - 0.48 * r, y + 0.48 * r })
+end
+function ICONS.subs(a, x, y, r, c, bg)
+    -- a speech-bubble-like screen with two subtitle lines cut out
+    a:new_event()
+    a:append(string.format("{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H%s&}", c))
+    a:draw_start()
+    a:round_rect_cw(x - 0.7 * r, y - 0.5 * r, x + 0.7 * r, y + 0.5 * r, 0.14 * r)
+    a:draw_stop()
+    poly(a, bg, { x - 0.48 * r, y + 0.0 * r, x - 0.1 * r, y + 0.0 * r, x - 0.1 * r, y + 0.14 * r, x - 0.48 * r, y + 0.14 * r })
+    poly(a, bg, { x + 0.02 * r, y + 0.0 * r, x + 0.48 * r, y + 0.0 * r, x + 0.48 * r, y + 0.14 * r, x + 0.02 * r, y + 0.14 * r })
+    poly(a, bg, { x - 0.48 * r, y + 0.24 * r, x + 0.2 * r, y + 0.24 * r, x + 0.2 * r, y + 0.38 * r, x - 0.48 * r, y + 0.38 * r })
+end
+function ICONS.audio(a, x, y, r, c, _)
+    -- speaker plus three rising bars
+    poly(a, c, { x - 0.72 * r, y - 0.2 * r, x - 0.45 * r, y - 0.2 * r, x - 0.1 * r, y - 0.55 * r,
+                 x - 0.1 * r, y + 0.55 * r, x - 0.45 * r, y + 0.2 * r, x - 0.72 * r, y + 0.2 * r })
+    local bars = { { 0.08, 0.18 }, { 0.32, 0.36 }, { 0.56, 0.56 } }
+    for _, b in ipairs(bars) do
+        local bx, h = x + b[1] * r, b[2] * r
+        poly(a, c, { bx, y - h, bx + 0.13 * r, y - h, bx + 0.13 * r, y + h, bx, y + h })
+    end
 end
 
 local function text(a, x, y, an, size, color, s, bold)
@@ -108,21 +158,24 @@ local function render()
     text(a, x0, 872, 4, 30, TEXT, fmt(pos), false)
     text(a, x1, 872, 6, 30, DIM, "-" .. fmt(dur - pos), false)
 
-    -- buttons, centred
+    -- round icon buttons, centred; the focused one shows its name underneath
     local list = buttons()
     if focus > #list then focus = #list end
-    local size, padx, gap, h = 32, 34, 22, 72
-    local widths, total = {}, 0
+    local d, gap, group_gap = 92, 26, 70
+    local total = 0
     for i, b in ipairs(list) do
-        widths[i] = math.floor(ulen(b.label) * size * 0.56) + padx * 2
-        total = total + widths[i] + (i > 1 and gap or 0)
+        total = total + d + (i > 1 and (b.group and group_gap or gap) or 0)
     end
-    local x, top = (W - total) / 2, 940
+    local x, cy = (W - total) / 2, 948
     for i, b in ipairs(list) do
+        if i > 1 then x = x + (b.group and group_gap or gap) end
         local focused = (i == focus)
-        box(a, x, top, x + widths[i], top + h, h / 2, focused and ACCENT or "FFFFFF", focused and "00" or "D8")
-        text(a, x + widths[i] / 2, top + h / 2, 5, size, focused and "FFFFFF" or TEXT, b.label, focused)
-        x = x + widths[i] + gap
+        local cx = x + d / 2
+        local bg = focused and ACCENT or "3A332E"
+        box(a, x, cy - d / 2, x + d, cy + d / 2, d / 2, focused and ACCENT or "FFFFFF", focused and "00" or "D0")
+        ICONS[b.icon](a, cx, cy, d * 0.34, focused and "FFFFFF" or TEXT, bg)
+        if focused then text(a, cx, cy + d / 2 + 30, 5, 28, TEXT, b.label, true) end
+        x = x + d
     end
 
     overlay.data = a.text

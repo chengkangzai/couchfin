@@ -65,7 +65,10 @@ heavy lifting to the Pi's video hardware through mpv.
 ## Features
 
 - Home screen: Continue Watching, Next Up, your libraries, and the latest items in each library
-- Library grid, and a series page with seasons and episodes
+- Libraries in three views, remembered per library: **Grid** (posters), **List** (poster,
+  details and description) or **Showcase** (the focused title's backdrop fills the screen
+  with its details, over rows of posters). Press Up from the top row to reach the View buttons
+- A series page with seasons and episodes
 - Resume or start over
 - Watch progress is reported to Jellyfin, so it stays in sync with your other devices
 - **Subtitles you can switch while the video plays**: press ↑ for a large on-screen menu
@@ -164,6 +167,8 @@ sign-in itself; you only edit the file to change track preferences:
   // "icon" is a PNG, JPEG or SVG file, or an installed icon name. Without it, Couchfin looks
   // for ~/.config/couchfin/icons/<name>.svg/.png, then the system icon named after the app
   // (Kodi's own icon is found this way), and otherwise shows the name on a coloured tile.
+  // How each library is shown: "grid", "list" or "showcase" (set from the View buttons)
+  "libraryViews": { "<library id>": "showcase" },
   "apps": [
     { "name": "Kodi", "command": "touch /tmp/want-kodi; swaymsg exit" },
     { "name": "AirPlay", "command": "touch /tmp/want-airplay; swaymsg exit", "icon": "~/Pictures/airplay.svg" }

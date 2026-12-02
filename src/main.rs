@@ -31,6 +31,44 @@ const SHELF_H_WIDE: f32 = 162.0 + 46.0 + 44.0 + 12.0;
 const SHELF_H_POSTER: f32 = 252.0 + 46.0 + 44.0 + 12.0;
 const GRID_COLS: usize = 6;
 const GRID_ROW_H: f32 = 252.0 + 46.0 + 24.0;
+const LIST_ROW_H: f32 = 150.0 + 10.0;
+const SHOW_COLS: usize = 8;
+const SHOW_ROW_H: f32 = 198.0 + 22.0;
+
+/// How a library page is laid out. Chosen per library with the View buttons in its header.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum View {
+    /// rows of posters
+    Grid,
+    /// one item per row: poster, details and description
+    List,
+    /// the focused item's backdrop fills the screen, with its details and rows of posters
+    Showcase,
+}
+
+impl View {
+    const ALL: [View; 3] = [View::Grid, View::List, View::Showcase];
+
+    fn id(self) -> &'static str {
+        match self {
+            View::Grid => "grid",
+            View::List => "list",
+            View::Showcase => "showcase",
+        }
+    }
+
+    fn from_id(s: &str) -> View {
+        View::ALL.into_iter().find(|v| v.id() == s).unwrap_or(View::Grid)
+    }
+
+    fn cols(self) -> usize {
+        match self {
+            View::Grid => GRID_COLS,
+            View::List => 1,
+            View::Showcase => SHOW_COLS,
+        }
+    }
+}
 const EP_ROW_H: f32 = 158.0;
 const KB_COLS: usize = 6;
 const RES_COLS: usize = 4;
@@ -75,8 +113,13 @@ enum Page {
     Home,
     Grid {
         title: String,
+        /// remembers the chosen view: a library id, or "history"
+        key: String,
         items: Vec<Item>,
         focus: usize,
+        view: View,
+        /// focus is on the View buttons
+        bar: bool,
     },
     Series {
         series: Item,
@@ -232,6 +275,17 @@ impl App {
             subtitle: it.subtitle.clone().into(),
             has_img: img.is_some(),
             img: img.unwrap_or_default(),
+            // the list view's details line: the subtitle (year, "S1:E2", when watched…) unless
+            // the details already start with it
+            meta: if it.subtitle.is_empty() || it.meta.starts_with(&it.subtitle) {
+                it.meta.clone()
+            } else if it.meta.is_empty() {
+                it.subtitle.clone()
+            } else {
+                format!("{} · {}", it.subtitle, it.meta)
+            }
+            .into(),
+            overview: it.overview.clone().into(),
             app: it.kind == "App",
             tint: if it.kind == "App" { app_tint(&it.title) } else { Default::default() },
             progress: it.progress,
@@ -821,7 +875,9 @@ impl App {
                     it.subtitle = if it.kind == "Episode" { format!("{when} · {}", it.subtitle) } else { when };
                 }
                 app.push();
-                app.page = Page::Grid { title: "History".into(), items, focus: 0 };
+                let view = app.view_for("history");
+                app.page =
+                    Page::Grid { title: "History".into(), key: "history".into(), items, focus: 0, view, bar: false };
                 app.ui.set_status("".into());
                 app.render_grid();
             }
@@ -1098,15 +1154,16 @@ impl App {
     }
 
     // ---------------------------------------------------------------- grid
-    fn open_grid(&mut self, view: Item) {
+    fn open_grid(&mut self, lib: Item) {
         let (api, nav) = (self.api.clone(), self.nav_gen);
-        let title = view.title.clone();
+        let (title, key) = (lib.title.clone(), lib.id.clone());
         self.status("Loading…");
-        spawn(async move { api.library(&view).await }, move |app, r| match r {
+        spawn(async move { api.library(&lib).await }, move |app, r| match r {
             _ if app.nav_gen != nav => {}
             Ok(items) if !items.is_empty() => {
                 app.push();
-                app.page = Page::Grid { title, items, focus: 0 };
+                let view = app.view_for(&key);
+                app.page = Page::Grid { title, key, items, focus: 0, view, bar: false };
                 app.ui.set_status("".into());
                 app.render_grid();
             }
@@ -1115,22 +1172,43 @@ impl App {
         });
     }
 
+    fn view_for(&self, key: &str) -> View {
+        self.api.cfg.library_views.get(key).map(|v| View::from_id(v)).unwrap_or(View::Grid)
+    }
+
     fn render_grid(&mut self) {
         self.epoch += 1;
-        let Page::Grid { title, items, focus } = &self.page else { return };
-        let (title, n, focus) = (title.clone(), items.len(), *focus);
+        let Page::Grid { title, items, focus, view, bar, .. } = &self.page else { return };
+        let (title, n, focus, view, bar) = (title.clone(), items.len(), *focus, *view, *bar);
         self.ui.set_grid_title(title.into());
         self.ui.set_grid_count(n as i32);
+        self.ui.set_grid_view(view.id().into());
+        self.ui.set_grid_bar(bar);
         self.grid_window = (usize::MAX, 0);
+        if view == View::Showcase {
+            // the banner's backdrop is per page; start clean so the home one never shows here
+            self.hero_url.clear();
+            self.hero_shown = false;
+            self.ui.set_hero_has_backdrop(false);
+        }
         self.ui.set_page("grid".into());
         self.update_grid(focus);
     }
 
     fn update_grid(&mut self, focus: usize) {
-        let Page::Grid { items, .. } = &self.page else { return };
-        let row = focus / GRID_COLS;
-        let lo = row.saturating_sub(2) * GRID_COLS;
-        let hi = ((row + 4) * GRID_COLS).min(items.len());
+        let Page::Grid { items, view, .. } = &self.page else { return };
+        let view = *view;
+        let cols = view.cols();
+        let row = focus / cols;
+        // rows kept in the model behind / ahead of the focused one
+        let (behind, ahead) = match view {
+            View::Grid => (2, 4),
+            View::List => (3, 6),
+            View::Showcase => (1, 3),
+        };
+        let lo = row.saturating_sub(behind) * cols;
+        let hi = ((row + ahead) * cols).min(items.len());
+        let focused = items.get(focus).cloned();
         if (lo, hi) != self.grid_window {
             // copy just the visible slice (a library can hold thousands of items)
             let visible: Vec<Item> = items[lo..hi].to_vec();
@@ -1142,21 +1220,61 @@ impl App {
             }
         }
         self.ui.set_grid_focus(focus as i32);
-        self.ui.set_grid_scroll((row as f32 * GRID_ROW_H - 150.0).max(0.0));
+        let scroll = match view {
+            View::Grid => row as f32 * GRID_ROW_H - 150.0,
+            View::List => row as f32 * LIST_ROW_H - LIST_ROW_H,
+            View::Showcase => row as f32 * SHOW_ROW_H,
+        };
+        self.ui.set_grid_scroll(scroll.max(0.0));
+        if view == View::Showcase
+            && let Some(it) = focused
+        {
+            self.set_hero(&it);
+        }
     }
 
     fn grid_key(&mut self, k: &str) -> bool {
-        let Page::Grid { items, focus, .. } = &mut self.page else { return false };
+        let Page::Grid { items, focus, view, bar, key, .. } = &mut self.page else { return false };
+        if *bar {
+            let cur = View::ALL.iter().position(|v| v == view).unwrap_or(0);
+            let next = match k {
+                "left" => cur.saturating_sub(1),
+                "right" => (cur + 1).min(View::ALL.len() - 1),
+                "down" | "ok" => {
+                    *bar = false;
+                    self.ui.set_grid_bar(false);
+                    return true;
+                }
+                "up" => return true,
+                _ => return false,
+            };
+            if next != cur {
+                *view = View::ALL[next];
+                let (key, id) = (key.clone(), view.id());
+                self.api.cfg.library_views.insert(key, id.to_string());
+                if let Err(e) = self.api.cfg.save() {
+                    self.status(format!("Couldn't save the view: {e:#}"));
+                }
+                self.render_grid();
+            }
+            return true;
+        }
         let n = items.len();
         let f = *focus;
+        let cols = view.cols();
         let nf = match k {
-            "left" if f % GRID_COLS > 0 => f - 1,
-            "right" if f + 1 < n && (f + 1) % GRID_COLS != 0 => f + 1,
-            "up" if f >= GRID_COLS => f - GRID_COLS,
-            "down" if f + GRID_COLS < n => f + GRID_COLS,
-            "down" if f / GRID_COLS < (n - 1) / GRID_COLS => n - 1,
-            "pagedown" => (f + GRID_COLS * 3).min(n - 1),
-            "pageup" => f.saturating_sub(GRID_COLS * 3),
+            "left" if f % cols > 0 => f - 1,
+            "right" if f + 1 < n && (f + 1) % cols != 0 => f + 1,
+            "up" if f >= cols => f - cols,
+            "up" => {
+                *bar = true;
+                self.ui.set_grid_bar(true);
+                return true;
+            }
+            "down" if f + cols < n => f + cols,
+            "down" if f / cols < (n - 1) / cols => n - 1,
+            "pagedown" => (f + cols * 3).min(n - 1),
+            "pageup" => f.saturating_sub(cols * 3),
             "ok" => {
                 let it = items[f].clone();
                 self.open(it);

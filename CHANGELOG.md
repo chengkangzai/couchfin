@@ -8,6 +8,9 @@ All notable changes are listed here. The format follows
 
 ### Added
 
+- Library views: Grid, List (poster, details, description) and Showcase (the focused
+  title's backdrop fills the screen with its details, over rows of posters). Switch with the
+  View buttons (Up from the top row); the choice is remembered per library and for History
 - Pictures on the Apps row: an `icon` per app (file or installed icon name), found
   automatically by app name when unset, with a coloured name tile as the fallback
 

@@ -42,6 +42,10 @@ pub struct Config {
     /// Extra apps shown in an "Apps" row on the home screen (for kiosk setups).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub apps: Vec<AppLauncher>,
+    /// How each library is shown ("grid", "list" or "showcase"), by library id. Chosen with
+    /// the View buttons at the top of a library.
+    #[serde(default, rename = "libraryViews", skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub library_views: std::collections::BTreeMap<String, String>,
 }
 
 fn yes() -> bool {
@@ -617,11 +621,18 @@ impl Jellyfin {
                         ("sortBy", "SortName"),
                         ("sortOrder", "Ascending"),
                         ("limit", "5000"),
+                        ("fields", "Overview,Genres"),
                     ],
                 )
                 .await?
             }
-            None => self.get("/Items", &[("userId", &uid), ("parentId", &view.id), ("sortBy", "SortName")]).await?,
+            None => {
+                self.get(
+                    "/Items",
+                    &[("userId", &uid), ("parentId", &view.id), ("sortBy", "SortName"), ("fields", "Overview,Genres")],
+                )
+                .await?
+            }
         };
         Ok(self.items(&d, false))
     }

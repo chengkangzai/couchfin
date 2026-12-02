@@ -227,6 +227,9 @@ pub struct Item {
     pub rating: f32,
     /// When it was added to the library (RFC 3339).
     pub added: String,
+    pub genres: Vec<String>,
+    /// A landscape (16:9) picture for wide cards: the item's Thumb, else its backdrop.
+    pub thumb: String,
 }
 
 #[derive(Clone, Debug)]
@@ -515,6 +518,17 @@ impl Jellyfin {
             (name.clone(), y)
         };
         let sort_name = Some(s(v, "SortName")).filter(|x| !x.is_empty()).unwrap_or_else(|| name.clone());
+        let thumb = if has("Thumb") {
+            self.image_url(&id, "Thumb", WIDE_W, WIDE_H, &tag("Thumb"))
+        } else if !first("BackdropImageTags").is_empty() {
+            self.image_url(&id, "Backdrop", WIDE_W, WIDE_H, &first("BackdropImageTags"))
+        } else {
+            String::new()
+        };
+        let genres = v["Genres"]
+            .as_array()
+            .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+            .unwrap_or_default();
         Item {
             id,
             kind,
@@ -537,6 +551,8 @@ impl Jellyfin {
             year: i(v, "ProductionYear").unwrap_or(0) as i32,
             rating: v.get("CommunityRating").and_then(Value::as_f64).unwrap_or(0.0) as f32,
             added: s(v, "DateCreated"),
+            genres,
+            thumb,
         }
     }
 

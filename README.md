@@ -66,9 +66,10 @@ heavy lifting to the Pi's video hardware through mpv.
 
 - Home screen: Continue Watching, Next Up, your libraries, and the latest items in each library
 - Libraries in three views, remembered per library: **Grid** (posters), **List** (poster,
-  details and description) or **Showcase** (the focused title's backdrop fills the screen
-  with its details, over rows of posters). Press Up from the top row for the Search button
-  and the Sort ▾ and View ▾ menus
+  details and description) or **Showcase**, laid out like Netflix: the focused title's
+  backdrop and details fill the top, over rows of landscape cards (Continue watching, Newly
+  added, Top rated, Not watched yet, one row per genre, then everything). Press Up from the
+  top row for the Search button and the Sort ▾ and View ▾ menus
 - Sort each library A–Z, by date added, year or rating. A–Z works across scripts the way phone
   contact lists do: Chinese titles sort by pinyin among the Latin ones (北京 under B), Korean
   titles follow in 가나다 order under ㄱ–ㅎ, Japanese kana under あ–わ, digits under #.

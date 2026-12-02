@@ -73,19 +73,12 @@ fn grid_row_h() -> f32 {
 fn list_row_h() -> f32 {
     196.0 * sc() + 10.0
 }
-fn show_cols() -> usize {
-    // posters sit below the banner, so one row must fit in the ~320 px under it
-    let mut cols = fit(SCREEN_W - 2.0 * MARGIN, 150.0 * sc(), 16.0);
-    while (SCREEN_W - 2.0 * MARGIN + 16.0) / cols as f32 - 16.0 > 212.0 {
-        cols += 1;
-    }
-    cols
-}
-fn show_tile_w() -> f32 {
-    (SCREEN_W - 2.0 * MARGIN + 16.0) / show_cols() as f32 - 16.0
+/// Showcase cards are landscape (16:9), like Netflix's
+fn show_card_w() -> f32 {
+    240.0 * sc()
 }
 fn show_row_h() -> f32 {
-    show_tile_w() * 1.5 + 22.0
+    34.0 * sc() + show_card_w() * 9.0 / 16.0 + label_h() + 16.0
 }
 fn res_cols() -> usize {
     fit(SCREEN_W - 492.0 - 8.0, poster_w(), GAP)
@@ -157,6 +150,59 @@ fn sort_items(items: &mut [Item], sort: Sort) -> Vec<(String, usize)> {
     vec![]
 }
 
+/// A Showcase row, Netflix style: "Newly added", "Top rated", one per genre, then everything.
+#[derive(Clone, Debug)]
+struct ShowRow {
+    title: String,
+    /// positions in the library's items
+    idx: Vec<usize>,
+    /// focused card
+    col: usize,
+}
+
+fn build_rows(items: &[Item], sort: Sort, history: bool) -> Vec<ShowRow> {
+    let row = |title: &str, idx: Vec<usize>| ShowRow { title: title.into(), idx, col: 0 };
+    let all: Vec<usize> = (0..items.len()).collect();
+    if history {
+        return vec![row("Recently watched", all)];
+    }
+    let mut rows = vec![];
+    let going: Vec<usize> =
+        all.iter().copied().filter(|&i| items[i].progress > 0.01 && items[i].progress < 0.99).collect();
+    if !going.is_empty() {
+        rows.push(row("Continue watching", going));
+    }
+    let mut by = |title: &str, key: &dyn Fn(&Item) -> (bool, String)| {
+        let mut v: Vec<usize> = all.iter().copied().filter(|&i| key(&items[i]).0).collect();
+        v.sort_by_cached_key(|&i| std::cmp::Reverse(key(&items[i]).1));
+        v.truncate(24);
+        if v.len() >= 3 {
+            rows.push(row(title, v));
+        }
+    };
+    by("Newly added", &|it| (!it.added.is_empty(), it.added.clone()));
+    by("Top rated", &|it| (it.rating > 0.0, format!("{:06.2}", it.rating)));
+    let unwatched = |it: &Item| !it.played && (it.kind != "Series" || it.unplayed > 0);
+    by("Not watched yet", &|it| (unwatched(it), it.added.clone()));
+    // genres, most common first; each row newest first
+    let mut count: std::collections::HashMap<&str, usize> = Default::default();
+    for it in items {
+        for g in &it.genres {
+            *count.entry(g.as_str()).or_default() += 1;
+        }
+    }
+    let mut genres: Vec<(&str, usize)> = count.into_iter().filter(|g| g.1 >= 3).collect();
+    genres.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+    for (g, _) in genres.into_iter().take(10) {
+        let mut v: Vec<usize> = all.iter().copied().filter(|&i| items[i].genres.iter().any(|x| x == g)).collect();
+        v.sort_by_key(|&i| std::cmp::Reverse(items[i].year));
+        v.truncate(30);
+        rows.push(row(g, v));
+    }
+    rows.push(row(&format!("All titles · {}", sort.label()), all));
+    rows
+}
+
 /// Where the remote is on a library page.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Zone {
@@ -214,8 +260,8 @@ impl View {
     fn cols(self) -> usize {
         match self {
             View::Grid => grid_cols(),
-            View::List => 1,
-            View::Showcase => show_cols(),
+            // Showcase moves through rows of its own (see ShowRow)
+            View::List | View::Showcase => 1,
         }
     }
 }
@@ -269,6 +315,9 @@ enum Page {
         /// A–Z rail entries: (letter, first item); empty unless sorted by name
         letters: Vec<(String, usize)>,
         zone: Zone,
+        /// Showcase rows (built when Showcase is first shown) and the focused one
+        rows: Vec<ShowRow>,
+        row: usize,
     },
     Series {
         series: Item,
@@ -320,6 +369,8 @@ enum SettingId {
 #[derive(Clone, Copy, PartialEq)]
 enum ImgSlot {
     Shelf(usize, usize),
+    /// Showcase row, card
+    Show(usize, usize),
     Grid(usize),
     Episode(usize),
     Backdrop,
@@ -360,6 +411,9 @@ struct App {
     focus_row: usize,
     shelf_models: Vec<Rc<VecModel<Card>>>,
     shelves_model: Rc<VecModel<Shelf>>,
+    /// library Showcase rows
+    show_models: Vec<Rc<VecModel<Card>>>,
+    show_rows_model: Rc<VecModel<Shelf>>,
     // windowed list models
     grid_model: Rc<VecModel<Card>>,
     grid_window: (usize, usize),
@@ -563,6 +617,11 @@ impl App {
                 if let Some(m) = self.shelf_models.get(r)
                     && self.shelves.get(r).and_then(|s| s.items.get(c)).map(|i| i.image.as_str()) == Some(url)
                 {
+                    set(m, c);
+                }
+            }
+            ImgSlot::Show(r, c) => {
+                if let Some(m) = self.show_models.get(r) {
                     set(m, c);
                 }
             }
@@ -1090,6 +1149,8 @@ impl App {
                     sort: Sort::Added, // unused: History stays in watched order
                     letters: vec![],
                     zone: Zone::Items,
+                    rows: vec![],
+                    row: 0,
                 };
                 app.ui.set_status("".into());
                 app.render_grid();
@@ -1389,8 +1450,7 @@ impl App {
         self.ui.set_grid_cols(grid_cols() as i32);
         self.ui.set_grid_poster_w(grid_poster_w());
         self.ui.set_home_poster_w(home_poster_w());
-        self.ui.set_show_tile_w(show_tile_w());
-        self.ui.set_show_cols(show_cols() as i32);
+        self.ui.set_show_card_w(show_card_w());
         self.ui.set_search_res_cols(res_cols() as i32);
     }
 
@@ -1406,7 +1466,18 @@ impl App {
                 let view = app.view_for(&key);
                 let sort = app.api.cfg.library_sorts.get(&key).map(|v| Sort::from_id(v)).unwrap_or(Sort::Name);
                 let letters = sort_items(&mut items, sort);
-                app.page = Page::Grid { title, key, items, focus: 0, view, sort, letters, zone: Zone::Items };
+                app.page = Page::Grid {
+                    title,
+                    key,
+                    items,
+                    focus: 0,
+                    view,
+                    sort,
+                    letters,
+                    zone: Zone::Items,
+                    rows: vec![],
+                    row: 0,
+                };
                 app.ui.set_status("".into());
                 app.render_grid();
             }
@@ -1421,7 +1492,7 @@ impl App {
 
     fn render_grid(&mut self) {
         self.epoch += 1;
-        let Page::Grid { title, key, items, focus, view, sort, letters, zone } = &self.page else { return };
+        let Page::Grid { title, key, items, focus, view, sort, letters, zone, .. } = &self.page else { return };
         let (title, n, focus, view, zone) = (title.clone(), items.len(), *focus, *view, *zone);
         let sort_label = if key == "history" { "" } else { sort.label() };
         let letter_model: Vec<SharedString> = letters.iter().map(|l| l.0.clone().into()).collect();
@@ -1439,7 +1510,84 @@ impl App {
             self.ui.set_hero_has_backdrop(false);
         }
         self.ui.set_page("grid".into());
-        self.update_grid(focus);
+        if view == View::Showcase {
+            self.render_showcase();
+        } else {
+            self.update_grid(focus);
+        }
+    }
+
+    /// Builds the Showcase rows' models (cards use the 16:9 pictures).
+    fn render_showcase(&mut self) {
+        let Page::Grid { items, rows, sort, key, .. } = &mut self.page else { return };
+        if rows.is_empty() {
+            *rows = build_rows(items, *sort, key == "history");
+        }
+        let (items, rows) = (items.clone(), rows.clone());
+        self.show_models.clear();
+        let mut shelves = vec![];
+        for (r, row) in rows.iter().enumerate() {
+            let cards: Vec<Card> = row
+                .idx
+                .iter()
+                .enumerate()
+                .map(|(c, &i)| {
+                    let it = &items[i];
+                    let mut card = self.card(it, c);
+                    let img = self.images.get(&it.thumb).cloned();
+                    card.has_img = img.is_some();
+                    card.img = img.unwrap_or_default();
+                    card
+                })
+                .collect();
+            let m = Rc::new(VecModel::from(cards));
+            shelves.push(Shelf {
+                title: row.title.clone().into(),
+                wide: true,
+                items: ModelRc::from(m.clone()),
+                col: row.col as i32,
+                y: r as f32 * show_row_h(),
+                scroll_x: 0.0,
+            });
+            self.show_models.push(m);
+        }
+        self.show_rows_model.set_vec(shelves);
+        self.update_showcase();
+    }
+
+    /// Moves the Showcase to its focused row and card: rows above slide away, the focused card
+    /// sits at the left like Netflix, and the banner shows it.
+    fn update_showcase(&mut self) {
+        let Page::Grid { items, rows, row, focus, .. } = &mut self.page else { return };
+        let Some(cur) = rows.get(*row) else { return };
+        *focus = cur.idx.get(cur.col).copied().unwrap_or(0);
+        let (r, it) = (*row, items.get(*focus).cloned());
+        let step = show_card_w() + GAP;
+        let visible = ((SCREEN_W - MARGIN) / step).ceil() as usize + 1;
+        // pictures for the focused row and the one below it
+        let mut wants = vec![];
+        for rr in r..(r + 2).min(rows.len()) {
+            let col = rows[rr].col;
+            for c in col.saturating_sub(1)..(col + visible).min(rows[rr].idx.len()) {
+                wants.push((items[rows[rr].idx[c]].thumb.clone(), rr, c));
+            }
+        }
+        let cols: Vec<usize> = rows.iter().map(|x| x.col).collect();
+        for (i, col) in cols.into_iter().enumerate() {
+            if let Some(mut sh) = self.show_rows_model.row_data(i) {
+                sh.col = col as i32;
+                sh.scroll_x = col as f32 * step;
+                self.show_rows_model.set_row_data(i, sh);
+            }
+        }
+        self.ui.set_show_row(r as i32);
+        self.ui.set_show_scroll(r as f32 * show_row_h());
+        for (u, rr, c) in wants {
+            self.want_image(&u, ImgSlot::Show(rr, c), c);
+        }
+        if let Some(it) = it {
+            self.set_hero(&it);
+        }
     }
 
     fn set_grid_zone(&mut self, zone: Zone) {
@@ -1490,8 +1638,7 @@ impl App {
         // rows kept in the model behind / ahead of the focused one
         let (behind, ahead) = match view {
             View::Grid => (2, 4),
-            View::List => (3, 6),
-            View::Showcase => (1, 3),
+            View::List | View::Showcase => (3, 6),
         };
         let lo = row.saturating_sub(behind) * cols;
         let hi = ((row + ahead) * cols).min(items.len());
@@ -1509,19 +1656,16 @@ impl App {
         self.ui.set_grid_focus(focus as i32);
         let scroll = match view {
             View::Grid => row as f32 * grid_row_h() - 150.0,
-            View::List => row as f32 * list_row_h() - list_row_h(),
-            View::Showcase => row as f32 * show_row_h(),
+            _ => row as f32 * list_row_h() - list_row_h(),
         };
         self.ui.set_grid_scroll(scroll.max(0.0));
-        if view == View::Showcase
-            && let Some(it) = focused
-        {
-            self.set_hero(&it);
-        }
+        let _ = focused;
     }
 
     fn grid_key(&mut self, k: &str) -> bool {
-        let Page::Grid { key, items, focus, view, sort, letters, zone, .. } = &mut self.page else { return false };
+        let Page::Grid { key, items, focus, view, sort, letters, zone, rows, row, .. } = &mut self.page else {
+            return false;
+        };
         let history = key == "history";
         match *zone {
             Zone::Bar(c) => {
@@ -1562,6 +1706,7 @@ impl App {
                                 *sort = next;
                                 let cur = items.get(*focus).map(|it| it.id.clone());
                                 *letters = sort_items(items, next);
+                                rows.clear();
                                 // keep the same item focused
                                 *focus = cur.and_then(|id| items.iter().position(|it| it.id == id)).unwrap_or(0);
                                 self.api.cfg.library_sorts.insert(key.clone(), next.id().into());
@@ -1607,6 +1752,31 @@ impl App {
                 return true;
             }
             Zone::Items => {}
+        }
+        if *view == View::Showcase {
+            let Some(cur) = rows.get_mut(*row) else { return false };
+            match k {
+                "left" if cur.col > 0 => cur.col -= 1,
+                "right" if cur.col + 1 < cur.idx.len() => cur.col += 1,
+                "pageup" => cur.col = cur.col.saturating_sub(5),
+                "pagedown" => cur.col = (cur.col + 5).min(cur.idx.len() - 1),
+                "up" if *row > 0 => *row -= 1,
+                "up" => {
+                    *zone = Zone::Bar(2);
+                    self.set_grid_zone(Zone::Bar(2));
+                    return true;
+                }
+                "down" if *row + 1 < rows.len() => *row += 1,
+                "ok" => {
+                    let it = items[*focus].clone();
+                    self.open(it);
+                    return true;
+                }
+                "left" | "right" | "down" => return true,
+                _ => return false,
+            }
+            self.update_showcase();
+            return true;
         }
         let n = items.len();
         let f = *focus;
@@ -2277,6 +2447,8 @@ fn main() -> anyhow::Result<()> {
     let search_model = Rc::new(VecModel::<Card>::default());
     ui.set_search_results(ModelRc::from(search_model.clone()));
     ui.set_shelves(ModelRc::from(shelves_model.clone()));
+    let show_rows_model = Rc::new(VecModel::<Shelf>::default());
+    ui.set_show_rows(ModelRc::from(show_rows_model.clone()));
     ui.set_grid_items(ModelRc::from(grid_model.clone()));
     ui.set_episodes(ModelRc::from(ep_model.clone()));
     ui.set_seasons(ModelRc::from(season_model.clone()));
@@ -2313,6 +2485,8 @@ fn main() -> anyhow::Result<()> {
         focus_row: 0,
         shelf_models: vec![],
         shelves_model,
+        show_models: vec![],
+        show_rows_model,
         grid_model,
         grid_window: (usize::MAX, 0),
         ep_model,

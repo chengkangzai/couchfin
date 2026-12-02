@@ -14,7 +14,9 @@ All notable changes are listed here. The format follows
 - Image cache on disk (`~/.cache/couchfin/images`, 400 MB cap, least recently used removed
   first). Image URLs carry Jellyfin's image tag, so a changed picture is fetched again
 - Posters are requested at 280×420 (was 168×252) so they stay sharp at larger sizes
-- Library header: Search button plus Sort ▾ and View ▾ dropdown menus
+- Library header: Search button plus Sort ▾ and View ▾ dropdown menus, each sized to its label
+- Showcase view is now Netflix-style: banner over the focused title's backdrop, and rows of
+  16:9 cards (Continue watching, Newly added, Top rated, Not watched yet, genres, all titles)
 - Library sorting (A–Z, newly added, year, rating), remembered per library. A–Z orders
   Chinese by pinyin among Latin titles, then Korean (ㄱ–ㅎ), Japanese kana (あ–わ); digits go
   under #. An A–Z rail (Right at the end of a row) jumps to a letter

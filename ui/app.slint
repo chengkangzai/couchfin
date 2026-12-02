@@ -55,8 +55,9 @@ component CardView inherits Rectangle {
     in property <bool> focused;
     in property <bool> wide;
     in property <length> poster-w: Theme.poster-w; // the library grid widens posters to fill a row
-    property <length> img-w: wide ? Theme.wide-w : poster-w;
-    property <length> img-h: wide ? Theme.wide-h : poster-w * 1.5;
+    in property <length> wide-w: Theme.wide-w;     // Showcase uses smaller landscape cards
+    property <length> img-w: wide ? wide-w : poster-w;
+    property <length> img-h: wide ? wide-w * 9 / 16 : poster-w * 1.5;
     width: img-w;
     height: img-h + Theme.label-h;
 
@@ -324,67 +325,6 @@ component ListRow inherits Rectangle {
     }
 }
 
-// Library showcase view: a bare poster (the banner above names the focused one).
-component ShowTile inherits Rectangle {
-    in property <Card> card;
-    in property <bool> focused;
-    in property <length> w: 150px * Theme.scale;
-    width: w;
-    height: w * 1.5;
-    Rectangle {
-        border-radius: 8px;
-        clip: true;
-        background: Theme.tile;
-        if !card.has-img: Text {
-            x: 6px;
-            width: parent.width - 12px;
-            height: parent.height;
-            text: card.title;
-            color: Theme.dim;
-            font-size: 13px * Theme.scale;
-            wrap: word-wrap;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-        }
-        Image {
-            width: parent.width;
-            height: parent.height;
-            source: card.img;
-            image-fit: cover;
-        }
-        if card.progress > 0.01 && card.progress < 0.99: Rectangle {
-            y: parent.height - 4px;
-            height: 4px;
-            background: #000000a0;
-            Rectangle {
-                x: 0;
-                width: parent.width * card.progress;
-                background: Theme.accent;
-            }
-        }
-        if card.played: Rectangle {
-            x: parent.width - 26px;
-            y: 5px;
-            width: 20px;
-            height: 20px;
-            border-radius: 10px;
-            background: Theme.accent;
-            Text {
-                text: "✓";
-                color: white;
-                font-size: 12px * Theme.scale;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
-        }
-    }
-    Rectangle {
-        border-radius: 8px;
-        border-width: focused ? 4px : 0px;
-        border-color: Theme.accent;
-    }
-}
-
 export component AppWindow inherits Window {
     title: "Couchfin";
     background: Theme.bg;
@@ -424,10 +364,12 @@ export component AppWindow inherits Window {
     in property <[string]> grid-menu-items;
     in property <int> grid-menu-sel;         // highlighted option
     in property <int> grid-menu-cur;         // current choice (ticked)
-    in property <int> show-cols: 7;
+    in property <[Shelf]> show-rows;         // Showcase: Netflix-style rows
+    in property <int> show-row;
+    in property <length> show-scroll;
+    in property <length> show-card-w: 240px;
     in property <length> grid-poster-w: 168px;
     in property <length> home-poster-w: 168px;
-    in property <length> show-tile-w: 150px;
 
     // series page
     in property <string> series-title;
@@ -951,15 +893,38 @@ export component AppWindow inherits Window {
         y: 392px;
         height: parent.height - 392px;
         interactive: false;
-        content-height: 1000000px;
-        content-y: -root.grid-scroll;
-        animate content-y { duration: 180ms; easing: ease-out; }
-        for card in root.grid-items: ShowTile {
-            x: Theme.margin + mod(card.pos, root.show-cols) * (root.show-tile-w + 16px);
-            y: 6px + floor(card.pos / root.show-cols) * (root.show-tile-w * 1.5 + 22px);
-            w: root.show-tile-w;
-            card: card;
-            focused: root.grid-zone != "bar" && card.pos == root.grid-focus;
+        content-height: 100000px;
+        content-y: -root.show-scroll;
+        animate content-y { duration: 200ms; easing: ease-out; }
+        for r[ri] in root.show-rows: Rectangle {
+            y: r.y;
+            height: 34px * Theme.scale + root.show-card-w * 9 / 16 + Theme.label-h + 16px;
+            opacity: ri < root.show-row ? 0 : 1;
+            animate opacity { duration: 150ms; }
+            Text {
+                x: Theme.margin;
+                y: 0;
+                text: r.title;
+                color: ri == root.show-row ? Theme.text : Theme.dim;
+                font-size: 20px * Theme.scale;
+                font-weight: 700;
+            }
+            Flickable {
+                y: 34px * Theme.scale;
+                height: parent.height - 34px * Theme.scale;
+                interactive: false;
+                content-width: 100000px;
+                content-x: -r.scroll-x;
+                animate content-x { duration: 180ms; easing: ease-out; }
+                for card[ci] in r.items: CardView {
+                    x: Theme.margin + ci * (root.show-card-w + Theme.gap);
+                    y: 4px;
+                    card: card;
+                    wide: true;
+                    wide-w: root.show-card-w;
+                    focused: root.grid-zone == "items" && ri == root.show-row && ci == r.col;
+                }
+            }
         }
     }
     if root.page == "grid" && root.grid-view != "showcase": Text {
@@ -971,40 +936,69 @@ export component AppWindow inherits Window {
         color: Theme.dim;
         font-size: 14px * Theme.scale;
     }
-    // Header: Search, then Sort ▾ and View ▾ dropdowns. Up from the first row reaches them,
-    // Left / Right move, OK opens; in a dropdown Up / Down choose and OK picks.
+    // Header: Search, then Sort ▾ and View ▾ menus, each as wide as its words plus the same
+    // padding. Up from the first row reaches them, Left / Right move, OK opens.
     if root.page == "grid": Rectangle {
-        property <length> gap: 8px;
-        property <length> search-w: 104px * Theme.scale;
-        property <length> sort-w: root.grid-sort == "" ? 0px : 210px * Theme.scale;
-        property <length> view-w: 172px * Theme.scale;
+        property <length> gap: 10px;
+        property <length> pad: 20px * Theme.scale;
         property <length> right: root.width - Theme.margin - 200px - 12px;
+        property <length> view-w: view-t.preferred-width + 2 * pad;
+        property <length> sort-w: root.grid-sort == "" ? 0px : sort-t.preferred-width + 2 * pad;
+        property <length> search-w: search-t.preferred-width + 2 * pad;
         property <length> view-x: right - view-w;
         property <length> sort-x: view-x - (root.grid-sort == "" ? 0px : gap + sort-w);
         property <length> search-x: sort-x - gap - search-w;
+        property <length> chip-h: 36px * Theme.scale;
         x: 0;
         y: 0;
         width: root.width;
         height: root.height;
-        for b[i] in [
-            { label: "Search", x: search-x, w: search-w, show: true },
-            { label: "Sort: " + root.grid-sort + "  ▾", x: sort-x, w: sort-w, show: root.grid-sort != "" },
-            { label: "View: " + (root.grid-view == "grid" ? "Grid" : root.grid-view == "list" ? "List" : "Showcase") + "  ▾", x: view-x, w: view-w, show: true },
-        ]: Rectangle {
-            property <bool> lit: root.grid-zone == "bar" && root.grid-chip == i;
-            visible: b.show;
-            x: b.x;
+        Rectangle {
+            x: search-x;
             y: 16px;
-            width: b.w;
-            height: 36px * Theme.scale;
-            border-radius: 18px * Theme.scale;
-            background: lit ? Theme.accent : #161b22d0;
-            Text {
-                text: b.label;
-                color: lit ? white : #c9d1d9;
-                font-size: 15px * Theme.scale;
-                font-weight: lit ? 700 : 400;
+            width: search-w;
+            height: chip-h;
+            border-radius: chip-h / 2;
+            background: root.grid-zone == "bar" && root.grid-chip == 0 ? Theme.accent : #161b22d0;
+            search-t := Text {
                 horizontal-alignment: center;
+                text: "Search";
+                color: root.grid-zone == "bar" && root.grid-chip == 0 ? white : #c9d1d9;
+                font-size: 15px * Theme.scale;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+        }
+        Rectangle {
+            visible: root.grid-sort != "";
+            x: sort-x;
+            y: 16px;
+            width: sort-w;
+            height: chip-h;
+            border-radius: chip-h / 2;
+            background: root.grid-zone == "bar" && root.grid-chip == 1 ? Theme.accent : #161b22d0;
+            sort-t := Text {
+                horizontal-alignment: center;
+                text: "Sort: " + root.grid-sort + "  ▾";
+                color: root.grid-zone == "bar" && root.grid-chip == 1 ? white : #c9d1d9;
+                font-size: 15px * Theme.scale;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+        }
+        Rectangle {
+            x: view-x;
+            y: 16px;
+            width: view-w;
+            height: chip-h;
+            border-radius: chip-h / 2;
+            background: root.grid-zone == "bar" && root.grid-chip == 2 ? Theme.accent : #161b22d0;
+            view-t := Text {
+                horizontal-alignment: center;
+                text: "View: " + (root.grid-view == "grid" ? "Grid" : root.grid-view == "list" ? "List" : "Showcase") + "  ▾";
+                color: root.grid-zone == "bar" && root.grid-chip == 2 ? white : #c9d1d9;
+                font-size: 15px * Theme.scale;
+                font-weight: 600;
                 vertical-alignment: center;
             }
         }
@@ -1013,7 +1007,7 @@ export component AppWindow inherits Window {
             property <length> opt-h: 44px * Theme.scale;
             x: root.grid-menu == 1 ? sort-x : view-x;
             y: 16px + 36px * Theme.scale + 8px;
-            width: max(root.grid-menu == 1 ? sort-w : view-w, 190px * Theme.scale);
+            width: max(root.grid-menu == 1 ? sort-w : view-w, 200px * Theme.scale);
             height: root.grid-menu-items.length * opt-h + 12px;
             border-radius: 14px;
             background: #1c2330;

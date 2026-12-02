@@ -25,15 +25,75 @@ slint::include_modules!();
 const SCREEN_W: f32 = 1280.0;
 const MARGIN: f32 = 48.0;
 const GAP: f32 = 18.0;
-const WIDE_W: f32 = 288.0;
-const POSTER_W: f32 = 168.0;
-const SHELF_H_WIDE: f32 = 162.0 + 46.0 + 44.0 + 12.0;
-const SHELF_H_POSTER: f32 = 252.0 + 46.0 + 44.0 + 12.0;
-const GRID_COLS: usize = 6;
-const GRID_ROW_H: f32 = 252.0 + 46.0 + 24.0;
-const LIST_ROW_H: f32 = 150.0 + 10.0;
-const SHOW_COLS: usize = 8;
-const SHOW_ROW_H: f32 = 198.0 + 22.0;
+
+/// Settings → Display → Size. Text and pictures are multiplied by it; the number of
+/// columns follows from how many fit across the 1280-wide screen.
+static SCALE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x3f80_0000); // 1.0
+fn sc() -> f32 {
+    f32::from_bits(SCALE.load(std::sync::atomic::Ordering::Relaxed))
+}
+fn set_scale(s: f32) {
+    SCALE.store(s.clamp(0.8, 2.0).to_bits(), std::sync::atomic::Ordering::Relaxed);
+}
+/// Sizes chosen in Settings: (label, factor).
+const SIZES: [(&str, f32); 3] = [("Standard", 1.0), ("Large", 1.2), ("Extra large", 1.4)];
+
+fn wide_w() -> f32 {
+    288.0 * sc()
+}
+fn poster_w() -> f32 {
+    168.0 * sc()
+}
+fn label_h() -> f32 {
+    46.0 * sc()
+}
+/// home rows keep posters a little smaller than the grid, so a whole row fits under the banner
+fn home_poster_w() -> f32 {
+    poster_w().min(200.0)
+}
+fn shelf_h(wide: bool) -> f32 {
+    (if wide { 162.0 * sc() } else { home_poster_w() * 1.5 }) + label_h() + 44.0 * sc() + 12.0
+}
+/// how many cards of `card_w` (plus `gap`) fit in `width`
+fn fit(width: f32, card_w: f32, gap: f32) -> usize {
+    (((width + gap) / (card_w + gap)).floor() as usize).max(1)
+}
+fn grid_cols() -> usize {
+    fit(SCREEN_W - 2.0 * MARGIN, poster_w(), GAP + 8.0)
+}
+/// grid posters widen to fill the row exactly
+fn grid_poster_w() -> f32 {
+    (SCREEN_W - 2.0 * MARGIN + GAP + 8.0) / grid_cols() as f32 - (GAP + 8.0)
+}
+fn grid_row_h() -> f32 {
+    grid_poster_w() * 1.5 + label_h() + 24.0
+}
+fn list_row_h() -> f32 {
+    166.0 * sc() + 10.0
+}
+fn show_cols() -> usize {
+    // posters sit below the banner, so one row must fit in the ~320 px under it
+    let mut cols = fit(SCREEN_W - 2.0 * MARGIN, 150.0 * sc(), 16.0);
+    while (SCREEN_W - 2.0 * MARGIN + 16.0) / cols as f32 - 16.0 > 212.0 {
+        cols += 1;
+    }
+    cols
+}
+fn show_tile_w() -> f32 {
+    (SCREEN_W - 2.0 * MARGIN + 16.0) / show_cols() as f32 - 16.0
+}
+fn show_row_h() -> f32 {
+    show_tile_w() * 1.5 + 22.0
+}
+fn res_cols() -> usize {
+    fit(SCREEN_W - 492.0 - 8.0, poster_w(), GAP)
+}
+fn res_row_h() -> f32 {
+    252.0 * sc() + label_h() + 24.0
+}
+fn ep_row_h() -> f32 {
+    150.0 * sc() + 8.0
+}
 
 /// How a library page is laid out. Chosen per library with the View buttons in its header.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -63,16 +123,13 @@ impl View {
 
     fn cols(self) -> usize {
         match self {
-            View::Grid => GRID_COLS,
+            View::Grid => grid_cols(),
             View::List => 1,
-            View::Showcase => SHOW_COLS,
+            View::Showcase => show_cols(),
         }
     }
 }
-const EP_ROW_H: f32 = 158.0;
 const KB_COLS: usize = 6;
-const RES_COLS: usize = 4;
-const RES_ROW_H: f32 = 252.0 + 46.0 + 24.0;
 const SEARCH_KEYS: &[&str] = &[
     "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w",
     "x", "y", "z", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "space", "del", "clear",
@@ -159,6 +216,7 @@ enum DetailAction {
 #[derive(Clone, Copy, PartialEq)]
 enum SettingId {
     Key(u8),
+    Size,
     Sounds,
     Volume,
     SignOut,
@@ -482,7 +540,7 @@ impl App {
                 scroll_x: 0.0,
             });
             self.shelf_models.push(m);
-            y += if s.wide { SHELF_H_WIDE } else { SHELF_H_POSTER };
+            y += shelf_h(s.wide);
         }
         self.shelves_model.set_vec(rows);
         self.page = Page::Home;
@@ -542,7 +600,7 @@ impl App {
         let r = self.focus_row;
         if let Some(mut row) = self.shelves_model.row_data(r) {
             let s = &self.shelves[r];
-            let step = (if s.wide { WIDE_W } else { POSTER_W }) + GAP;
+            let step = (if s.wide { wide_w() } else { home_poster_w() }) + GAP;
             let col = self.shelf_cols[r];
             let visible = ((SCREEN_W - 2.0 * MARGIN) / step).floor() as usize;
             let max_first = s.items.len().saturating_sub(visible);
@@ -728,7 +786,7 @@ impl App {
         self.ui.set_search_area(area as i32);
         self.ui.set_search_kb_focus(kb as i32);
         self.ui.set_search_res_focus(res as i32);
-        self.ui.set_search_scroll(((res / RES_COLS) as f32 * RES_ROW_H - RES_ROW_H).max(0.0));
+        self.ui.set_search_scroll(((res / res_cols()) as f32 * res_row_h() - res_row_h()).max(0.0));
     }
 
     /// Changes the query, then searches once typing pauses for 350 ms.
@@ -808,7 +866,7 @@ impl App {
                 "right" if (f + 1) % KB_COLS != 0 && f + 1 < n_keys => *kb += 1,
                 "right" if n_res > 0 => {
                     *area = 1;
-                    *res = ((f / KB_COLS) * RES_COLS).min(n_res - 1) / RES_COLS * RES_COLS;
+                    *res = ((f / KB_COLS) * res_cols()).min(n_res - 1) / res_cols() * res_cols();
                 }
                 "up" if f >= KB_COLS => *kb -= KB_COLS,
                 "down" if f + KB_COLS < n_keys => *kb += KB_COLS,
@@ -831,17 +889,17 @@ impl App {
         } else {
             let f = *res;
             match k {
-                "left" if f % RES_COLS > 0 => *res -= 1,
+                "left" if f % res_cols() > 0 => *res -= 1,
                 "left" => {
                     *area = 0;
                     // same row on the keyboard, rightmost key (the last row is shorter)
-                    let row_start = ((f / RES_COLS) * KB_COLS).min(n_keys - 1) / KB_COLS * KB_COLS;
+                    let row_start = ((f / res_cols()) * KB_COLS).min(n_keys - 1) / KB_COLS * KB_COLS;
                     *kb = (row_start + KB_COLS - 1).min(n_keys - 1);
                 }
-                "right" if (f + 1) % RES_COLS != 0 && f + 1 < n_res => *res += 1,
-                "up" if f >= RES_COLS => *res -= RES_COLS,
-                "down" if f + RES_COLS < n_res => *res += RES_COLS,
-                "down" if f / RES_COLS < (n_res - 1) / RES_COLS => *res = n_res - 1,
+                "right" if (f + 1) % res_cols() != 0 && f + 1 < n_res => *res += 1,
+                "up" if f >= res_cols() => *res -= res_cols(),
+                "down" if f + res_cols() < n_res => *res += res_cols(),
+                "down" if f / res_cols() < (n_res - 1) / res_cols() => *res = n_res - 1,
                 "ok" => {
                     if let Some(it) = results.get(f).cloned() {
                         self.open(it);
@@ -856,7 +914,7 @@ impl App {
         self.ui.set_search_area(area as i32);
         self.ui.set_search_kb_focus(kb as i32);
         self.ui.set_search_res_focus(res as i32);
-        self.ui.set_search_scroll(((res / RES_COLS) as f32 * RES_ROW_H - RES_ROW_H).max(0.0));
+        self.ui.set_search_scroll(((res / res_cols()) as f32 * res_row_h() - res_row_h()).max(0.0));
         true
     }
 
@@ -1022,7 +1080,13 @@ impl App {
                 (SettingId::Sounds, "Interface sounds", on(c.sounds), "Soft clicks when you move, select and go back."),
                 (SettingId::Volume, "Sound volume", vol.into(), "How loud the interface sounds are."),
             ],
-            2 => vec![
+            2 => vec![(
+                SettingId::Size,
+                "Size",
+                SIZES.iter().min_by(|a, b| (a.1 - c.ui_scale).abs().total_cmp(&(b.1 - c.ui_scale).abs())).unwrap().0.into(),
+                "How big text and posters are. Choose Large or Extra large for a small TV or a far-away couch.",
+            )],
+            3 => vec![
                 (SettingId::Info, "Server", c.server.clone(), "The Jellyfin server Couchfin is connected to."),
                 (
                     SettingId::SignOut,
@@ -1050,7 +1114,7 @@ impl App {
 
     fn render_settings(&mut self) {
         let Page::Settings { cat, focus, pane } = self.page else { return };
-        let cats = ["Playback", "Sound", "Account", "About"];
+        let cats = ["Playback", "Sound", "Display", "Account", "About"];
         self.ui.set_settings_cats(ModelRc::from(Rc::new(VecModel::from(
             cats.iter().map(|c| SharedString::from(*c)).collect::<Vec<_>>(),
         ))));
@@ -1072,7 +1136,7 @@ impl App {
 
     fn settings_key(&mut self, k: &str) -> bool {
         let Page::Settings { cat, focus, pane } = self.page else { return false };
-        const N_CATS: usize = 4;
+        const N_CATS: usize = 5;
         if pane == 0 {
             match k {
                 "up" if cat > 0 => self.page = Page::Settings { cat: cat - 1, focus: 0, pane },
@@ -1128,6 +1192,10 @@ impl App {
                 *slot = ids[(cur + step).rem_euclid(ids.len() as i32) as usize].to_string();
             }
             SettingId::Sounds => cfg.sounds = !cfg.sounds,
+            SettingId::Size => {
+                let cur = SIZES.iter().position(|z| (z.1 - cfg.ui_scale).abs() < 0.05).unwrap_or(0) as i32;
+                cfg.ui_scale = SIZES[(cur + step).clamp(0, SIZES.len() as i32 - 1) as usize].1;
+            }
             SettingId::Volume => {
                 let levels = [0.15, 0.3, 0.6];
                 let cur = levels.iter().position(|v| (cfg.sound_volume - v).abs() < 0.05).unwrap_or(1) as i32;
@@ -1149,8 +1217,21 @@ impl App {
             self.status(format!("Couldn't save settings: {e:#}"));
         }
         self.sounds.set(self.api.cfg.sounds, self.api.cfg.sound_volume);
+        self.apply_scale();
         self.render_settings();
         true
+    }
+
+    /// Pushes Settings → Display → Size to the UI (sizes and how many columns fit).
+    fn apply_scale(&mut self) {
+        set_scale(self.api.cfg.ui_scale);
+        self.ui.global::<Theme>().set_scale(sc());
+        self.ui.set_grid_cols(grid_cols() as i32);
+        self.ui.set_grid_poster_w(grid_poster_w());
+        self.ui.set_home_poster_w(home_poster_w());
+        self.ui.set_show_tile_w(show_tile_w());
+        self.ui.set_show_cols(show_cols() as i32);
+        self.ui.set_search_res_cols(res_cols() as i32);
     }
 
     // ---------------------------------------------------------------- grid
@@ -1221,9 +1302,9 @@ impl App {
         }
         self.ui.set_grid_focus(focus as i32);
         let scroll = match view {
-            View::Grid => row as f32 * GRID_ROW_H - 150.0,
-            View::List => row as f32 * LIST_ROW_H - LIST_ROW_H,
-            View::Showcase => row as f32 * SHOW_ROW_H,
+            View::Grid => row as f32 * grid_row_h() - 150.0,
+            View::List => row as f32 * list_row_h() - list_row_h(),
+            View::Showcase => row as f32 * show_row_h(),
         };
         self.ui.set_grid_scroll(scroll.max(0.0));
         if view == View::Showcase
@@ -1372,7 +1453,7 @@ impl App {
             }
         }
         self.ui.set_ep_focus(focus as i32);
-        self.ui.set_ep_scroll((focus as f32 * EP_ROW_H - 160.0).max(0.0));
+        self.ui.set_ep_scroll((focus as f32 * ep_row_h() - 160.0).max(0.0));
     }
 
     fn series_key(&mut self, k: &str) -> bool {
@@ -1961,6 +2042,7 @@ fn main() -> anyhow::Result<()> {
         backdrops: HashMap::new(),
     };
     APP.with(|a| *a.borrow_mut() = Some(app));
+    with_app(|a| a.apply_scale());
 
     // clock
     let clock = slint::Timer::default();

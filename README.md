@@ -167,6 +167,9 @@ sign-in itself; you only edit the file to change track preferences:
   // "icon" is a PNG, JPEG or SVG file, or an installed icon name. Without it, Couchfin looks
   // for ~/.config/couchfin/icons/<name>.svg/.png, then the system icon named after the app
   // (Kodi's own icon is found this way), and otherwise shows the name on a coloured tile.
+  // Size of text and posters (Settings → Display → Size): 1.0 Standard, 1.2 Large,
+  // 1.4 Extra large. Use Large or bigger on a TV under ~32" or when you sit far away.
+  "uiScale": 1.0,
   // How each library is shown: "grid", "list" or "showcase" (set from the View buttons)
   "libraryViews": { "<library id>": "showcase" },
   "apps": [

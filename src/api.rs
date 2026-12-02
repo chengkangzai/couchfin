@@ -42,10 +42,17 @@ pub struct Config {
     /// Extra apps shown in an "Apps" row on the home screen (for kiosk setups).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub apps: Vec<AppLauncher>,
+    /// Size of text and pictures (Settings → Display): 1.0, 1.2 or 1.4.
+    #[serde(default = "one", rename = "uiScale")]
+    pub ui_scale: f32,
     /// How each library is shown ("grid", "list" or "showcase"), by library id. Chosen with
     /// the View buttons at the top of a library.
     #[serde(default, rename = "libraryViews", skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub library_views: std::collections::BTreeMap<String, String>,
+}
+
+fn one() -> f32 {
+    1.0
 }
 
 fn yes() -> bool {

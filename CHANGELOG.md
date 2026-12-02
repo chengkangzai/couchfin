@@ -11,6 +11,9 @@ All notable changes are listed here. The format follows
 - Library views: Grid, List (poster, details, description) and Showcase (the focused
   title's backdrop fills the screen with its details, over rows of posters). Switch with the
   View buttons (Up from the top row); the choice is remembered per library and for History
+- Settings → Display → Size (Standard / Large / Extra large) scales text and posters for
+  small TVs or far-away couches; library grids and showcase rows fit as many columns as the
+  size allows and stretch posters to fill the row
 - Pictures on the Apps row: an `icon` per app (file or installed icon name), found
   automatically by app name when unset, with a coloured name tile as the fallback
 

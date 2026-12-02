@@ -32,17 +32,20 @@ export struct Shelf {
     scroll-x: length,  // horizontal scroll of this shelf
 }
 
-global Theme {
+export global Theme {
     out property <color> bg: #0d1117;
     out property <color> panel: #161b22;
     out property <color> tile: #1f2630;
     out property <color> accent: #58a6ff;
     out property <color> text: #e6edf3;
     out property <color> dim: #8b949e;
-    out property <length> wide-w: 288px;
-    out property <length> wide-h: 162px;
-    out property <length> poster-w: 168px;
-    out property <length> poster-h: 252px;
+    // Settings → Display → Size: scales text and pictures (1.0 = sized for a 40–55" TV)
+    in-out property <float> scale: 1.0;
+    out property <length> wide-w: 288px * scale;
+    out property <length> wide-h: 162px * scale;
+    out property <length> poster-w: 168px * scale;
+    out property <length> poster-h: 252px * scale;
+    out property <length> label-h: 46px * scale; // title + subtitle under a card
     out property <length> gap: 18px;
     out property <length> margin: 48px;
 }
@@ -51,10 +54,11 @@ component CardView inherits Rectangle {
     in property <Card> card;
     in property <bool> focused;
     in property <bool> wide;
-    property <length> img-w: wide ? Theme.wide-w : Theme.poster-w;
-    property <length> img-h: wide ? Theme.wide-h : Theme.poster-h;
+    in property <length> poster-w: Theme.poster-w; // the library grid widens posters to fill a row
+    property <length> img-w: wide ? Theme.wide-w : poster-w;
+    property <length> img-h: wide ? Theme.wide-h : poster-w * 1.5;
     width: img-w;
-    height: img-h + 46px;
+    height: img-h + Theme.label-h;
 
     frame := Rectangle {
         y: 0;
@@ -70,7 +74,7 @@ component CardView inherits Rectangle {
             x: 8px;
             text: card.title;
             color: card.app ? white : Theme.dim;
-            font-size: card.app ? 30px : 15px;
+            font-size: (card.app ? 30px : 15px) * Theme.scale;
             font-weight: card.app ? 700 : 400;
             wrap: word-wrap;
             horizontal-alignment: center;
@@ -112,7 +116,7 @@ component CardView inherits Rectangle {
             Text {
                 text: "✓";
                 color: white;
-                font-size: 14px;
+                font-size: 14px * Theme.scale;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
@@ -127,7 +131,7 @@ component CardView inherits Rectangle {
             Text {
                 text: card.unplayed;
                 color: white;
-                font-size: 12px;
+                font-size: 12px * Theme.scale;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
@@ -147,16 +151,16 @@ component CardView inherits Rectangle {
         width: img-w;
         text: card.title;
         color: focused ? Theme.text : #c9d1d9;
-        font-size: 15px;
+        font-size: 15px * Theme.scale;
         font-weight: focused ? 700 : 400;
         overflow: elide;
     }
     Text {
-        y: img-h + 25px;
+        y: img-h + 25px * Theme.scale;
         width: img-w;
         text: card.subtitle;
         color: Theme.dim;
-        font-size: 13px;
+        font-size: 13px * Theme.scale;
         overflow: elide;
     }
 }
@@ -165,14 +169,14 @@ component CardView inherits Rectangle {
 component EpisodeRow inherits Rectangle {
     in property <Card> card;
     in property <bool> focused;
-    height: 150px;
+    height: 150px * Theme.scale;
     border-radius: 10px;
     background: focused ? #1f2a38 : transparent;
     Rectangle {
         x: 10px;
         y: 10px;
-        width: 230px;
-        height: 130px;
+        width: 230px * Theme.scale;
+        height: 130px * Theme.scale;
         border-radius: 8px;
         clip: true;
         background: Theme.tile;
@@ -199,23 +203,23 @@ component EpisodeRow inherits Rectangle {
         }
     }
     Text {
-        x: 258px;
-        y: 14px;
-        width: parent.width - 280px;
+        x: 258px * Theme.scale;
+        y: 14px * Theme.scale;
+        width: parent.width - 280px * Theme.scale;
         text: card.title;
         color: Theme.text;
-        font-size: 18px;
+        font-size: 18px * Theme.scale;
         font-weight: 700;
         overflow: elide;
     }
     Text {
-        x: 258px;
-        y: 42px;
-        width: parent.width - 280px;
-        height: 96px;
+        x: 258px * Theme.scale;
+        y: 42px * Theme.scale;
+        width: parent.width - 280px * Theme.scale;
+        height: 96px * Theme.scale;
         text: card.subtitle;
         color: Theme.dim;
-        font-size: 14px;
+        font-size: 14px * Theme.scale;
         wrap: word-wrap;
         overflow: elide;
     }
@@ -224,7 +228,7 @@ component EpisodeRow inherits Rectangle {
         y: 14px;
         text: "✓";
         color: Theme.accent;
-        font-size: 20px;
+        font-size: 20px * Theme.scale;
     }
 }
 
@@ -232,14 +236,15 @@ component EpisodeRow inherits Rectangle {
 component ListRow inherits Rectangle {
     in property <Card> card;
     in property <bool> focused;
-    height: 150px;
+    property <float> s: Theme.scale;
+    height: 166px * s;
     border-radius: 10px;
     background: focused ? #1f2a38 : transparent;
     Rectangle {
         x: 10px;
-        y: 8px;
-        width: 89px;
-        height: 134px;
+        y: 8px * s;
+        width: 100px * s;
+        height: 150px * s;
         border-radius: 6px;
         clip: true;
         background: Theme.tile;
@@ -266,32 +271,32 @@ component ListRow inherits Rectangle {
         }
     }
     Text {
-        x: 120px;
-        y: 12px;
-        width: parent.width - 200px;
+        x: 100px * s + 26px;
+        y: 12px * s;
+        width: parent.width - 100px * s - 100px;
         text: card.title;
         color: Theme.text;
-        font-size: 20px;
+        font-size: 20px * Theme.scale;
         font-weight: 700;
         overflow: elide;
     }
     Text {
-        x: 120px;
-        y: 42px;
-        width: parent.width - 200px;
+        x: 100px * s + 26px;
+        y: 44px * s;
+        width: parent.width - 100px * s - 100px;
         text: card.meta;
         color: focused ? Theme.accent : Theme.dim;
-        font-size: 15px;
+        font-size: 15px * Theme.scale;
         overflow: elide;
     }
     Text {
-        x: 120px;
-        y: 68px;
-        width: parent.width - 200px;
-        height: 66px;
+        x: 100px * s + 26px;
+        y: 74px * s;
+        width: parent.width - 100px * s - 100px;
+        height: 84px * s;
         text: card.overview;
         color: #c9d1d9;
-        font-size: 14px;
+        font-size: 14px * Theme.scale;
         wrap: word-wrap;
         overflow: elide;
     }
@@ -300,7 +305,7 @@ component ListRow inherits Rectangle {
         y: 12px;
         text: "✓";
         color: Theme.accent;
-        font-size: 20px;
+        font-size: 20px * Theme.scale;
     }
     if card.unplayed > 0 && !card.played: Rectangle {
         x: parent.width - 52px;
@@ -312,7 +317,7 @@ component ListRow inherits Rectangle {
         Text {
             text: card.unplayed;
             color: white;
-            font-size: 12px;
+            font-size: 12px * Theme.scale;
             horizontal-alignment: center;
             vertical-alignment: center;
         }
@@ -323,8 +328,9 @@ component ListRow inherits Rectangle {
 component ShowTile inherits Rectangle {
     in property <Card> card;
     in property <bool> focused;
-    width: 132px;
-    height: 198px;
+    in property <length> w: 150px * Theme.scale;
+    width: w;
+    height: w * 1.5;
     Rectangle {
         border-radius: 8px;
         clip: true;
@@ -335,7 +341,7 @@ component ShowTile inherits Rectangle {
             height: parent.height;
             text: card.title;
             color: Theme.dim;
-            font-size: 13px;
+            font-size: 13px * Theme.scale;
             wrap: word-wrap;
             horizontal-alignment: center;
             vertical-alignment: center;
@@ -366,7 +372,7 @@ component ShowTile inherits Rectangle {
             Text {
                 text: "✓";
                 color: white;
-                font-size: 12px;
+                font-size: 12px * Theme.scale;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
@@ -406,10 +412,13 @@ export component AppWindow inherits Window {
     in property <int> grid-focus;
     in property <int> grid-count;
     in property <length> grid-scroll;
-    out property <int> grid-cols: 6;
+    in property <int> grid-cols: 6;
     in property <string> grid-view: "grid"; // grid | list | showcase
     in property <bool> grid-bar;            // focus is on the View buttons
-    out property <int> show-cols: 8;
+    in property <int> show-cols: 7;
+    in property <length> grid-poster-w: 168px;
+    in property <length> home-poster-w: 168px;
+    in property <length> show-tile-w: 150px;
 
     // series page
     in property <string> series-title;
@@ -442,7 +451,7 @@ export component AppWindow inherits Window {
     in property <int> search-area;               // 0 = keyboard, 1 = results
     in property <length> search-scroll;
     out property <int> search-kb-cols: 6;
-    out property <int> search-res-cols: 4;
+    in property <int> search-res-cols: 4;
 
     // home banner: the focused card's backdrop and details
     in property <string> hero-title;
@@ -521,40 +530,40 @@ export component AppWindow inherits Window {
         Text {
             x: Theme.margin;
             y: 84px;
-            width: 640px;
+            width: 1000px;
             text: root.hero-title;
             color: Theme.text;
-            font-size: 36px;
+            font-size: 36px * Theme.scale;
             font-weight: 800;
             overflow: elide;
         }
         Text {
             x: Theme.margin;
-            y: 132px;
+            y: 84px + 48px * Theme.scale;
             width: 640px;
             text: root.hero-subtitle;
             color: Theme.accent;
-            font-size: 19px;
+            font-size: 19px * Theme.scale;
             font-weight: 600;
             overflow: elide;
         }
         Text {
             x: Theme.margin;
-            y: root.hero-subtitle == "" ? 136px : 164px;
-            width: 640px;
+            y: 84px + (root.hero-subtitle == "" ? 52px : 80px) * Theme.scale;
+            width: 900px;
             text: root.hero-meta;
             color: Theme.dim;
-            font-size: 16px;
+            font-size: 16px * Theme.scale;
             overflow: elide;
         }
         Text {
             x: Theme.margin;
-            y: root.hero-subtitle == "" ? 168px : 196px;
+            y: 84px + (root.hero-subtitle == "" ? 84px : 112px) * Theme.scale;
             width: 600px;
-            height: 72px;
+            height: 284px - self.y;
             text: root.hero-overview;
             color: #c9d1d9;
-            font-size: 16px;
+            font-size: 16px * Theme.scale;
             wrap: word-wrap;
             overflow: elide;
         }
@@ -583,30 +592,30 @@ export component AppWindow inherits Window {
         Text {
             x: Theme.margin;
             y: 92px;
-            width: 720px;
+            width: 1000px;
             text: root.hero-title;
             color: Theme.text;
-            font-size: 42px;
+            font-size: 42px * Theme.scale;
             font-weight: 800;
             overflow: elide;
         }
         Text {
             x: Theme.margin;
-            y: 148px;
-            width: 720px;
+            y: 92px + 56px * Theme.scale;
+            width: 900px;
             text: root.hero-meta;
             color: #c9d1d9;
-            font-size: 17px;
+            font-size: 17px * Theme.scale;
             overflow: elide;
         }
         Text {
             x: Theme.margin;
-            y: 182px;
+            y: 92px + 92px * Theme.scale;
             width: 640px;
-            height: 120px;
+            height: 380px - self.y;
             text: root.hero-overview;
             color: #d0d7de;
-            font-size: 16px;
+            font-size: 16px * Theme.scale;
             wrap: word-wrap;
             overflow: elide;
         }
@@ -618,9 +627,9 @@ export component AppWindow inherits Window {
         y: 18px;
         text: root.page == "home" ? "Couchfin" : root.page == "grid" ? root.grid-title : root.page == "series" ? root.series-title : root.page == "search" ? "Search" : root.page == "settings" ? "Settings" : root.page == "detail" ? "" : "Couchfin";
         color: Theme.text;
-        font-size: 24px;
+        font-size: 24px * Theme.scale;
         font-weight: 700;
-        width: parent.width - 2 * Theme.margin - (root.page == "grid" ? 540px : 200px);
+        width: parent.width - 2 * Theme.margin - (root.page == "grid" ? 212px + 3 * (96px * Theme.scale + 8px) : root.page == "home" ? 1000px : 200px);
         overflow: elide;
     }
     Text {
@@ -630,14 +639,14 @@ export component AppWindow inherits Window {
         horizontal-alignment: right;
         text: root.user + "   " + root.clock;
         color: Theme.dim;
-        font-size: 18px;
+        font-size: 18px * Theme.scale;
     }
 
     // ---------------------------------------------------------------- loading / login
     if root.page == "loading": Text {
         text: root.loading-text;
         color: Theme.dim;
-        font-size: 28px;
+        font-size: 28px * Theme.scale;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
@@ -647,13 +656,13 @@ export component AppWindow inherits Window {
         Text {
             text: "Sign in with Quick Connect";
             color: Theme.text;
-            font-size: 32px;
+            font-size: 32px * Theme.scale;
             horizontal-alignment: center;
         }
         Text {
             text: root.login-code == "" ? "…" : root.login-code;
             color: Theme.accent;
-            font-size: 96px;
+            font-size: 96px * Theme.scale;
             font-weight: 800;
             letter-spacing: 12px;
             horizontal-alignment: center;
@@ -661,7 +670,7 @@ export component AppWindow inherits Window {
         Text {
             text: "On your phone or browser: Jellyfin → Profile → Quick Connect, enter this code.\n" + root.server;
             color: Theme.dim;
-            font-size: 18px;
+            font-size: 18px * Theme.scale;
             horizontal-alignment: center;
         }
     }
@@ -676,25 +685,26 @@ export component AppWindow inherits Window {
         animate content-y { duration: 180ms; easing: ease-out; }
         for shelf[ri] in root.shelves: Rectangle {
             y: shelf.y;
-            height: (shelf.wide ? Theme.wide-h : Theme.poster-h) + 46px + 44px;
+            height: (shelf.wide ? Theme.wide-h : root.home-poster-w * 1.5) + Theme.label-h + 44px * Theme.scale;
             Text {
                 x: Theme.margin;
                 y: 0;
                 text: shelf.title;
                 color: ri == root.focus-row ? Theme.text : Theme.dim;
-                font-size: 20px;
+                font-size: 20px * Theme.scale;
                 font-weight: 700;
             }
             Flickable {
-                y: 34px;
-                height: parent.height - 34px;
+                y: 34px * Theme.scale;
+                height: parent.height - 34px * Theme.scale;
                 interactive: false;
                 content-width: 100000px;
                 content-x: -shelf.scroll-x;
                 animate content-x { duration: 160ms; easing: ease-out; }
                 for card[ci] in shelf.items: CardView {
-                    x: Theme.margin + ci * ((shelf.wide ? Theme.wide-w : Theme.poster-w) + Theme.gap);
+                    x: Theme.margin + ci * ((shelf.wide ? Theme.wide-w : root.home-poster-w) + Theme.gap);
                     y: 4px;
+                    poster-w: root.home-poster-w;
                     card: card;
                     wide: shelf.wide;
                     focused: ri == root.focus-row && ci == shelf.col;
@@ -705,32 +715,32 @@ export component AppWindow inherits Window {
 
     // ---------------------------------------------------------------- header buttons
     if root.page == "home": Rectangle {
-        x: Theme.margin + 150px;
+        x: Theme.margin + 150px * Theme.scale + 0 * (116px * Theme.scale + 12px);
         y: 16px;
-        width: 116px;
-        height: 34px;
-        border-radius: 17px;
+        width: 116px * Theme.scale;
+        height: 34px * Theme.scale;
+        border-radius: 17px * Theme.scale;
         background: root.header-focus == 0 ? Theme.accent : #ffffff14;
         Text {
             text: "Search";
             color: root.header-focus == 0 ? #ffffff : Theme.dim;
-            font-size: 17px;
+            font-size: 17px * Theme.scale;
             font-weight: 600;
             horizontal-alignment: center;
             vertical-alignment: center;
         }
     }
     if root.page == "home": Rectangle {
-        x: Theme.margin + 150px + 116px + 12px;
+        x: Theme.margin + 150px * Theme.scale + 1 * (116px * Theme.scale + 12px);
         y: 16px;
-        width: 116px;
-        height: 34px;
-        border-radius: 17px;
+        width: 116px * Theme.scale;
+        height: 34px * Theme.scale;
+        border-radius: 17px * Theme.scale;
         background: root.header-focus == 1 ? Theme.accent : #ffffff14;
         Text {
             text: "History";
             color: root.header-focus == 1 ? #ffffff : Theme.dim;
-            font-size: 17px;
+            font-size: 17px * Theme.scale;
             font-weight: 600;
             horizontal-alignment: center;
             vertical-alignment: center;
@@ -738,16 +748,16 @@ export component AppWindow inherits Window {
     }
 
     if root.page == "home": Rectangle {
-        x: Theme.margin + 150px + 2 * (116px + 12px);
+        x: Theme.margin + 150px * Theme.scale + 2 * (116px * Theme.scale + 12px);
         y: 16px;
-        width: 116px;
-        height: 34px;
-        border-radius: 17px;
+        width: 116px * Theme.scale;
+        height: 34px * Theme.scale;
+        border-radius: 17px * Theme.scale;
         background: root.header-focus == 2 ? Theme.accent : #ffffff14;
         Text {
             text: "Settings";
             color: root.header-focus == 2 ? #ffffff : Theme.dim;
-            font-size: 17px;
+            font-size: 17px * Theme.scale;
             font-weight: 600;
             horizontal-alignment: center;
             vertical-alignment: center;
@@ -773,7 +783,7 @@ export component AppWindow inherits Window {
                 x: 18px;
                 text: cat;
                 color: i == root.settings-cat ? #ffffff : Theme.dim;
-                font-size: 20px;
+                font-size: 20px * Theme.scale;
                 font-weight: i == root.settings-cat ? 700 : 400;
                 vertical-alignment: center;
             }
@@ -795,7 +805,7 @@ export component AppWindow inherits Window {
                 x: 20px;
                 text: row.label;
                 color: hot ? #ffffff : Theme.text;
-                font-size: 19px;
+                font-size: 19px * Theme.scale;
                 vertical-alignment: center;
             }
             Text {
@@ -804,7 +814,7 @@ export component AppWindow inherits Window {
                 horizontal-alignment: right;
                 text: hot && row.value != "" ? "◀  " + row.value + "  ▶" : row.value;
                 color: hot ? #ffffff : Theme.dim;
-                font-size: 19px;
+                font-size: 19px * Theme.scale;
                 font-weight: hot ? 700 : 400;
                 vertical-alignment: center;
                 overflow: elide;
@@ -823,7 +833,7 @@ export component AppWindow inherits Window {
             width: parent.width - 36px;
             text: root.settings-desc;
             color: Theme.dim;
-            font-size: 16px;
+            font-size: 16px * Theme.scale;
             vertical-alignment: center;
             wrap: word-wrap;
         }
@@ -842,7 +852,7 @@ export component AppWindow inherits Window {
             width: parent.width - 32px;
             text: root.search-query == "" ? "Type with the keys below" : root.search-query + "▏";
             color: root.search-query == "" ? Theme.dim : Theme.text;
-            font-size: 22px;
+            font-size: 22px * Theme.scale;
             vertical-alignment: center;
             overflow: elide;
         }
@@ -862,7 +872,7 @@ export component AppWindow inherits Window {
             Text {
                 text: k == "space" ? "Space" : k == "del" ? "⌫" : k == "clear" ? "Clear" : k;
                 color: Theme.text;
-                font-size: k == "space" || k == "clear" ? 14px : 22px;
+                font-size: k == "space" || k == "clear" ? 14px * Theme.scale : 22px * Theme.scale;
                 font-weight: 600;
                 horizontal-alignment: center;
                 vertical-alignment: center;
@@ -875,7 +885,7 @@ export component AppWindow inherits Window {
         width: parent.width - 500px - Theme.margin;
         text: root.search-hint;
         color: Theme.dim;
-        font-size: 18px;
+        font-size: 18px * Theme.scale;
         overflow: elide;
     }
     if root.page == "search": Flickable {
@@ -889,7 +899,7 @@ export component AppWindow inherits Window {
         animate content-y { duration: 160ms; easing: ease-out; }
         for card in root.search-results: CardView {
             x: 8px + mod(card.pos, root.search-res-cols) * (Theme.poster-w + Theme.gap);
-            y: 8px + floor(card.pos / root.search-res-cols) * (Theme.poster-h + 46px + 24px);
+            y: 8px + floor(card.pos / root.search-res-cols) * (Theme.poster-h + Theme.label-h + 24px);
             card: card;
             wide: false;
             focused: root.search-area == 1 && card.pos == root.search-res-focus;
@@ -905,8 +915,9 @@ export component AppWindow inherits Window {
         content-y: -root.grid-scroll;
         animate content-y { duration: 160ms; easing: ease-out; }
         for card in root.grid-items: CardView {
-            x: Theme.margin + mod(card.pos, root.grid-cols) * (Theme.poster-w + Theme.gap + 8px);
-            y: 8px + floor(card.pos / root.grid-cols) * (Theme.poster-h + 46px + 24px);
+            x: Theme.margin + mod(card.pos, root.grid-cols) * (root.grid-poster-w + Theme.gap + 8px);
+            y: 8px + floor(card.pos / root.grid-cols) * (root.grid-poster-w * 1.5 + Theme.label-h + 24px);
+            poster-w: root.grid-poster-w;
             card: card;
             wide: false;
             focused: !root.grid-bar && card.pos == root.grid-focus;
@@ -921,7 +932,7 @@ export component AppWindow inherits Window {
         animate content-y { duration: 160ms; easing: ease-out; }
         for card in root.grid-items: ListRow {
             x: Theme.margin - 10px;
-            y: 4px + card.pos * 160px;
+            y: 4px + card.pos * (166px * Theme.scale + 10px);
             width: root.width - 2 * Theme.margin + 20px;
             card: card;
             focused: !root.grid-bar && card.pos == root.grid-focus;
@@ -935,8 +946,9 @@ export component AppWindow inherits Window {
         content-y: -root.grid-scroll;
         animate content-y { duration: 180ms; easing: ease-out; }
         for card in root.grid-items: ShowTile {
-            x: Theme.margin + mod(card.pos, root.show-cols) * (132px + 16px);
-            y: 6px + floor(card.pos / root.show-cols) * 220px;
+            x: Theme.margin + mod(card.pos, root.show-cols) * (root.show-tile-w + 16px);
+            y: 6px + floor(card.pos / root.show-cols) * (root.show-tile-w * 1.5 + 22px);
+            w: root.show-tile-w;
             card: card;
             focused: !root.grid-bar && card.pos == root.grid-focus;
         }
@@ -948,26 +960,26 @@ export component AppWindow inherits Window {
         horizontal-alignment: right;
         text: (root.grid-focus + 1) + " / " + root.grid-count;
         color: Theme.dim;
-        font-size: 14px;
+        font-size: 14px * Theme.scale;
     }
     // View buttons (Up from the first row reaches them; Left / Right switch)
     if root.page == "grid": HorizontalLayout {
-        x: parent.width - Theme.margin - 200px - 12px - 3 * 104px;
+        x: parent.width - Theme.margin - 200px - 12px - 3 * (96px * Theme.scale + 8px);
         y: 16px;
-        height: 36px;
-        width: 3 * 104px;
+        height: 36px * Theme.scale;
+        width: 3 * (96px * Theme.scale + 8px);
         spacing: 8px;
         for v[i] in ["Grid", "List", "Showcase"]: Rectangle {
             property <bool> on: (i == 0 && root.grid-view == "grid") || (i == 1 && root.grid-view == "list") || (i == 2 && root.grid-view == "showcase");
-            width: 96px;
-            border-radius: 18px;
+            width: 96px * Theme.scale;
+            border-radius: 18px * Theme.scale;
             background: on ? (root.grid-bar ? Theme.accent : #2d3743) : #161b22c0;
             border-width: root.grid-bar && on ? 2px : 0px;
             border-color: white;
             Text {
                 text: v;
                 color: on ? white : Theme.dim;
-                font-size: 15px;
+                font-size: 15px * Theme.scale;
                 font-weight: on ? 700 : 400;
                 horizontal-alignment: center;
                 vertical-alignment: center;
@@ -1025,27 +1037,27 @@ export component AppWindow inherits Window {
             width: parent.width - self.x - Theme.margin;
             text: root.detail-title;
             color: Theme.text;
-            font-size: 40px;
+            font-size: 40px * Theme.scale;
             font-weight: 800;
             overflow: elide;
         }
         Text {
             x: Theme.margin + 262px;
-            y: 150px;
+            y: 92px + 58px * Theme.scale;
             width: parent.width - self.x - Theme.margin;
             text: root.detail-meta;
             color: Theme.dim;
-            font-size: 18px;
+            font-size: 18px * Theme.scale;
             overflow: elide;
         }
         Text {
             x: Theme.margin + 262px;
-            y: 194px;
+            y: 92px + 100px * Theme.scale;
             width: min(720px, parent.width - self.x - Theme.margin);
-            height: 210px;
+            height: 455px - self.y;
             text: root.detail-overview;
             color: #c9d1d9;
-            font-size: 18px;
+            font-size: 18px * Theme.scale;
             wrap: word-wrap;
             overflow: elide;
         }
@@ -1059,7 +1071,7 @@ export component AppWindow inherits Window {
             Text {
                 text: opt;
                 color: oi == root.detail-focus ? #ffffff : Theme.text;
-                font-size: 18px;
+                font-size: 18px * Theme.scale;
                 font-weight: oi == root.detail-focus ? 700 : 500;
                 horizontal-alignment: center;
                 vertical-alignment: center;
@@ -1096,7 +1108,7 @@ export component AppWindow inherits Window {
                     width: parent.width - 28px;
                     text: season.title;
                     color: si == root.season-focus && root.series-pane == 0 ? white : Theme.text;
-                    font-size: 18px;
+                    font-size: 18px * Theme.scale;
                     vertical-alignment: center;
                     overflow: elide;
                 }
@@ -1106,7 +1118,7 @@ export component AppWindow inherits Window {
                     horizontal-alignment: right;
                     text: season.unplayed;
                     color: Theme.dim;
-                    font-size: 14px;
+                    font-size: 14px * Theme.scale;
                     vertical-alignment: center;
                 }
             }
@@ -1122,7 +1134,7 @@ export component AppWindow inherits Window {
             content-y: -root.ep-scroll;
             animate content-y { duration: 160ms; easing: ease-out; }
             for ep in root.episodes: EpisodeRow {
-                y: 6px + ep.pos * 158px;
+                y: 6px + ep.pos * (150px * Theme.scale + 8px);
                 width: parent.width;
                 card: ep;
                 focused: root.series-pane == 1 && ep.pos == root.ep-focus;
@@ -1133,7 +1145,7 @@ export component AppWindow inherits Window {
             y: 90px;
             text: root.series-overview;
             color: Theme.dim;
-            font-size: 16px;
+            font-size: 16px * Theme.scale;
             wrap: word-wrap;
             width: parent.width - self.x - Theme.margin;
         }
@@ -1170,7 +1182,7 @@ export component AppWindow inherits Window {
                 width: parent.width - 372px;
                 text: root.chooser-card.title;
                 color: Theme.text;
-                font-size: 24px;
+                font-size: 24px * Theme.scale;
                 font-weight: 700;
                 wrap: word-wrap;
             }
@@ -1180,7 +1192,7 @@ export component AppWindow inherits Window {
                 width: parent.width - 372px;
                 text: root.chooser-card.subtitle;
                 color: Theme.dim;
-                font-size: 16px;
+                font-size: 16px * Theme.scale;
                 wrap: word-wrap;
             }
             Text {
@@ -1190,7 +1202,7 @@ export component AppWindow inherits Window {
                 height: 70px;
                 text: root.chooser-overview;
                 color: Theme.dim;
-                font-size: 14px;
+                font-size: 14px * Theme.scale;
                 wrap: word-wrap;
                 overflow: elide;
             }
@@ -1204,7 +1216,7 @@ export component AppWindow inherits Window {
                 Text {
                     text: opt;
                     color: white;
-                    font-size: 18px;
+                    font-size: 18px * Theme.scale;
                     font-weight: oi == root.chooser-focus ? 700 : 400;
                     horizontal-alignment: center;
                     vertical-alignment: center;
@@ -1224,7 +1236,7 @@ export component AppWindow inherits Window {
         Text {
             text: root.status;
             color: Theme.text;
-            font-size: 16px;
+            font-size: 16px * Theme.scale;
             horizontal-alignment: center;
             vertical-alignment: center;
             overflow: elide;

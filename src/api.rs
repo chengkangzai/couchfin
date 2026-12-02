@@ -54,6 +54,9 @@ pub struct Config {
     /// to hide a Next Up episode, so this list is kept here; a card comes back when you watch on.
     #[serde(default, rename = "hiddenNextUp", skip_serializing_if = "Vec::is_empty")]
     pub hidden_next_up: Vec<String>,
+    /// Everyone who has signed in on this device, for Settings → Account → Switch user.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub accounts: Vec<Account>,
     /// Minutes without a key press before the screensaver starts (0 = never).
     #[serde(default = "ten", rename = "screensaverMinutes")]
     pub screensaver_min: u32,
@@ -165,6 +168,20 @@ impl AppLauncher {
     }
 }
 
+/// A saved sign-in on this server.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct Account {
+    #[serde(rename = "userId")]
+    pub user_id: String,
+    #[serde(rename = "userName")]
+    pub user_name: String,
+    pub token: String,
+    /// Each user signs in as its own device: Jellyfin ends the earlier sign-in when a new one
+    /// arrives from the same device id.
+    #[serde(default, rename = "deviceId")]
+    pub device_id: String,
+}
+
 impl Default for Config {
     fn default() -> Self {
         // an empty JSON object gets every serde default
@@ -173,6 +190,40 @@ impl Default for Config {
 }
 
 impl Config {
+    /// Adds (or refreshes) the current sign-in in `accounts`.
+    pub fn remember_account(&mut self) {
+        if self.token.is_empty() || self.user_id.is_empty() {
+            return;
+        }
+        let a = Account {
+            user_id: self.user_id.clone(),
+            user_name: self.user_name.clone(),
+            token: self.token.clone(),
+            device_id: self.device_id.clone(),
+        };
+        match self.accounts.iter_mut().find(|x| x.user_id == a.user_id) {
+            Some(x) => *x = a,
+            None => self.accounts.push(a),
+        }
+    }
+
+    /// Makes a saved account the current one.
+    pub fn use_account(&mut self, a: &Account) {
+        self.user_id = a.user_id.clone();
+        self.user_name = a.user_name.clone();
+        self.token = a.token.clone();
+        if !a.device_id.is_empty() {
+            self.device_id = a.device_id.clone();
+        }
+    }
+
+    /// A device id for signing in one more user, so the users already signed in stay so.
+    pub fn new_device_id(&self) -> String {
+        let base = self.device_id.split("~u").next().unwrap_or("couchfin").to_string();
+        let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_micros());
+        format!("{base}~u{:x}", n & 0xff_ffff)
+    }
+
     fn config_dir() -> PathBuf {
         match std::env::var_os("XDG_CONFIG_HOME") {
             Some(d) if !d.is_empty() => PathBuf::from(d),
@@ -521,6 +572,7 @@ impl Jellyfin {
         self.cfg.token = s(&a, "AccessToken");
         self.cfg.user_id = s(&a["User"], "Id");
         self.cfg.user_name = s(&a["User"], "Name");
+        self.cfg.remember_account();
         self.cfg.save()?;
         Ok(true)
     }
@@ -531,6 +583,7 @@ impl Jellyfin {
         self.cfg.token = s(&a, "AccessToken");
         self.cfg.user_id = s(&a["User"], "Id");
         self.cfg.user_name = s(&a["User"], "Name");
+        self.cfg.remember_account();
         self.cfg.save()
     }
 

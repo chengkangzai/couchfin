@@ -418,6 +418,7 @@ enum SettingId {
     Key(u8),
     Conversion,
     Screensaver,
+    SwitchUser,
     Size,
     Sounds,
     Volume,
@@ -522,6 +523,10 @@ struct App {
     backdrops: HashMap<String, Image>,
     /// starts the screensaver when no key has been pressed for a while
     idle_timer: slint::Timer,
+    /// Adding a user from Settings: Back on the Quick Connect screen returns to this one.
+    login_return: Option<api::Account>,
+    /// bumps when a Quick Connect wait is abandoned, so its late result is ignored
+    login_gen: u64,
     saver: Option<Saver>,
     saver_timer: slint::Timer,
 }
@@ -1510,10 +1515,16 @@ impl App {
             3 => vec![
                 (SettingId::Info, "Server", c.server.clone(), "The Jellyfin server Couchfin is connected to."),
                 (
+                    SettingId::SwitchUser,
+                    "User",
+                    c.user_name.clone(),
+                    "Switch to someone else who has signed in here, or add a user with Quick Connect.",
+                ),
+                (
                     SettingId::SignOut,
                     "Sign out",
                     c.user_name.clone(),
-                    "Press OK to sign out and show a new Quick Connect code.",
+                    "Press OK to sign this user out of this device and show a new Quick Connect code.",
                 ),
             ],
             _ => vec![
@@ -1605,6 +1616,11 @@ impl App {
                 (VOLUMES.iter().map(|v| v.0.to_string()).collect(), near(c.sound_volume, &VOLUMES.map(|v| v.1)))
             }
             SettingId::Size => (SIZES.iter().map(|v| v.0.to_string()).collect(), near(c.ui_scale, &SIZES.map(|v| v.1))),
+            SettingId::SwitchUser => {
+                let mut names: Vec<String> = c.accounts.iter().map(|a| a.user_name.clone()).collect();
+                names.push("Add a user…".into());
+                (names, c.accounts.iter().position(|a| a.user_id == c.user_id).unwrap_or(0))
+            }
             SettingId::Screensaver => (
                 SAVER_MINS.iter().map(|m| m.0.to_string()).collect(),
                 SAVER_MINS.iter().position(|m| m.1 == c.screensaver_min).unwrap_or(0),
@@ -1615,6 +1631,44 @@ impl App {
             ),
             _ => return None,
         })
+    }
+
+    /// Settings → Account → User: picks a saved account, or (past the end of the list) starts
+    /// Quick Connect for a new one; Back on that screen returns to the current user.
+    fn switch_user(&mut self, i: usize) {
+        let cfg = &self.api.cfg;
+        if let Some(a) = cfg.accounts.get(i).cloned() {
+            if a.user_id == cfg.user_id {
+                self.render_settings();
+                return;
+            }
+            self.api.cfg.use_account(&a);
+            self.save_cfg();
+            self.ui.set_user(a.user_name.clone().into());
+            self.status(format!("Switched to {}", a.user_name));
+            self.go_home();
+        } else {
+            self.login_return = cfg.accounts.iter().find(|a| a.user_id == cfg.user_id).cloned();
+            self.stack.clear();
+            self.page = Page::Home;
+            quick_connect(self);
+            if self.login_return.is_some() {
+                self.status("Press Back to cancel");
+            }
+        }
+    }
+
+    /// Back to a fresh home screen (after the user changed).
+    fn go_home(&mut self) {
+        self.stack.clear();
+        self.nav_gen += 1;
+        self.page = Page::Home;
+        self.shelves.clear();
+        self.focus_row = 0;
+        self.header_focus = None;
+        self.ui.set_header_focus(-1);
+        self.ui.set_page("home".into());
+        self.load_home();
     }
 
     /// Remote in Settings: ▲ ▼ move, ◀ ▶ move between the two panels only, OK acts on the
@@ -1644,6 +1698,11 @@ impl App {
                 "pageup" => self.settings_pick = self.settings_pick.saturating_sub(5),
                 "pagedown" => self.settings_pick = (self.settings_pick + 5).min(n.saturating_sub(1)),
                 "back" | "left" => self.page = Page::Settings { cat, focus, pane: 1 },
+                "ok" if id == SettingId::SwitchUser => {
+                    self.page = Page::Settings { cat, focus, pane: 1 };
+                    self.switch_user(self.settings_pick);
+                    return true;
+                }
                 "ok" => {
                     self.set_option(id, self.settings_pick);
                     self.page = Page::Settings { cat, focus, pane: 1 };
@@ -1669,6 +1728,8 @@ impl App {
                 }
                 SettingId::SignOut => {
                     let cfg = &mut self.api.cfg;
+                    let me = cfg.user_id.clone();
+                    cfg.accounts.retain(|a| a.user_id != me);
                     cfg.token.clear();
                     cfg.user_id.clear();
                     cfg.user_name.clear();
@@ -2890,6 +2951,16 @@ impl App {
             return true;
         }
         self.arm_saver();
+        if self.ui.get_page() == "login" {
+            if k == "back"
+                && let Some(a) = self.login_return.take()
+            {
+                self.login_gen += 1; // stop waiting for that code
+                self.api.cfg.use_account(&a);
+                self.go_home();
+            }
+            return true;
+        }
         if self.chooser.is_some() {
             return self.chooser_key(k);
         }
@@ -2978,6 +3049,11 @@ fn start(ui_weak: slint::Weak<AppWindow>) {
     }
     spawn(async move { api.logged_in().await }, move |app, r| match r {
         Ok(true) => {
+            // sign-ins from before accounts were kept: add them, so Switch user lists them
+            if !app.api.cfg.accounts.iter().any(|a| a.user_id == app.api.cfg.user_id) {
+                app.api.cfg.remember_account();
+                app.save_cfg();
+            }
             app.ui.set_user(app.api.cfg.user_name.clone().into());
             app.load_home();
         }
@@ -2993,7 +3069,16 @@ fn start(ui_weak: slint::Weak<AppWindow>) {
 fn quick_connect(app: &mut App) {
     app.ui.set_page("login".into());
     app.ui.set_server(app.api.cfg.server.clone().into());
+    app.ui.set_login_code("".into());
+    app.login_gen += 1;
+    let gen_now = app.login_gen;
     let mut api = app.api.clone();
+    // a new sign-in must not reuse the current user's token, nor (if someone else is still
+    // signed in here) their device id
+    api.cfg.token.clear();
+    if app.login_return.is_some() || !app.api.cfg.accounts.is_empty() {
+        api.cfg.device_id = api.cfg.new_device_id();
+    }
     spawn(
         async move {
             let (code, secret) = api.quick_connect_start().await?;
@@ -3008,11 +3093,13 @@ fn quick_connect(app: &mut App) {
             }
             anyhow::bail!("code expired")
         },
-        |app, r: anyhow::Result<api::Config>| match r {
+        move |app, r: anyhow::Result<api::Config>| match r {
+            _ if app.login_gen != gen_now => {} // abandoned (Back while adding a user)
             Ok(cfg) => {
                 app.api.cfg = cfg;
+                app.login_return = None;
                 app.ui.set_user(app.api.cfg.user_name.clone().into());
-                app.load_home();
+                app.go_home();
             }
             Err(e) => {
                 app.status(format!("Login: {e:#}"));
@@ -3097,6 +3184,7 @@ fn main() -> anyhow::Result<()> {
         let server = server.trim_end_matches('/').to_string();
         if server != cfg.server {
             // a sign-in belongs to one server: never send this token anywhere else
+            cfg.accounts.clear();
             cfg.token.clear();
             cfg.user_id.clear();
             cfg.user_name.clear();
@@ -3105,6 +3193,8 @@ fn main() -> anyhow::Result<()> {
         cfg.save()?;
     }
     if args.iter().any(|a| a == "--logout") {
+        let me = cfg.user_id.clone();
+        cfg.accounts.retain(|a| a.user_id != me);
         cfg.token.clear();
         cfg.user_id.clear();
         cfg.user_name.clear();
@@ -3209,6 +3299,8 @@ fn main() -> anyhow::Result<()> {
         hero_timer: slint::Timer::default(),
         backdrops: HashMap::new(),
         idle_timer: slint::Timer::default(),
+        login_return: None,
+        login_gen: 0,
         saver: None,
         saver_timer: slint::Timer::default(),
     };

@@ -96,6 +96,8 @@ pub struct Outcome {
     pub ended: bool,
     /// The viewer chose "Next episode" in the control bar.
     pub next_requested: bool,
+    /// Subtitle size and height chosen in the control bar, to keep for the next video.
+    pub sub_style: Option<(f32, i32)>,
 }
 
 /// Called with "move" / "select" / "back" when the control bar wants an interface sound.
@@ -271,7 +273,13 @@ fn unique_labels(subs: &[SubTrack]) -> Vec<(String, &SubTrack)> {
 
 /// mpv's command line. The media URL (which carries the access token) is NOT here: it is sent
 /// over the private IPC socket with `loadfile`, so it never shows up in process listings.
-fn mpv_args(p: &Playback, start: f64, dir: &std::path::Path, keys: &PlayerKeys) -> Result<Vec<String>> {
+fn mpv_args(
+    p: &Playback,
+    start: f64,
+    dir: &std::path::Path,
+    keys: &PlayerKeys,
+    sub_style: (f32, i32),
+) -> Result<Vec<String>> {
     let mut a: Vec<String> = vec![
         "--fullscreen".into(),
         "--force-window=immediate".into(),
@@ -296,6 +304,15 @@ fn mpv_args(p: &Playback, start: f64, dir: &std::path::Path, keys: &PlayerKeys) 
             if p.series.is_empty() { p.title.clone() } else { format!("{} — {}", p.series, p.title) }
         ),
     ];
+    let (scale, pos) = sub_style;
+    if (scale - 1.0).abs() > 0.01 {
+        a.push(format!("--sub-scale={scale:.2}"));
+        // apply the size to styled (ASS) subtitles too, without touching their other styling
+        a.push("--sub-ass-override=scale".into());
+    }
+    if pos != 100 {
+        a.push(format!("--sub-pos={pos}"));
+    }
     if p.web {
         // H.264 up to 1080p: decoded in hardware on the Pi, and on nearly anything else
         a.push("--ytdl-format=bestvideo[vcodec^=avc1][height<=1080]+bestaudio[acodec^=mp4a]/best[height<=1080]".into());
@@ -360,7 +377,7 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
     let sock = dir.join("mpv.sock");
     let _ = std::fs::remove_file(&sock);
     let mut child = Command::new("mpv")
-        .args(mpv_args(&p, start, &dir, &api.cfg.player_keys)?)
+        .args(mpv_args(&p, start, &dir, &api.cfg.player_keys, (api.cfg.sub_scale, api.cfg.sub_pos))?)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::fs::File::create(dir.join("mpv.log"))?)
@@ -383,6 +400,7 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
     let mut pos = start;
     let mut ended = false;
     let mut next_requested = false;
+    let mut sub_style = None;
     if let Some(stream) = stream {
         let (r, w) = stream.into_split();
         let mut ipc = Ipc { w, next: 0, broken: false };
@@ -401,6 +419,8 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
         let mut started = false;
         let mut chose = false;
         let mut last_report = Instant::now();
+        let mut tiles: std::collections::HashMap<u32, image::RgbaImage> = Default::default();
+        let mut thumb_flip = false;
         while let Ok(Some(line)) = lines.next_line().await {
             let ev: Value = match serde_json::from_str(&line) {
                 Ok(v) => v,
@@ -432,6 +452,24 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
                         next_requested = true;
                         ipc.cmd(json!(["quit"])).await;
                     }
+                    ["couchfin-thumb", n] => {
+                        if let (Some(t), Ok(n)) = (&p.trickplay, n.parse::<u32>()) {
+                            match thumb(&api, &p, t, n, &mut tiles, &dir, &mut thumb_flip).await {
+                                Ok(path) => {
+                                    let (w, h) = (t.width.to_string(), t.height.to_string());
+                                    let args =
+                                        json!(["script-message-to", "couchfin", "thumb", n.to_string(), path, w, h]);
+                                    ipc.cmd(args).await;
+                                }
+                                Err(e) => eprintln!("[player] preview picture {n}: {e:#}"),
+                            }
+                        }
+                    }
+                    ["couchfin-sub-style", scale, pos] => {
+                        if let (Ok(sc), Ok(ps)) = (scale.parse::<f32>(), pos.parse::<i32>()) {
+                            sub_style = Some((sc, ps));
+                        }
+                    }
                     _ => {}
                 }
                 continue;
@@ -440,6 +478,14 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
                 subs_added = true;
                 if let Some(label) = &next {
                     ipc.cmd(json!(["script-message-to", "couchfin", "set-next", label])).await;
+                }
+                if !p.segments.is_empty() {
+                    let segs = serde_json::to_string(&p.segments).unwrap_or_default();
+                    ipc.cmd(json!(["script-message-to", "couchfin", "set-segments", segs])).await;
+                }
+                if let Some(t) = &p.trickplay {
+                    let info = json!({ "count": t.count, "interval": t.interval_ms as f64 / 1000.0 }).to_string();
+                    ipc.cmd(json!(["script-message-to", "couchfin", "set-trickplay", info])).await;
                 }
                 for (title, s) in &ext_titles {
                     if let Some(id) = ipc.cmd(json!(["sub-add", s.url, "auto", title, s.lang])).await {
@@ -490,7 +536,48 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
     }
     let report_pos = if ended && p.runtime_sec > 0.0 { p.runtime_sec } else { pos };
     api.report("stop", &p, report_pos, false).await;
-    Ok(Outcome { ended: ended && !next_requested, next_requested })
+    Ok(Outcome { ended: ended && !next_requested, next_requested, sub_style })
+}
+
+/// Writes seek preview picture `n` as raw BGRA (what mpv's overlay-add reads) and returns the
+/// file. Tiles are fetched once per video and kept decoded; two files are used in turn so mpv
+/// never reads one while it is being replaced.
+async fn thumb(
+    api: &Jellyfin,
+    p: &Playback,
+    t: &crate::api::Trickplay,
+    n: u32,
+    tiles: &mut std::collections::HashMap<u32, image::RgbaImage>,
+    dir: &std::path::Path,
+    flip: &mut bool,
+) -> Result<String> {
+    let per_tile = t.cols * t.rows;
+    let tile = n / per_tile;
+    if !tiles.contains_key(&tile) {
+        let bytes = api.trickplay_tile(p, t, tile).await?;
+        let img = tokio::task::spawn_blocking(move || image::load_from_memory(&bytes).map(|i| i.to_rgba8())).await??;
+        if tiles.len() >= 4 {
+            tiles.clear(); // a tile is ~23 MB decoded; scrubbing rarely needs more than a few
+        }
+        tiles.insert(tile, img);
+    }
+    let img = &tiles[&tile];
+    let k = n % per_tile;
+    let (x0, y0) = ((k % t.cols) * t.width, (k / t.cols) * t.height);
+    if x0 + t.width > img.width() || y0 + t.height > img.height() {
+        anyhow::bail!("picture {n} is outside its tile");
+    }
+    let mut out = Vec::with_capacity((t.width * t.height * 4) as usize);
+    for y in y0..y0 + t.height {
+        for x in x0..x0 + t.width {
+            let [r, g, b, _] = img.get_pixel(x, y).0;
+            out.extend_from_slice(&[b, g, r, 255]);
+        }
+    }
+    *flip = !*flip;
+    let path = dir.join(if *flip { "thumb-a.bgra" } else { "thumb-b.bgra" });
+    std::fs::write(&path, out)?;
+    Ok(path.display().to_string())
 }
 
 async fn choose_tracks(ipc: &mut Ipc, tracks: &[Value], ext: &[(String, &SubTrack)], p: &Playback) {

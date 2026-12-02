@@ -2658,6 +2658,11 @@ impl App {
                 }
                 match r {
                     Ok((out, next)) => {
+                        if let Some((scale, pos)) = out.sub_style {
+                            app.api.cfg.sub_scale = scale;
+                            app.api.cfg.sub_pos = pos;
+                            app.save_cfg();
+                        }
                         app.refresh_current();
                         match next {
                             Some(n) if out.next_requested => app.play(n, false),

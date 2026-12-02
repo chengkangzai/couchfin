@@ -1,10 +1,18 @@
 -- Couchfin control bar for mpv.
 -- Opened by `script-binding couchfin/controls` (OK on the remote by default) and driven with the
--- D-pad: Left/Right move, OK presses, Back/Up/Down close. It hides by itself after a few seconds
--- unless the video is paused. Couchfin listens for the script messages it sends:
+-- D-pad: Left/Right move, OK presses, Up goes to the timeline (scrub with Left/Right, OK jumps),
+-- Back/Down close. It hides by itself after a few seconds unless the video is paused.
+-- Also shows a "Skip intro" button (OK presses it) while an intro, recap or credits play.
+-- Couchfin listens for the script messages it sends:
 --   couchfin-sound <move|select|back>   play an interface sound
 --   couchfin-next                       play the next episode now
--- and tells it about the next episode with `script-message-to couchfin set-next <label>`.
+--   couchfin-thumb <n>                  wants seek preview picture n
+--   couchfin-sub-style <scale> <pos>    subtitle size and height were changed
+-- and tells it things with `script-message-to couchfin`:
+--   set-next <label>                    the next episode
+--   set-segments <json>                 [{kind, start, end}] parts that can be skipped
+--   set-trickplay <json>                {count, interval}: seek preview pictures exist
+--   thumb <n> <file> <w> <h>            preview picture n is ready (raw BGRA)
 
 local mp = require "mp"
 local assdraw = require "mp.assdraw"
@@ -24,6 +32,22 @@ local is_open = false
 local focus = 2
 local next_label = nil
 local refresh_timer, hide_timer
+-- "buttons", "timeline" (scrubbing) or "subs" (subtitle size & timing panel)
+local zone = "buttons"
+local scrub = 0           -- where the timeline cursor is (seconds)
+local scrub_presses = 0   -- presses in a row, so holding Left/Right speeds up
+local last_scrub = 0
+local sub_row = 1
+local trick = nil         -- {count, interval}
+local want_thumb = nil    -- the preview picture the cursor wants
+local thumb = nil         -- {n, file, w, h}: the last picture Couchfin sent
+local thumb_timer = nil
+local segments = {}
+local skip_overlay = mp.create_osd_overlay("ass-events")
+skip_overlay.res_x, skip_overlay.res_y = W, H
+local skip_seg = nil      -- index of the segment the Skip button is for
+local skip_bound = false
+local dismissed = {}
 
 -- titles are plain text: make sure "{", "\\" etc. aren't read as overlay formatting
 local function esc(str)
@@ -51,6 +75,7 @@ local function buttons()
         { id = "pause", label = paused and "Play" or "Pause", icon = paused and "play" or "pause" },
         { id = "fwd", label = "Forward 30 s", icon = "forward" },
         { id = "subs", label = "Subtitles", icon = "subs", group = true },
+        { id = "substyle", label = "Subtitle size & timing", icon = "substyle" },
         { id = "audio", label = "Audio", icon = "audio" },
     }
     if next_label then b[#b + 1] = { id = "next", label = "Next episode", icon = "next" } end
@@ -111,6 +136,10 @@ function ICONS.subs(a, x, y, r, c, bg)
     poly(a, bg, { x + 0.02 * r, y + 0.0 * r, x + 0.48 * r, y + 0.0 * r, x + 0.48 * r, y + 0.14 * r, x + 0.02 * r, y + 0.14 * r })
     poly(a, bg, { x - 0.48 * r, y + 0.24 * r, x + 0.2 * r, y + 0.24 * r, x + 0.2 * r, y + 0.38 * r, x - 0.48 * r, y + 0.38 * r })
 end
+function ICONS.substyle(a, x, y, r, c, _)
+    a:new_event()
+    a:append(string.format("{\\an5\\pos(%d,%d)\\fs%d\\bord0\\shad0\\1c&H%s&\\b1}Aa", x, y, math.floor(r * 1.25), c))
+end
 function ICONS.audio(a, x, y, r, c, _)
     -- speaker plus three rising bars
     poly(a, c, { x - 0.72 * r, y - 0.2 * r, x - 0.45 * r, y - 0.2 * r, x - 0.1 * r, y - 0.55 * r,
@@ -136,9 +165,62 @@ local function count_tracks(kind)
     return n
 end
 
+-- ---------------------------------------------------------------- seek preview pictures
+local function hide_thumb()
+    mp.commandv("overlay-remove", "0")
+end
+
+-- Shows the preview picture above the timeline cursor (window pixels, not OSD units).
+local function show_thumb(cx_osd, top_osd)
+    if not (thumb and want_thumb and thumb.n == want_thumb) then return end
+    local ow, oh = mp.get_osd_size()
+    if not ow or ow == 0 then return end
+    local sx, sy = ow / W, oh / H
+    local w, h = thumb.w, thumb.h
+    local x = math.floor(math.min(math.max(cx_osd * sx - w / 2, 8), ow - w - 8))
+    local y = math.floor(top_osd * sy - h - 12)
+    if y < 0 then y = 0 end
+    mp.commandv("overlay-add", "0", tostring(x), tostring(y), thumb.file, "0", "bgra",
+        tostring(w), tostring(h), tostring(w * 4))
+end
+
+local function request_thumb()
+    if not trick or trick.count < 1 then return end
+    local n = math.min(math.floor(scrub / trick.interval), trick.count - 1)
+    if n == want_thumb then return end
+    want_thumb = n
+    -- wait until the cursor rests a moment, so holding Left/Right doesn't queue dozens
+    if thumb_timer then thumb_timer:kill() end
+    thumb_timer = mp.add_timeout(0.12, function()
+        mp.commandv("script-message", "couchfin-thumb", tostring(n))
+    end)
+end
+
+-- ---------------------------------------------------------------- drawing
+local SUB_ROWS = {
+    { id = "size", label = "Size" },
+    { id = "pos", label = "Height" },
+    { id = "delay", label = "Timing" },
+}
+
+local function sub_value(id)
+    if id == "size" then
+        return string.format("%d %%", math.floor(mp.get_property_number("sub-scale", 1) * 100 + 0.5))
+    elseif id == "pos" then
+        local p = mp.get_property_number("sub-pos", 100)
+        if p >= 100 then return "Bottom" end
+        return string.format("%d higher", 100 - p)
+    else
+        local d = mp.get_property_number("sub-delay", 0)
+        if math.abs(d) < 0.05 then return "In sync" end
+        return string.format("%+.1f s %s", d, d > 0 and "later" or "earlier")
+    end
+end
+
 local function render()
     if not is_open then
         overlay:remove()
+        hide_thumb()
         return
     end
     local a = assdraw.ass_new()
@@ -150,18 +232,41 @@ local function render()
     end
     box(a, 0, 700, W, H, 0, BG, "40")
 
-    local title = mp.get_property("force-media-title") or mp.get_property("media-title") or ""
-    text(a, 96, 760, 4, 46, TEXT, esc(title), true)
-    if next_label then text(a, W - 96, 760, 6, 28, DIM, "Up next: " .. esc(next_label), false) end
+    -- while scrubbing, the preview picture takes the title's place
+    if zone ~= "timeline" then
+        local title = mp.get_property("force-media-title") or mp.get_property("media-title") or ""
+        text(a, 96, 760, 4, 46, TEXT, esc(title), true)
+        if next_label then text(a, W - 96, 760, 6, 28, DIM, "Up next: " .. esc(next_label), false) end
+    end
 
-    -- progress bar with elapsed / remaining time
+    -- progress bar with elapsed / remaining time; on the timeline it shows the scrub cursor
     local pos = mp.get_property_number("time-pos", 0)
     local dur = mp.get_property_number("duration", 0)
     local frac = (dur > 0) and math.min(math.max(pos / dur, 0), 1) or 0
     local x0, x1, y = 96, W - 96, 830
-    box(a, x0, y - 5, x1, y + 5, 5, "FFFFFF", "C0")
-    if frac > 0 then box(a, x0, y - 5, x0 + (x1 - x0) * frac, y + 5, 5, ACCENT, "00") end
-    box(a, x0 + (x1 - x0) * frac - 11, y - 11, x0 + (x1 - x0) * frac + 11, y + 11, 11, TEXT, "00")
+    local on_line = (zone == "timeline")
+    local th = on_line and 8 or 5
+    box(a, x0, y - th, x1, y + th, th, "FFFFFF", "C0")
+    if frac > 0 then box(a, x0, y - th, x0 + (x1 - x0) * frac, y + th, th, ACCENT, "00") end
+    if on_line and dur > 0 then
+        local sx = x0 + (x1 - x0) * math.min(math.max(scrub / dur, 0), 1)
+        box(a, sx - 16, y - 16, sx + 16, y + 16, 16, "FFFFFF", "00")
+        box(a, sx - 11, y - 11, sx + 11, y + 11, 11, ACCENT, "00")
+        -- the time you would jump to, above the cursor (and above the picture, if any)
+        local label_y = y - 40
+        if thumb and want_thumb and thumb.n == want_thumb then
+            local _, oh = mp.get_osd_size()
+            if oh and oh > 0 then label_y = y - 40 - thumb.h * H / oh - 12 - 34 end
+        end
+        local lx = math.min(math.max(sx, x0 + 60), x1 - 60)
+        box(a, lx - 78, label_y - 26, lx + 78, label_y + 22, 12, BG, "30")
+        text(a, lx, label_y - 2, 5, 34, TEXT, fmt(scrub), true)
+        show_thumb(sx, y - 40)
+        text(a, W / 2, 1040, 5, 26, DIM, "◀ ▶ move    OK jump here    ▼ back to the buttons", false)
+    else
+        hide_thumb()
+        box(a, x0 + (x1 - x0) * frac - 11, y - 11, x0 + (x1 - x0) * frac + 11, y + 11, 11, TEXT, "00")
+    end
     text(a, x0, 872, 4, 30, TEXT, fmt(pos), false)
     text(a, x1, 872, 6, 30, DIM, "-" .. fmt(dur - pos), false)
 
@@ -176,25 +281,115 @@ local function render()
     local x, cy = (W - total) / 2, 948
     for i, b in ipairs(list) do
         if i > 1 then x = x + (b.group and group_gap or gap) end
-        local focused = (i == focus)
+        local focused = (i == focus) and zone == "buttons"
         local cx = x + d / 2
         local bg = focused and ACCENT or "3A332E"
-        box(a, x, cy - d / 2, x + d, cy + d / 2, d / 2, focused and ACCENT or "FFFFFF", focused and "00" or "D0")
-        ICONS[b.icon](a, cx, cy, d * 0.34, focused and "FFFFFF" or TEXT, bg)
-        if focused then text(a, cx, cy + d / 2 + 30, 5, 28, TEXT, b.label, true) end
+        if not on_line then
+            box(a, x, cy - d / 2, x + d, cy + d / 2, d / 2, focused and ACCENT or "FFFFFF", focused and "00" or "D0")
+            ICONS[b.icon](a, cx, cy, d * 0.34, focused and "FFFFFF" or TEXT, bg)
+            if focused then text(a, cx, cy + d / 2 + 30, 5, 28, TEXT, b.label, true) end
+        end
         x = x + d
+    end
+
+    -- subtitle size & timing panel, above the bar on the right
+    if zone == "subs" then
+        local px0, py0, pw = W - 96 - 620, 330, 620
+        local rh = 92
+        box(a, px0, py0, px0 + pw, py0 + 90 + #SUB_ROWS * rh, 22, "221B16", "08")
+        text(a, px0 + 36, py0 + 48, 4, 34, TEXT, "Subtitles", true)
+        for i, r in ipairs(SUB_ROWS) do
+            local ry = py0 + 90 + (i - 1) * rh
+            local sel = (i == sub_row)
+            box(a, px0 + 18, ry, px0 + pw - 18, ry + rh - 12, 14, sel and ACCENT or "FFFFFF", sel and "00" or "E8")
+            text(a, px0 + 46, ry + (rh - 12) / 2, 4, 32, sel and "FFFFFF" or TEXT, r.label, sel)
+            text(a, px0 + pw - 46, ry + (rh - 12) / 2, 6, 32, sel and "FFFFFF" or TEXT,
+                "◀  " .. sub_value(r.id) .. "  ▶", sel)
+        end
+        text(a, px0 + pw / 2, py0 + 90 + #SUB_ROWS * rh + 34, 5, 24, DIM, "▲ ▼ choose    ◀ ▶ change    OK done", false)
     end
 
     overlay.data = a.text
     overlay:update()
 end
 
+-- ---------------------------------------------------------------- Skip intro / credits
+local SKIP_LABEL = { Intro = "Skip intro", Recap = "Skip recap", Preview = "Skip preview",
+                     Outro = "Skip credits", Commercial = "Skip ad" }
+
+local function skip_label(seg)
+    if seg.kind == "Outro" and next_label then return "Next episode" end
+    return SKIP_LABEL[seg.kind] or "Skip"
+end
+
+local function draw_skip()
+    local seg = skip_seg and segments[skip_seg]
+    if not seg or is_open then
+        skip_overlay:remove()
+        return
+    end
+    local a = assdraw.ass_new()
+    local label = skip_label(seg)
+    local w = 90 + #label * 19
+    local x1, y1 = W - 96, H - 120
+    box(a, x1 - w, y1 - 78, x1, y1, 39, "FFFFFF", "00")
+    text(a, x1 - w / 2, y1 - 39, 5, 36, "17110D", label .. "  ›", true)
+    text(a, x1 - w / 2, y1 + 26, 5, 24, TEXT, "Press OK", false)
+    skip_overlay.data = a.text
+    skip_overlay:update()
+end
+
+local function do_skip()
+    local seg = skip_seg and segments[skip_seg]
+    if not seg then return end
+    dismissed[skip_seg] = true
+    sound("select")
+    if seg.kind == "Outro" and next_label then
+        mp.commandv("script-message", "couchfin-next")
+    else
+        mp.commandv("seek", tostring(seg["end"]), "absolute+exact")
+    end
+end
+
+local function set_skip_binding(on)
+    if on == skip_bound then return end
+    skip_bound = on
+    for _, k in ipairs({ "ENTER", "KP_ENTER" }) do
+        if on then
+            mp.add_forced_key_binding(k, "couchfin-skip-" .. k, do_skip)
+        else
+            mp.remove_key_binding("couchfin-skip-" .. k)
+        end
+    end
+end
+
+-- `force` redraws even if the segment didn't change (the bar opened or closed)
+local function update_skip(force)
+    local t = mp.get_property_number("time-pos")
+    local found = nil
+    if t then
+        for i, seg in ipairs(segments) do
+            -- not in the last second, so a skip never lands just before the end of the part
+            if not dismissed[i] and SKIP_LABEL[seg.kind] and t >= seg.start and t < seg["end"] - 1 then
+                found = i
+                break
+            end
+        end
+    end
+    if found == skip_seg and not force then return end
+    skip_seg = found
+    set_skip_binding(found ~= nil and not is_open)
+    draw_skip()
+end
+
+-- ---------------------------------------------------------------- keys
 local close -- forward declaration
 
 local function arm_hide()
     if hide_timer then hide_timer:kill() end
     hide_timer = mp.add_timeout(HIDE_AFTER, function()
-        if is_open and not mp.get_property_bool("pause") then close(false) end
+        -- scrubbing or adjusting subtitles keeps the bar up
+        if is_open and zone == "buttons" and not mp.get_property_bool("pause") then close(false) end
     end)
 end
 
@@ -209,7 +404,72 @@ local function move(d)
     render()
 end
 
+local function scrub_by(dir)
+    local dur = mp.get_property_number("duration", 0)
+    if dur <= 0 then return end
+    local now = mp.get_time()
+    scrub_presses = (now - last_scrub < 0.6) and scrub_presses + 1 or 0
+    last_scrub = now
+    -- 10 s steps, faster while the button is held or pressed quickly
+    local step = 10
+    if scrub_presses > 24 then step = 120 elseif scrub_presses > 12 then step = 60 elseif scrub_presses > 5 then step = 30 end
+    scrub = math.min(math.max(scrub + dir * step, 0), math.max(dur - 1, 0))
+    sound("move")
+    request_thumb()
+    render()
+end
+
+local function change_sub(dir)
+    local id = SUB_ROWS[sub_row].id
+    if id == "size" then
+        local v = mp.get_property_number("sub-scale", 1) + dir * 0.1
+        v = math.min(math.max(v, 0.5), 2.5)
+        mp.set_property_number("sub-scale", v)
+        -- styled (ASS) subtitles only follow sub-scale with this; their other styling stays
+        if mp.get_property("sub-ass-override") == "no" then mp.set_property("sub-ass-override", "scale") end
+    elseif id == "pos" then
+        local v = mp.get_property_number("sub-pos", 100) - dir * 5
+        mp.set_property_number("sub-pos", math.min(math.max(v, 50), 100))
+    else
+        mp.set_property_number("sub-delay", mp.get_property_number("sub-delay", 0) + dir * 0.1)
+    end
+    sound("move")
+    if id ~= "delay" then
+        mp.commandv("script-message", "couchfin-sub-style",
+            string.format("%.2f", mp.get_property_number("sub-scale", 1)),
+            tostring(math.floor(mp.get_property_number("sub-pos", 100))))
+    end
+    render()
+end
+
+local function to_zone(z)
+    if z == zone then return end
+    zone = z
+    if z == "timeline" then
+        scrub = mp.get_property_number("time-pos", 0)
+        scrub_presses = 0
+        want_thumb = nil
+        request_thumb()
+    else
+        want_thumb = nil
+        hide_thumb()
+    end
+    sound("move")
+    arm_hide()
+    render()
+end
+
 local function press()
+    if zone == "timeline" then
+        sound("select")
+        mp.commandv("seek", tostring(scrub), "absolute")
+        to_zone("buttons")
+        return
+    elseif zone == "subs" then
+        sound("select")
+        to_zone("buttons")
+        return
+    end
     local id = buttons()[focus].id
     sound("select")
     arm_hide()
@@ -227,6 +487,10 @@ local function press()
             mp.command("script-binding select/select-sid")
         end
         return
+    elseif id == "substyle" then
+        sub_row = 1
+        to_zone("subs")
+        return
     elseif id == "audio" then
         close(true)
         mp.command("script-binding select/select-aid")
@@ -243,34 +507,71 @@ local function press()
     render()
 end
 
+local function back()
+    if zone ~= "buttons" then
+        to_zone("buttons")
+    else
+        close(false)
+    end
+end
+
 local KEYS = {
-    LEFT = function() move(-1) end,
-    RIGHT = function() move(1) end,
+    LEFT = function()
+        if zone == "timeline" then scrub_by(-1) elseif zone == "subs" then change_sub(-1) else move(-1) end
+    end,
+    RIGHT = function()
+        if zone == "timeline" then scrub_by(1) elseif zone == "subs" then change_sub(1) else move(1) end
+    end,
     ENTER = press,
     KP_ENTER = press,
     SPACE = press,
-    UP = function() close(false) end,
-    DOWN = function() close(false) end,
-    ESC = function() close(false) end,
-    BS = function() close(false) end,
-    GO_BACK = function() close(false) end,
+    UP = function()
+        if zone == "buttons" then
+            if mp.get_property_number("duration", 0) > 0 then to_zone("timeline") else close(false) end
+        elseif zone == "subs" and sub_row > 1 then
+            sub_row = sub_row - 1
+            sound("move")
+            render()
+        end
+    end,
+    DOWN = function()
+        if zone == "timeline" then
+            to_zone("buttons")
+        elseif zone == "subs" then
+            if sub_row < #SUB_ROWS then
+                sub_row = sub_row + 1
+                sound("move")
+                render()
+            end
+        else
+            close(false)
+        end
+    end,
+    ESC = back,
+    BS = back,
+    GO_BACK = back,
 }
 
 close = function(silent)
     if not is_open then return end
     is_open = false
+    zone = "buttons"
     if not silent then sound("back") end
     for k in pairs(KEYS) do mp.remove_key_binding("couchfin-bar-" .. k) end
     if refresh_timer then refresh_timer:kill() end
     if hide_timer then hide_timer:kill() end
     render()
+    update_skip(true)
 end
 
 local function open()
     if is_open then return end
     is_open = true
+    zone = "buttons"
     focus = 2 -- Play/Pause
     sound("select")
+    set_skip_binding(false)
+    skip_overlay:remove()
     for k, fn in pairs(KEYS) do
         mp.add_forced_key_binding(k, "couchfin-bar-" .. k, fn, { repeatable = (k == "LEFT" or k == "RIGHT") })
     end
@@ -286,6 +587,28 @@ end)
 mp.register_script_message("set-next", function(label)
     next_label = (label ~= "" and label) or nil
     render()
+    draw_skip()
+end)
+
+mp.register_script_message("set-segments", function(json)
+    local ok, list = pcall(require("mp.utils").parse_json, json)
+    segments = (ok and type(list) == "table") and list or {}
+    dismissed = {}
+    update_skip(true)
+end)
+
+mp.register_script_message("set-trickplay", function(json)
+    local ok, t = pcall(require("mp.utils").parse_json, json)
+    if ok and type(t) == "table" and (t.interval or 0) > 0 then trick = t end
+end)
+
+mp.register_script_message("thumb", function(n, file, w, h)
+    thumb = { n = tonumber(n), file = file, w = tonumber(w), h = tonumber(h) }
+    if is_open and zone == "timeline" then render() end
+end)
+
+mp.observe_property("time-pos", "number", function()
+    if #segments > 0 then update_skip() end
 end)
 
 mp.observe_property("pause", "bool", function(_, paused)

@@ -54,6 +54,11 @@ pub struct Config {
     /// to hide a Next Up episode, so this list is kept here; a card comes back when you watch on.
     #[serde(default, rename = "hiddenNextUp", skip_serializing_if = "Vec::is_empty")]
     pub hidden_next_up: Vec<String>,
+    /// Subtitle size (1.0 = as made) and height (100 = bottom) from the control bar.
+    #[serde(default = "one", rename = "subScale")]
+    pub sub_scale: f32,
+    #[serde(default = "hundred", rename = "subPos")]
+    pub sub_pos: i32,
     #[serde(default, rename = "libraryViews", skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub library_views: std::collections::BTreeMap<String, String>,
 }
@@ -62,6 +67,9 @@ fn one() -> f32 {
     1.0
 }
 
+fn hundred() -> i32 {
+    100
+}
 fn yes() -> bool {
     true
 }
@@ -293,6 +301,32 @@ pub struct Playback {
     pub subtitle_mode: String,
     /// A web video (a YouTube trailer) played through yt-dlp: nothing is reported to Jellyfin.
     pub web: bool,
+    /// Intro, recap, credits… as Jellyfin knows them (needs a segment provider on the server,
+    /// such as the Intro Skipper plugin); empty if none.
+    pub segments: Vec<Segment>,
+    /// Seek preview pictures, if the server made them.
+    pub trickplay: Option<Trickplay>,
+}
+
+/// A part of a video that can be skipped.
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct Segment {
+    /// Intro, Recap, Preview, Outro or Commercial
+    pub kind: String,
+    pub start: f64,
+    pub end: f64,
+}
+
+/// Jellyfin's seek preview pictures: thumbnails `interval_ms` apart, packed `cols` × `rows` to
+/// a JPEG tile.
+#[derive(Clone, Debug)]
+pub struct Trickplay {
+    pub width: u32,
+    pub height: u32,
+    pub cols: u32,
+    pub rows: u32,
+    pub count: u32,
+    pub interval_ms: u32,
 }
 
 impl Playback {
@@ -314,6 +348,8 @@ impl Playback {
             audio_prefs: vec![],
             subtitle_mode: "None".into(),
             web: true,
+            segments: vec![],
+            trickplay: None,
         }
     }
 }
@@ -957,9 +993,24 @@ impl Jellyfin {
     pub async fn playback(&self, id: &str) -> Result<Playback> {
         let uid = self.cfg.user_id.clone();
         let p_item = format!("/Items/{id}");
-        let q = [("userId", uid.as_str()), ("fields", "MediaSources,MediaStreams")];
-        let (it, (user_subs, user_audio, subtitle_mode)) = tokio::join!(self.get(&p_item, &q), self.user_prefs());
+        let q = [("userId", uid.as_str()), ("fields", "MediaSources,MediaStreams,Trickplay")];
+        let p_seg = format!("/MediaSegments/{id}");
+        let (it, (user_subs, user_audio, subtitle_mode), seg) =
+            tokio::join!(self.get(&p_item, &q), self.user_prefs(), self.get(&p_seg, &[]));
         let it = it?;
+        // servers before 10.10 have no segments: that is not an error
+        let segments = seg
+            .ok()
+            .and_then(|d| d["Items"].as_array().cloned())
+            .unwrap_or_default()
+            .iter()
+            .map(|g| Segment {
+                kind: s(g, "Type"),
+                start: i(g, "StartTicks").unwrap_or(0) as f64 / TICKS,
+                end: i(g, "EndTicks").unwrap_or(0) as f64 / TICKS,
+            })
+            .filter(|g| g.end - g.start >= 1.0 && g.kind != "Unknown")
+            .collect();
         let ms = it["MediaSources"].get(0).ok_or_else(|| anyhow!("no media source"))?;
         let msid = s(ms, "Id");
         let container = {
@@ -996,6 +1047,7 @@ impl Jellyfin {
             }
         }
         let ud = &it["UserData"];
+        let trickplay = trickplay_info(&it["Trickplay"], &msid);
         Ok(Playback {
             id: id.to_string(),
             media_source_id: msid,
@@ -1015,7 +1067,25 @@ impl Jellyfin {
             audio_prefs: if self.cfg.audio_prefs.is_empty() { user_audio } else { self.cfg.audio_prefs.clone() },
             web: false,
             subtitle_mode,
+            segments,
+            trickplay,
         })
+    }
+
+    /// One JPEG tile of seek preview pictures.
+    pub async fn trickplay_tile(&self, p: &Playback, t: &Trickplay, tile: u32) -> Result<Vec<u8>> {
+        let url = format!(
+            "{}/Videos/{}/Trickplay/{}/{tile}.jpg?mediaSourceId={}",
+            self.server(),
+            p.id,
+            t.width,
+            p.media_source_id
+        );
+        let r = self.http.get(url).header("Authorization", self.auth()).send().await?;
+        if !r.status().is_success() {
+            return Err(anyhow!("trickplay tile: HTTP {}", r.status()));
+        }
+        Ok(r.bytes().await?.to_vec())
     }
 
     pub async fn report(&self, kind: &str, p: &Playback, pos_sec: f64, paused: bool) {
@@ -1036,6 +1106,22 @@ impl Jellyfin {
             eprintln!("report {kind}: {e:#}"); // best effort: never break playback over it
         }
     }
+}
+
+/// The trickplay set closest to 320 px wide (Jellyfin's default size) for a media source.
+fn trickplay_info(t: &Value, msid: &str) -> Option<Trickplay> {
+    let sets = t.get(msid).or_else(|| t.as_object()?.values().next())?.as_object()?;
+    let (_, v) = sets.iter().min_by_key(|(w, _)| (w.parse::<i64>().unwrap_or(0) - 320).abs())?;
+    let n = |k: &str| i(v, k).unwrap_or(0) as u32;
+    let info = Trickplay {
+        width: n("Width"),
+        height: n("Height"),
+        cols: n("TileWidth"),
+        rows: n("TileHeight"),
+        count: n("ThumbnailCount"),
+        interval_ms: n("Interval"),
+    };
+    (info.width > 0 && info.height > 0 && info.cols > 0 && info.rows > 0 && info.interval_ms > 0).then_some(info)
 }
 
 pub const CONTINUE: &str = "Continue Watching";
@@ -1166,6 +1252,18 @@ mod tests {
         let next = vec![it("a4", "A", "")];
         let ids: Vec<String> = continue_watching(resume, next, &history).into_iter().map(|i| i.id).collect();
         assert_eq!(ids, ["a3"]);
+    }
+
+    #[test]
+    fn trickplay_picks_the_set_nearest_320_px() {
+        let t = json!({ "ms1": {
+            "160": { "Width": 160, "Height": 90, "TileWidth": 10, "TileHeight": 10, "ThumbnailCount": 50, "Interval": 10000 },
+            "320": { "Width": 320, "Height": 180, "TileWidth": 10, "TileHeight": 10, "ThumbnailCount": 50, "Interval": 10000 }
+        }});
+        let info = trickplay_info(&t, "ms1").unwrap();
+        assert_eq!((info.width, info.height, info.count, info.interval_ms), (320, 180, 50, 10000));
+        assert!(trickplay_info(&json!({}), "ms1").is_none());
+        assert!(trickplay_info(&Value::Null, "ms1").is_none());
     }
 
     #[test]

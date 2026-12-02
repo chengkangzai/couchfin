@@ -14,7 +14,10 @@ sudo apt install sway mpv fonts-noto-cjk
 ```
 
 `fonts-noto-cjk` is only needed if your library has Chinese, Japanese or Korean titles or
-subtitles. Then install Couchfin itself, from a
+subtitles. For YouTube trailers on movie pages, also install
+[yt-dlp](https://github.com/yt-dlp/yt-dlp) (the standalone `yt-dlp_linux_aarch64` release
+as `/usr/local/bin/yt-dlp`; Debian's package is often too old for YouTube) and let it update
+itself now and then with `yt-dlp -U`. Then install Couchfin itself, from a
 [release](https://github.com/chengkangzai/couchfin/releases) or by building it (see the
 README), to `/usr/local/bin/couchfin`.
 

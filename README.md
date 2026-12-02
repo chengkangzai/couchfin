@@ -64,12 +64,18 @@ heavy lifting to the Pi's video hardware through mpv.
 
 ## Features
 
-- Home screen: Continue Watching, Next Up, your libraries, and the latest items in each library
+- Home screen: Continue Watching, Next Up, Favourites, your libraries, and the latest items
+  in each library
+- **A menu for every title** (the Menu key, OK on an episode, or "Show options" on a show's
+  page): play or resume, add to Favourites, mark watched or unwatched, go to the series, and
+  remove it from Continue Watching or History
 - Libraries in three views, remembered per library: **Grid** (posters), **List** (poster,
   details and description) or **Showcase**, laid out like Netflix: the focused title's
   backdrop and details fill the top, over rows of landscape cards (Continue watching, Newly
   added, Top rated, Not watched yet, one row per genre, then everything). Press Up from the
-  top row for the Search button and the Sort ▾ and View ▾ menus
+  top row for the Search button and the Filter ▾, Sort ▾ and View ▾ menus
+- Filter a library to what you haven't watched, what's in progress, what you have watched,
+  your favourites, or one genre
 - Sort each library A–Z, by date added, year or rating. A–Z works across scripts the way phone
   contact lists do: Chinese titles sort by pinyin among the Latin ones (北京 under B), Korean
   titles follow in 가나다 order under ㄱ–ㅎ, Japanese kana under あ–わ, digits under #.
@@ -80,12 +86,27 @@ heavy lifting to the Pi's video hardware through mpv.
 - Search inside a library (the Search button, or just start typing on a library page). It
   matches romanised titles too: "zmlx" finds 咱们裸熊, "sarang" finds 사랑
 - A series page with seasons and episodes
+- A movie page with cast & crew (open someone to see everything they're in), "More like this",
+  and the trailer (a trailer file on the server, or YouTube through
+  [yt-dlp](https://github.com/yt-dlp/yt-dlp) when it is installed)
 - Resume or start over
 - Watch progress is reported to Jellyfin, so it stays in sync with your other devices
 - **Subtitles you can switch while the video plays**: press ↑ for a large on-screen menu
   (↓ for audio). External subtitle files get readable names (`中文`, `English · SDH`,
   `Study · 日本語`) instead of file names
-- **A control bar** on OK during playback: play/pause, seek, subtitles, audio, next episode
+- **A control bar** on OK during playback: play/pause, seek, subtitles, audio, next episode.
+  Press ▲ for the timeline: move with ◀ ▶ (faster while held) and OK jumps there, with a
+  preview picture of each moment when the server has made them (Jellyfin "trickplay" images)
+- **Skip intro / Skip credits**: a button appears during intros, recaps and credits, and OK
+  skips them (during the credits it plays the next episode). Needs a server that knows where
+  they are, such as one with the [Intro Skipper](https://github.com/intro-skipper/intro-skipper) plugin
+- **Subtitle size, height and timing** from the control bar's **Aa** button; size and height
+  are kept for the next video
+- **Server conversion**: videos the device can't play smoothly by itself (on a Raspberry Pi:
+  anything other than H.264 and HEVC above 720p) are converted to H.264 by Jellyfin.
+  Automatic, Always or Never in Settings → Playback
+- **Screensaver**: a slideshow of backdrops with the clock after a few idle minutes
+- **More than one user**: everyone who signs in is remembered; switch in Settings → Account
 - **Search** with an on-screen keyboard built for the remote (or just type on a keyboard)
 - **Settings** page in the style of Kodi: remote buttons during playback, sounds, size and account. ▲ ▼ move,
   ◀ ▶ switch between the category and option panels, OK flips a switch or opens a list of
@@ -106,11 +127,11 @@ heavy lifting to the Pi's video hardware through mpv.
 | Key | Browsing | During playback |
 |---|---|---|
 | Arrows | Move | ← back 10 s, → forward 30 s, ↑ subtitle menu, ↓ audio menu |
-| OK / Enter | Open or play | Control bar (play/pause, seek, subtitles, audio, next episode, stop) |
+| OK / Enter | Open or play | Control bar (play/pause, seek, subtitles, audio, next episode, stop); "Skip intro" when it shows |
 | Back / Esc / Backspace | Go back | Stop and go back |
 | Home | Go to the home screen | |
 | Letters, or ↑ on the top row then OK | Search | |
-| Menu | | Control bar |
+| Menu | The focused title's menu | Control bar |
 | Info | | Show the title and position |
 
 The arrows and OK during playback can be changed in **Settings → Playback**, for example to
@@ -187,6 +208,14 @@ sign-in itself; you only edit the file to change track preferences:
   "librarySorts": { "<library id>": "name" },
   // How each library is shown: "grid", "list" or "showcase" (set from the View buttons)
   "libraryViews": { "<library id>": "showcase" },
+  // When Jellyfin converts a video for this device: "auto", "always" or "never"
+  // (Settings → Playback → Server conversion)
+  "serverConversion": "auto",
+  // Minutes without a key press before the screensaver, 0 = never (Settings → Display)
+  "screensaverMinutes": 10,
+  // Subtitle size (1.0 = as made) and height (100 = bottom), set from the control bar
+  "subScale": 1.0,
+  "subPos": 100,
   "apps": [
     { "name": "Kodi", "command": "touch /tmp/want-kodi; swaymsg exit" },
     { "name": "AirPlay", "command": "touch /tmp/want-airplay; swaymsg exit", "icon": "~/Pictures/airplay.svg" }
@@ -233,6 +262,9 @@ speed, HDMI-CEC remotes, and which mpv video output to use for each codec.
 - [x] On-screen subtitle and audio menu during playback (0.2)
 - [x] Play the next episode automatically, with a countdown (0.2)
 - [x] Control bar during playback, configurable remote buttons, settings page, interface sounds (0.3)
+- [x] History, movie page, merged Continue Watching (0.4)
+- [x] Library views, sorting and filters, favourites, title menu, cast and similar titles,
+      skip intro, seek previews, server conversion, screensaver, user switching
 
 **1.0 (feature complete):**
 

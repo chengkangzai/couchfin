@@ -8,6 +8,30 @@ All notable changes are listed here. The format follows
 
 ### Added
 
+- A menu for every title (the Menu key, OK on an episode, or "Show options" on a show's
+  page): play or resume, start over, Favourites, mark watched or unwatched, go to the series,
+  remove from Continue Watching or from History. Removing a half-watched title forgets its
+  resume point on the server; a show's next episode is hidden on this device (Jellyfin can't
+  hide Next Up episodes); a title taken off History stays marked as watched
+- Favourites: a heart on favourite posters and a Favourites row on Home
+- Movie page: cast & crew (OK opens everything with that person), More like this, and a
+  Trailer button (trailer files on the server, or YouTube trailers through yt-dlp)
+- Library Filter menu: not watched, in progress, watched, favourites, or a genre
+- Skip intro / recap / preview / credits from Jellyfin media segments (10.10+, for example
+  with the Intro Skipper plugin). During the credits the button plays the next episode
+- Control bar timeline: ▲ from the buttons, ◀ ▶ to move (faster while held), OK to jump; shows
+  Jellyfin's trickplay preview pictures when the server has them
+- Control bar "Aa" panel: subtitle size, height and timing. Size and height are saved
+  (`subScale`, `subPos`)
+- Server conversion: Jellyfin converts videos the device can't play smoothly to H.264 (HLS).
+  On a Raspberry Pi that is anything but H.264 (8-bit) and HEVC above 720p. Settings →
+  Playback → Server conversion: Automatic, Always, Never. The conversion is stopped when you
+  stop watching
+- Screensaver: backdrops of random titles with the clock (Settings → Display; off, or after
+  5–30 minutes; 10 by default)
+- Switch user: every sign-in is remembered (each as its own device, so they stay signed in);
+  Settings → Account → User switches between them or adds one with Quick Connect
+
 - Library views: Grid, List (poster, details, description) and Showcase (the focused
   title's backdrop fills the screen with its details, over rows of posters). Switch with the
   View buttons (Up from the top row); the choice is remembered per library and for History

@@ -42,6 +42,23 @@ fn set_scale(s: f32) {
 /// Settings → Display → Screensaver: (label, minutes; 0 = off).
 const SAVER_MINS: [(&str, u32); 5] =
     [("Off", 0), ("After 5 minutes", 5), ("After 10 minutes", 10), ("After 20 minutes", 20), ("After 30 minutes", 30)];
+/// Settings → Display → Screensaver style: (config value, label).
+const SAVER_STYLES: [(&str, &str); 2] = [("backdrops", "Backdrops"), ("clock", "Night clock")];
+
+/// Where the night clock sits at its `step`-th move: spread over the screen but never near an
+/// edge, and never in one place for long (nothing burns in).
+fn clock_spot(step: usize) -> (f32, f32) {
+    let h = (step as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    let a = ((h >> 20) % 1000) as f32 / 999.0;
+    let b = ((h >> 40) % 1000) as f32 / 999.0;
+    (0.12 + 0.76 * a, 0.15 + 0.70 * b)
+}
+
+/// The night clock is dimmer late at night.
+fn clock_dim(hour: u32) -> f32 {
+    if !(6..22).contains(&hour) { 0.35 } else { 0.6 }
+}
+
 /// Settings → Playback → Server conversion: (config value, label).
 const CONVERSIONS: [(&str, &str); 3] = [("auto", "Automatic"), ("always", "Always"), ("never", "Never")];
 const SIZES: [(&str, f32); 3] = [("Standard", 1.0), ("Large", 1.2), ("Extra large", 1.4)];
@@ -502,6 +519,7 @@ enum SettingId {
     Conversion,
     SecondSub,
     Screensaver,
+    SaverStyle,
     SwitchUser,
     UpNext,
     Autoplay,
@@ -1736,7 +1754,13 @@ impl App {
                     SettingId::Screensaver,
                     "Screensaver",
                     SAVER_MINS.iter().find(|m| m.1 == c.screensaver_min).map_or("Off", |m| m.0).into(),
-                    "Shows a slideshow of backdrops when the remote hasn't been touched for a while.",
+                    "Starts when the remote hasn't been touched for a while.",
+                ),
+                (
+                    SettingId::SaverStyle,
+                    "Screensaver style",
+                    SAVER_STYLES.iter().find(|m| m.0 == c.screensaver_style).map_or("Backdrops", |m| m.1).into(),
+                    "Backdrops: a slideshow of your titles. Night clock: a dim clock on black that drifts slowly, easy on the eyes and on the screen.",
                 ),
             ],
             4 => {
@@ -1873,6 +1897,10 @@ impl App {
             SettingId::Pin => (
                 vec!["Off".into(), "Set a new PIN…".into()],
                 usize::from(c.accounts.iter().any(|a| a.user_id == c.user_id && !a.pin.is_empty())),
+            ),
+            SettingId::SaverStyle => (
+                SAVER_STYLES.iter().map(|m| m.1.to_string()).collect(),
+                SAVER_STYLES.iter().position(|m| m.0 == c.screensaver_style).unwrap_or(0),
             ),
             SettingId::Screensaver => (
                 SAVER_MINS.iter().map(|m| m.0.to_string()).collect(),
@@ -2404,6 +2432,7 @@ impl App {
             SettingId::Size => cfg.ui_scale = SIZES[i.min(SIZES.len() - 1)].1,
             SettingId::Conversion => cfg.server_conversion = CONVERSIONS[i.min(CONVERSIONS.len() - 1)].0.into(),
             SettingId::Screensaver => cfg.screensaver_min = SAVER_MINS[i.min(SAVER_MINS.len() - 1)].1,
+            SettingId::SaverStyle => cfg.screensaver_style = SAVER_STYLES[i.min(SAVER_STYLES.len() - 1)].0.into(),
             _ => {}
         }
     }
@@ -3604,6 +3633,21 @@ impl App {
             self.arm_saver();
             return;
         }
+        if self.api.cfg.screensaver_style == "clock" {
+            // nothing to fetch: it starts at once, and works with the server down too
+            if self.ui.get_page() == "login" {
+                self.arm_saver();
+                return;
+            }
+            self.saver = Some(Saver { items: vec![], next: 0, front_b: false });
+            self.hook("screensaver");
+            self.ui.set_saver_style("clock".into());
+            self.ui.set_saver_on(true);
+            self.saver_step();
+            self.saver_timer
+                .start(slint::TimerMode::Repeated, Duration::from_secs(60), || with_app(|a| a.saver_step()));
+            return;
+        }
         let (api, gen_now) = (self.api.clone(), self.saver_gen);
         spawn(async move { api.random_backdrops(40).await }, move |app, r| match r {
             _ if app.saver_gen != gen_now => {} // the remote was used meanwhile
@@ -3616,6 +3660,7 @@ impl App {
             {
                 app.saver = Some(Saver { items, next: 0, front_b: false });
                 app.hook("screensaver");
+                app.ui.set_saver_style("backdrops".into());
                 app.ui.set_saver_a(Image::default());
                 app.ui.set_saver_b(Image::default());
                 app.ui.set_saver_on(true);
@@ -3631,6 +3676,17 @@ impl App {
     /// Loads the next picture into the hidden slot; it fades in once loaded.
     fn saver_step(&mut self) {
         let Some(sv) = self.saver.as_mut() else { return };
+        if sv.items.is_empty() {
+            // the night clock: a new spot every minute
+            sv.next += 1;
+            let (x, y) = clock_spot(sv.next);
+            let now = chrono::Local::now();
+            self.ui.set_saver_x(x);
+            self.ui.set_saver_y(y);
+            self.ui.set_saver_date(now.format("%A, %-d %B").to_string().into());
+            self.ui.set_saver_dim(clock_dim(chrono::Timelike::hour(&now)));
+            return;
+        }
         let it = sv.items[sv.next % sv.items.len()].clone();
         sv.next += 1;
         let slot_b = !sv.front_b;
@@ -4378,6 +4434,38 @@ mod tests {
         a.start_wizard(None);
         a.remote_msg(remote::Msg::Closed);
         assert!(a.wizard.is_none() && !a.ui.get_remote_open());
+    }
+
+    #[test]
+    fn the_night_clock_needs_no_server_and_any_key_ends_it() {
+        let mut c = cfg(false);
+        c.screensaver_style = "clock".into();
+        c.token = "t".into();
+        let mut a = app(c);
+        a.start_saver();
+        assert!(a.saver.is_some(), "starts at once: nothing to fetch");
+        assert_eq!(a.ui.get_saver_style(), "clock");
+        assert!(!a.ui.get_saver_date().is_empty());
+        let (x, y) = (a.ui.get_saver_x(), a.ui.get_saver_y());
+        a.saver_step();
+        assert!((a.ui.get_saver_x(), a.ui.get_saver_y()) != (x, y), "it drifts, so nothing burns in");
+        assert!(a.key("down"));
+        assert!(a.saver.is_none() && !a.ui.get_saver_on());
+    }
+
+    #[test]
+    fn screensaver_style_is_a_display_setting() {
+        let a = app(cfg(false));
+        let ids: Vec<_> = a.settings_rows(3).iter().map(|r| r.0).collect();
+        assert!(ids.contains(&SettingId::SaverStyle));
+    }
+
+    #[test]
+    fn the_night_clock_never_leaves_the_screen() {
+        for step in 0..500 {
+            let (x, y) = clock_spot(step);
+            assert!((0.12..=0.88).contains(&x) && (0.15..=0.85).contains(&y), "{step}: {x} {y}");
+        }
     }
 
     #[test]

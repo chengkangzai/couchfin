@@ -42,7 +42,9 @@ All notable changes are listed here. The format follows
   Playback → Server conversion: Automatic, Always, Never. The conversion is stopped when you
   stop watching
 - Screensaver: backdrops of random titles with the clock (Settings → Display; off, or after
-  5–30 minutes; 10 by default)
+  5–30 minutes; 10 by default), or a Night clock (Settings → Display → Screensaver style):
+  a dim clock and date on black that moves every minute so nothing burns in, dimmer from
+  10 pm to 6 am, and needs no server
 - Second subtitle: Settings → Playback → Second subtitle (on / off). While watching, the
   subtitle menu (▲) lists every track with a Bottom and a Top column: any track can go on
   either line, whatever its language, and each show remembers its pair.

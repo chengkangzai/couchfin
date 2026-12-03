@@ -515,6 +515,11 @@ export component AppWindow inherits Window {
     in property <image> saver-b;
     in property <bool> saver-show-b;
     in property <string> saver-title;
+    in property <string> saver-style; // backdrops | clock
+    in property <string> saver-date;
+    in property <float> saver-x; // the night clock's centre, as a fraction of the screen
+    in property <float> saver-y;
+    in property <float> saver-dim: 0.6;
     in property <string> user;
     // profiles: a button on Home, the "Who's watching?" picker and the PIN pad
     in property <bool> profiles-on;
@@ -1749,7 +1754,37 @@ export component AppWindow inherits Window {
     }
 
     // ---------------------------------------------------------------- screensaver
-    if root.saver-on: Rectangle {
+    if root.saver-on && root.saver-style == "clock": Rectangle {
+        background: black;
+        Rectangle {
+            width: 900px * Theme.scale;
+            height: 280px * Theme.scale;
+            x: parent.width * root.saver-x - self.width / 2;
+            y: parent.height * root.saver-y - self.height / 2;
+            opacity: root.saver-dim;
+            animate x, y { duration: 6s; easing: ease-in-out; }
+            animate opacity { duration: 3s; }
+            Text {
+                y: 0;
+                width: parent.width;
+                horizontal-alignment: center;
+                text: root.clock;
+                color: #c9d1d9;
+                font-size: 180px * Theme.scale;
+                font-weight: 200;
+            }
+            Text {
+                y: 210px * Theme.scale;
+                width: parent.width;
+                horizontal-alignment: center;
+                text: root.saver-date;
+                color: #8b949e;
+                font-size: 30px * Theme.scale;
+                font-weight: 400;
+            }
+        }
+    }
+    if root.saver-on && root.saver-style != "clock": Rectangle {
         background: black;
         Image {
             width: parent.width;

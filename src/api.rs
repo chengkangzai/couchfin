@@ -88,6 +88,9 @@ pub struct Config {
     /// Minutes without a key press before the screensaver starts (0 = never).
     #[serde(default = "ten", rename = "screensaverMinutes")]
     pub screensaver_min: u32,
+    /// What the screensaver shows: "backdrops" (random titles) or "clock" (a dim night clock).
+    #[serde(default = "backdrops", rename = "screensaverStyle")]
+    pub screensaver_style: String,
     /// When the server converts a video for this device: "auto" (only what it can't play
     /// smoothly), "always" or "never".
     #[serde(default = "auto", rename = "serverConversion")]
@@ -113,6 +116,9 @@ fn auto() -> String {
 }
 fn hundred() -> i32 {
     100
+}
+fn backdrops() -> String {
+    "backdrops".into()
 }
 fn yes() -> bool {
     true

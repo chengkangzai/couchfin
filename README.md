@@ -116,7 +116,8 @@ heavy lifting to the Pi's video hardware through mpv.
   H.264 by Jellyfin.
   Only RealVideo and AV1 above 720p are converted automatically on a Raspberry Pi; choose
   Always or Never in Settings → Playback
-- **Screensaver**: a slideshow of backdrops with the clock after a few idle minutes
+- **Screensaver**: a slideshow of backdrops with the clock after a few idle minutes, or a
+  dim **night clock** that drifts around a black screen
 - **Profiles** (opt-in): everyone who signs in is remembered; a profile button on Home
   switches between them without signing in again, and a profile can be locked with a PIN
 - **Search** with an on-screen keyboard built for the remote (or just type on a keyboard)
@@ -250,6 +251,8 @@ sign-in itself; you only edit the file to change track preferences:
   "serverConversion": "auto",
   // Minutes without a key press before the screensaver, 0 = never (Settings → Display)
   "screensaverMinutes": 10,
+  // "backdrops" or "clock" (Settings → Display → Screensaver style)
+  "screensaverStyle": "backdrops",
   // Subtitle size (1.0 = as made) and height (100 = bottom), set from the control bar
   "subScale": 1.0,
   "subPos": 100,

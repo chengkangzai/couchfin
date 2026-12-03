@@ -429,6 +429,7 @@ fn new_app(ui: &AppWindow, cfg: api::Config, fullscreen: bool) -> App {
         remote_last: std::time::Instant::now(),
         remote_timer: slint::Timer::default(),
         remote_map: vec![],
+        saver_preview: false,
     }
 }
 
@@ -520,6 +521,7 @@ enum SettingId {
     SecondSub,
     Screensaver,
     SaverStyle,
+    SaverPreview,
     SwitchUser,
     UpNext,
     Autoplay,
@@ -720,6 +722,8 @@ struct App {
     remote_timer: slint::Timer,
     /// the helper's saved mapping, as last seen
     remote_map: Vec<remote::Button>,
+    /// the screensaver was started from Settings to have a look: no hooks (the TV stays on)
+    saver_preview: bool,
 }
 
 /// The screensaver: backdrops of random titles, one after another.
@@ -1762,6 +1766,12 @@ impl App {
                     SAVER_STYLES.iter().find(|m| m.0 == c.screensaver_style).map_or("Backdrops", |m| m.1).into(),
                     "Backdrops: a slideshow of your titles. Night clock: a dim clock on black that drifts slowly, easy on the eyes and on the screen.",
                 ),
+                (
+                    SettingId::SaverPreview,
+                    "Preview screensaver",
+                    String::new(),
+                    "Press OK to see the screensaver now; any button brings you back here.",
+                ),
             ],
             4 => {
                 let mut rows = vec![
@@ -1845,7 +1855,10 @@ impl App {
                         | SettingId::UpNext
                         | SettingId::Autoplay
                         | SettingId::SecondSub => "toggle",
-                        SettingId::SignOut | SettingId::RemoteSetup | SettingId::RemoteReset => "action",
+                        SettingId::SignOut
+                        | SettingId::RemoteSetup
+                        | SettingId::RemoteReset
+                        | SettingId::SaverPreview => "action",
                         SettingId::Info => "info",
                         _ => "choice",
                     }
@@ -2400,6 +2413,11 @@ impl App {
                 }
                 SettingId::RemoteReset => {
                     self.reset_remote();
+                    return true;
+                }
+                SettingId::SaverPreview => {
+                    self.saver_preview = true;
+                    self.start_saver();
                     return true;
                 }
                 _ => {
@@ -3616,6 +3634,7 @@ impl App {
     // ---------------------------------------------------------------- screensaver
     /// (Re)starts the wait before the screensaver; Settings → Display → Screensaver.
     fn arm_saver(&mut self) {
+        self.saver_preview = false; // a key during a preview's loading ends it
         self.saver_gen += 1; // a backdrop request still on its way no longer starts the saver
         let mins = self.api.cfg.screensaver_min;
         if mins == 0 {
@@ -3639,8 +3658,12 @@ impl App {
                 self.arm_saver();
                 return;
             }
-            self.saver = Some(Saver { items: vec![], next: 0, front_b: false });
-            self.hook("screensaver");
+            // starts somewhere new each time
+            let next = (chrono::Local::now().timestamp() / 60) as usize;
+            self.saver = Some(Saver { items: vec![], next, front_b: false });
+            if !self.saver_preview {
+                self.hook("screensaver");
+            }
             self.ui.set_saver_style("clock".into());
             self.ui.set_saver_on(true);
             self.saver_step();
@@ -3659,7 +3682,9 @@ impl App {
                     && app.ui.get_page() != "login" =>
             {
                 app.saver = Some(Saver { items, next: 0, front_b: false });
-                app.hook("screensaver");
+                if !app.saver_preview {
+                    app.hook("screensaver");
+                }
                 app.ui.set_saver_style("backdrops".into());
                 app.ui.set_saver_a(Image::default());
                 app.ui.set_saver_b(Image::default());
@@ -3723,9 +3748,10 @@ impl App {
     }
 
     fn stop_saver(&mut self) {
-        if self.saver.take().is_some() {
+        if self.saver.take().is_some() && !self.saver_preview {
             self.hook("wake");
         }
+        self.saver_preview = false;
         self.saver_timer.stop();
         self.ui.set_saver_on(false);
         self.ui.set_saver_a(Image::default());
@@ -4451,6 +4477,27 @@ mod tests {
         assert!((a.ui.get_saver_x(), a.ui.get_saver_y()) != (x, y), "it drifts, so nothing burns in");
         assert!(a.key("down"));
         assert!(a.saver.is_none() && !a.ui.get_saver_on());
+    }
+
+    #[test]
+    fn the_screensaver_can_be_previewed_from_settings() {
+        let mut c = cfg(false);
+        c.screensaver_style = "clock".into();
+        c.screensaver_min = 0; // even when it's switched off
+        c.token = "t".into();
+        c.hooks.insert("screensaver".into(), "tv-idle-standby start 60".into());
+        c.hooks.insert("wake".into(), "tv-cec-power on".into());
+        let mut a = app(c);
+        let focus = a.settings_rows(3).iter().position(|r| r.0 == SettingId::SaverPreview).unwrap();
+        a.page = Page::Settings { cat: 3, focus, pane: 1 };
+        a.render_settings();
+        HOOKS_RUN.with(|h| h.borrow_mut().clear());
+        assert!(a.key("ok"));
+        assert!(a.ui.get_saver_on());
+        assert!(a.key("ok"), "any key ends the preview");
+        assert!(!a.ui.get_saver_on());
+        assert!(matches!(a.page, Page::Settings { cat: 3, .. }), "back where it was");
+        assert!(HOOKS_RUN.with(|h| h.borrow().is_empty()), "a preview doesn't put the TV to sleep");
     }
 
     #[test]

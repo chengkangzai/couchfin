@@ -44,7 +44,8 @@ All notable changes are listed here. The format follows
 - Screensaver: backdrops of random titles with the clock (Settings → Display; off, or after
   5–30 minutes; 10 by default), or a Night clock (Settings → Display → Screensaver style):
   a dim clock and date on black that moves every minute so nothing burns in, dimmer from
-  10 pm to 6 am, and needs no server
+  10 pm to 6 am, and needs no server. Settings → Display → Preview screensaver shows it at once (without
+  running the screensaver hooks, so the TV isn't put to sleep)
 - Second subtitle: Settings → Playback → Second subtitle (on / off). While watching, the
   subtitle menu (▲) lists every track with a Bottom and a Top column: any track can go on
   either line, whatever its language, and each show remembers its pair.

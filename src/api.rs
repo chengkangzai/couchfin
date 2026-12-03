@@ -31,6 +31,10 @@ pub struct Config {
     /// in order of preference; empty = only one subtitle.
     #[serde(default, rename = "secondarySubtitlePrefs", skip_serializing_if = "Vec::is_empty")]
     pub secondary_subtitle_prefs: Vec<String>,
+    /// Settings → Playback → Second subtitle. Unset: on when `secondarySubtitlePrefs` is set
+    /// (how it was switched on before). Which track goes on top is chosen while watching.
+    #[serde(default, rename = "secondSubtitle", skip_serializing_if = "Option::is_none")]
+    pub second_subtitle: Option<bool>,
     /// Ordered audio language preferences. Empty = the Jellyfin user's audio language setting.
     #[serde(default, rename = "audioPrefs", skip_serializing_if = "Vec::is_empty")]
     pub audio_prefs: Vec<String>,
@@ -73,6 +77,9 @@ pub struct Config {
     /// The subtitle chosen during a show's episode, by series id: used for its next episodes.
     #[serde(default, rename = "seriesSubtitles", skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub series_subs: std::collections::BTreeMap<String, SubPick>,
+    /// The same for the second (top) subtitle.
+    #[serde(default, rename = "seriesTopSubtitles", skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub series_top_subs: std::collections::BTreeMap<String, SubPick>,
     /// Shell commands run on events, for wiring Couchfin to the rest of the box (an HDMI-CEC
     /// script, lights…): "play" (a video starts), "screensaver" (it starts), "wake" (a key
     /// press ends it). Run with `sh -c`, without waiting.
@@ -242,6 +249,11 @@ impl Default for Config {
 }
 
 impl Config {
+    /// Whether a second subtitle can go on top (Settings → Playback → Second subtitle).
+    pub fn second_sub_on(&self) -> bool {
+        self.second_subtitle.unwrap_or(!self.secondary_subtitle_prefs.is_empty())
+    }
+
     /// Adds (or refreshes) the current sign-in in `accounts`.
     pub fn remember_account(&mut self) {
         if self.token.is_empty() || self.user_id.is_empty() {
@@ -418,8 +430,12 @@ pub struct Playback {
     pub subtitle_prefs: Vec<String>,
     /// The subtitle picked in an earlier episode of this show; wins over `subtitle_prefs`.
     pub remembered_sub: Option<SubPick>,
-    /// the top subtitle's preferences (empty = none)
+    /// the top subtitle's preferences, for a show's first episode (empty = none)
     pub secondary_prefs: Vec<String>,
+    /// a second subtitle can be shown on top (chosen in the player's subtitle picker)
+    pub second_sub: bool,
+    /// the top subtitle picked in an earlier episode of this show
+    pub remembered_top: Option<SubPick>,
     pub audio_prefs: Vec<String>,
     /// Jellyfin user setting: "Default", "Always", "OnlyForced", "None", "Smart".
     pub subtitle_mode: String,
@@ -476,6 +492,8 @@ impl Playback {
             subtitle_prefs: vec![],
             remembered_sub: None,
             secondary_prefs: vec![],
+            second_sub: false,
+            remembered_top: None,
             audio_prefs: vec![],
             subtitle_mode: "None".into(),
             web: true,
@@ -1225,6 +1243,8 @@ impl Jellyfin {
                 self.cfg.subtitle_prefs.clone()
             },
             secondary_prefs: self.cfg.secondary_subtitle_prefs.clone(),
+            second_sub: self.cfg.second_sub_on(),
+            remembered_top: None,
             audio_prefs: if self.cfg.audio_prefs.is_empty() { user_audio } else { self.cfg.audio_prefs.clone() },
             web: false,
             subtitle_mode,

@@ -42,16 +42,6 @@ fn set_scale(s: f32) {
 /// Settings → Display → Screensaver: (label, minutes; 0 = off).
 const SAVER_MINS: [(&str, u32); 5] =
     [("Off", 0), ("After 5 minutes", 5), ("After 10 minutes", 10), ("After 20 minutes", 20), ("After 30 minutes", 30)];
-/// Settings → Playback → Second subtitle: (language, label). More languages, or an ordered
-/// list, can be set as `secondarySubtitlePrefs` in config.json.
-const SECOND_SUBS: [(&str, &str); 6] = [
-    ("", "Off"),
-    ("ja", "Japanese on top"),
-    ("zh", "Chinese on top"),
-    ("en", "English on top"),
-    ("ko", "Korean on top"),
-    ("es", "Spanish on top"),
-];
 /// Settings → Playback → Server conversion: (config value, label).
 const CONVERSIONS: [(&str, &str); 3] = [("auto", "Automatic"), ("always", "Always"), ("never", "Never")];
 const SIZES: [(&str, f32); 3] = [("Standard", 1.0), ("Large", 1.2), ("Extra large", 1.4)];
@@ -1670,12 +1660,8 @@ impl App {
                 (
                     SettingId::SecondSub,
                     "Second subtitle",
-                    SECOND_SUBS
-                        .iter()
-                        .find(|m| c.secondary_subtitle_prefs.first().map(String::as_str).unwrap_or("") == m.0)
-                        .map_or("Custom", |m| m.1)
-                        .into(),
-                    "Shows a second subtitle at the top of the picture, over your usual one. Change it while watching with the Aa button.",
+                    on(c.second_sub_on()),
+                    "Two subtitles at once, for example one you know and one you're learning. While watching, the subtitle menu (▲) has a Bottom and a Top column: put any track on either line. Each show remembers its pair.",
                 ),
                 (
                     SettingId::Conversion,
@@ -1830,7 +1816,11 @@ impl App {
                     label: (*l).into(),
                     value: v.clone().into(),
                     kind: match id {
-                        SettingId::Sounds | SettingId::Profiles | SettingId::UpNext | SettingId::Autoplay => "toggle",
+                        SettingId::Sounds
+                        | SettingId::Profiles
+                        | SettingId::UpNext
+                        | SettingId::Autoplay
+                        | SettingId::SecondSub => "toggle",
                         SettingId::SignOut | SettingId::RemoteSetup | SettingId::RemoteReset => "action",
                         SettingId::Info => "info",
                         _ => "choice",
@@ -1887,13 +1877,6 @@ impl App {
             SettingId::Screensaver => (
                 SAVER_MINS.iter().map(|m| m.0.to_string()).collect(),
                 SAVER_MINS.iter().position(|m| m.1 == c.screensaver_min).unwrap_or(0),
-            ),
-            SettingId::SecondSub => (
-                SECOND_SUBS.iter().map(|m| m.1.to_string()).collect(),
-                SECOND_SUBS
-                    .iter()
-                    .position(|m| c.secondary_subtitle_prefs.first().map(String::as_str).unwrap_or("") == m.0)
-                    .unwrap_or(0),
             ),
             SettingId::Conversion => (
                 CONVERSIONS.iter().map(|m| m.1.to_string()).collect(),
@@ -2026,47 +2009,55 @@ impl App {
 
     fn render_remote(&mut self) {
         let Some(w) = &self.wizard else { return };
-        let summary = matches!(w.phase, remote::Phase::Summary { .. });
+        let phase = match w.phase {
+            remote::Phase::Intro { .. } => "intro",
+            remote::Phase::Learning => "learn",
+            remote::Phase::Summary { .. } => "summary",
+        };
         let states: Vec<SharedString> = (0..remote::STEPS.len())
             .map(|j| {
-                if summary || j < w.i {
-                    if w.got[j].is_some() { "done" } else { "skip" }
-                } else if j == w.i {
-                    "now"
-                } else {
-                    "wait"
+                match phase {
+                    "intro" => "wait",
+                    _ if phase == "summary" || j < w.i => {
+                        if w.got[j].is_some() {
+                            "done"
+                        } else {
+                            "skip"
+                        }
+                    }
+                    _ if j == w.i => "now",
+                    _ => "wait",
                 }
                 .into()
             })
             .collect();
         self.ui.set_remote_states(ModelRc::from(Rc::new(VecModel::from(states))));
-        self.ui.set_remote_summary(summary);
+        self.ui.set_remote_phase(phase.into());
         self.ui.set_remote_msg(w.msg.clone().into());
         self.ui.set_remote_saving(self.remote_saving.is_some());
-        if let remote::Phase::Summary { focus } = w.phase {
-            self.ui.set_remote_title("All set?".into());
-            self.ui.set_remote_step("".into());
-            self.ui.set_remote_hint("Use the buttons you just taught: ◀ ▶ to choose, OK to confirm.".into());
-            self.ui.set_remote_focus(focus as i32);
-            let rows: Vec<SettingRow> = w
-                .summary()
-                .into_iter()
-                .map(|(l, v)| SettingRow { label: l.into(), value: v.into(), kind: "".into() })
-                .collect();
-            self.ui.set_remote_rows(ModelRc::from(Rc::new(VecModel::from(rows))));
-        } else {
-            let s = &remote::STEPS[w.i];
-            self.ui.set_remote_title(format!("Press {}", s.label).into());
-            self.ui.set_remote_step(format!("Button {} of {}", w.i + 1, remote::STEPS.len()).into());
-            self.ui.set_remote_step_done(w.i as i32);
-            self.ui.set_remote_hint(
-                if w.can_skip() {
-                    format!("No {} button on your remote? Press OK to skip it.", s.label)
-                } else {
-                    "Press each button once. Every remote needs the arrows and OK.".into()
-                }
-                .into(),
-            );
+        self.ui.set_remote_can_skip(phase == "learn" && w.can_skip());
+        match w.phase {
+            remote::Phase::Intro { focus } => {
+                self.ui.set_remote_title("Teach Couchfin your remote".into());
+                self.ui.set_remote_focus(focus as i32);
+            }
+            remote::Phase::Summary { focus } => {
+                self.ui.set_remote_title("All set?".into());
+                self.ui.set_remote_focus(focus as i32);
+                let rows: Vec<RemoteRow> = w
+                    .summary()
+                    .into_iter()
+                    .map(|(st, v)| RemoteRow { glyph: st.glyph.into(), label: st.label.into(), value: v.into() })
+                    .collect();
+                self.ui.set_remote_rows(ModelRc::from(Rc::new(VecModel::from(rows))));
+            }
+            remote::Phase::Learning => {
+                let st = &remote::STEPS[w.i];
+                self.ui.set_remote_key_glyph(st.glyph.into());
+                self.ui.set_remote_key_label(st.label.into());
+                self.ui.set_remote_step(format!("Button {} of {}", w.i + 1, remote::STEPS.len()).into());
+                self.ui.set_remote_step_done(w.i as i32);
+            }
         }
         self.ui.set_remote_open(true);
     }
@@ -2340,6 +2331,11 @@ impl App {
                     self.after_setting_change();
                     return true;
                 }
+                SettingId::SecondSub => {
+                    self.api.cfg.second_subtitle = Some(!self.api.cfg.second_sub_on());
+                    self.after_setting_change();
+                    return true;
+                }
                 SettingId::UpNext => {
                     self.api.cfg.up_next = !self.api.cfg.up_next;
                     self.after_setting_change();
@@ -2407,10 +2403,6 @@ impl App {
             SettingId::Volume => cfg.sound_volume = VOLUMES[i.min(VOLUMES.len() - 1)].1,
             SettingId::Size => cfg.ui_scale = SIZES[i.min(SIZES.len() - 1)].1,
             SettingId::Conversion => cfg.server_conversion = CONVERSIONS[i.min(CONVERSIONS.len() - 1)].0.into(),
-            SettingId::SecondSub => {
-                let code = SECOND_SUBS[i.min(SECOND_SUBS.len() - 1)].0;
-                cfg.secondary_subtitle_prefs = if code.is_empty() { vec![] } else { vec![code.into()] };
-            }
             SettingId::Screensaver => cfg.screensaver_min = SAVER_MINS[i.min(SAVER_MINS.len() - 1)].1,
             _ => {}
         }
@@ -3451,6 +3443,7 @@ impl App {
         // a show remembers the subtitle chosen in its earlier episodes
         let series_id = if it.kind == "Episode" { it.series_id.clone() } else { String::new() };
         let remembered = self.api.cfg.series_subs.get(&series_id).cloned();
+        let remembered_top = self.api.cfg.series_top_subs.get(&series_id).cloned();
         let sid2 = series_id.clone();
         let sound: player::SoundHook = std::sync::Arc::new(|name: &str| {
             if let Some(sfx) = sound::Sfx::from_name(name) {
@@ -3462,6 +3455,7 @@ impl App {
                 let (p, next) = tokio::join!(api.playback(&id), api.next_episode(&id));
                 let mut p = p?;
                 p.remembered_sub = remembered;
+                p.remembered_top = remembered_top;
                 if let Some(max) = player::conversion(&p, &api.cfg.server_conversion) {
                     eprintln!("[player] asking the server to convert {} {}p", p.video_codec, p.height);
                     if let Err(e) = api.convert(&mut p, max).await {
@@ -3487,9 +3481,15 @@ impl App {
                 }
                 match r {
                     Ok((out, next)) => {
-                        if let Some(pick) = out.sub_pick.clone().filter(|_| !sid2.is_empty()) {
-                            eprintln!("[player] remembering subtitle {pick:?} for series {sid2}");
-                            app.api.cfg.series_subs.insert(sid2.clone(), pick);
+                        if !sid2.is_empty() && (out.sub_pick.is_some() || out.top_pick.is_some()) {
+                            if let Some(pick) = out.sub_pick.clone() {
+                                eprintln!("[player] remembering subtitle {pick:?} for series {sid2}");
+                                app.api.cfg.series_subs.insert(sid2.clone(), pick);
+                            }
+                            if let Some(pick) = out.top_pick.clone() {
+                                eprintln!("[player] remembering top subtitle {pick:?} for series {sid2}");
+                                app.api.cfg.series_top_subs.insert(sid2.clone(), pick);
+                            }
                             app.save_cfg();
                         }
                         app.after_playback(out, next);
@@ -3682,8 +3682,13 @@ impl App {
         if self.playing {
             return true;
         }
-        // the remote wizard listens to the helper's raw buttons only
-        if self.wizard.is_some() {
+        // the remote wizard: Couchfin's own keys drive its intro and Back-twice-to-leave; the
+        // buttons themselves come from the helper
+        if let Some(w) = &mut self.wizard {
+            match w.app_key(k, std::time::Instant::now()) {
+                remote::Outcome::Cancel => self.close_remote(None),
+                _ => self.render_remote(),
+            }
             return true;
         }
         // any key wakes the screensaver, and does nothing else
@@ -4323,6 +4328,10 @@ mod tests {
         let mut a = app(cfg(false));
         a.start_wizard(None);
         assert!(a.ui.get_remote_open());
+        assert_eq!(a.ui.get_remote_phase(), "intro");
+        // keys on the intro do nothing but the intro; learning starts with Start
+        a.wizard.as_mut().unwrap().begin(std::time::Instant::now() - Duration::from_secs(1));
+        a.render_remote();
         // Couchfin's own keys do nothing while it listens (the same press also comes from the helper)
         let page = a.ui.get_page();
         assert!(a.key("down"));
@@ -4331,27 +4340,36 @@ mod tests {
             helper_key(&mut a, k);
         }
         assert_eq!(a.wizard.as_ref().unwrap().i, 5);
-        assert_eq!(a.ui.get_remote_title(), "Press Back");
-        assert!(a.ui.get_remote_hint().contains("Press OK to skip"));
+        assert_eq!(a.ui.get_remote_key_label(), "Back");
+        assert!(a.ui.get_remote_can_skip());
     }
 
     #[test]
     fn saving_the_remote_waits_for_the_helper() {
         let mut a = app(cfg(false));
         a.start_wizard(None);
+        a.wizard.as_mut().unwrap().begin(std::time::Instant::now() - Duration::from_secs(1));
         for k in ["KEY_UP", "KEY_DOWN", "KEY_LEFT", "KEY_RIGHT", "KEY_SELECT"] {
             helper_key(&mut a, k);
         }
         while a.wizard.as_ref().is_some_and(|w| w.phase == remote::Phase::Learning) {
             helper_key(&mut a, "KEY_SELECT");
         }
-        assert!(a.ui.get_remote_summary());
+        assert_eq!(a.ui.get_remote_phase(), "summary");
         helper_key(&mut a, "KEY_SELECT"); // Save
         assert!(a.remote_saving.is_some() && a.wizard.is_some(), "still open until the helper says so");
         a.remote_msg(remote::Msg::Ok);
         assert!(a.wizard.is_none() && !a.ui.get_remote_open());
         assert_eq!(a.remote_map.len(), 1);
         assert_eq!(a.remote_map[0].from, "KEY_SELECT");
+    }
+
+    #[test]
+    fn opened_by_mistake_the_remote_wizard_closes_with_back() {
+        let mut a = app(cfg(false));
+        a.start_wizard(None);
+        assert!(a.key("back"));
+        assert!(a.wizard.is_none() && !a.ui.get_remote_open());
     }
 
     #[test]

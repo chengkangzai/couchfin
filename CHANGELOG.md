@@ -43,9 +43,10 @@ All notable changes are listed here. The format follows
   stop watching
 - Screensaver: backdrops of random titles with the clock (Settings → Display; off, or after
   5–30 minutes; 10 by default)
-- Second subtitle: Settings → Playback → Second subtitle shows another language at the top of
-  the picture (for example Japanese over Chinese); off by default. Change it while watching
-  in the Aa panel (Top line). `secondarySubtitlePrefs` in config.json takes an ordered list
+- Second subtitle: Settings → Playback → Second subtitle (on / off). While watching, the
+  subtitle menu (▲) lists every track with a Bottom and a Top column: any track can go on
+  either line, whatever its language, and each show remembers its pair.
+  `secondarySubtitlePrefs` in config.json picks the top line for a show's first episode, as an ordered list
 - Profiles (Settings → Account → Profiles, off by default): every sign-in is remembered (each
   as its own device, so they stay signed in), and a profile button on Home opens "Who's
   watching?" to switch between them without signing in again, or add one with Quick Connect.
@@ -80,6 +81,8 @@ All notable changes are listed here. The format follows
 - A slow server no longer keeps the screen black for up to 20 s after a video, nor holds
   up the player's controls while it starts
 - Subtitles going away as a video stops are no longer remembered as "subtitles off"
+- mpv's log really holds its warnings now (mpv prints them on standard output, which was
+  thrown away)
 - A remote's single play/pause button now pauses as well as plays (it reaches mpv as
   "Play", which only resumed)
 - A video that stops on its own now says why: mpv's warnings and errors go to its log (it

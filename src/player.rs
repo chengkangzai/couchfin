@@ -110,7 +110,7 @@ pub fn can_play_web() -> bool {
 /// What a remote button can do during playback: (id, label shown in Settings, mpv command).
 pub const ACTIONS: &[(&str, &str, &str)] = &[
     ("controls", "Show controls", "script-binding couchfin/controls"),
-    ("subtitles", "Subtitle menu", "script-binding select/select-sid"),
+    ("subtitles", "Subtitle menu", "script-binding couchfin/subtitles"),
     ("audio", "Audio menu", "script-binding select/select-aid"),
     ("cycle-subtitles", "Next subtitle", "cycle sub; show-text \"Subtitle: ${current-tracks/sub/title:off}\""),
     (
@@ -158,6 +158,8 @@ pub struct Outcome {
     pub sub_style: Option<(f32, i32)>,
     /// The subtitle the viewer switched to while watching, if they did.
     pub sub_pick: Option<SubPick>,
+    /// The same for the second (top) subtitle.
+    pub top_pick: Option<SubPick>,
     /// Cancel was chosen on the "Up next" card: don't start the next episode by itself.
     pub autoplay_cancelled: bool,
 }
@@ -446,11 +448,13 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
     let dir = run_dir()?;
     let sock = dir.join("mpv.sock");
     let _ = std::fs::remove_file(&sock);
+    // mpv prints its messages on stdout and stderr: both go to the log
+    let log = fresh_log(&log_dir(), "mpv.log")?;
     let mut child = Command::new("mpv")
         .args(mpv_args(&p, start, &dir, &api.cfg.player_keys, (api.cfg.sub_scale, api.cfg.sub_pos))?)
         .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(fresh_log(&log_dir(), "mpv.log")?)
+        .stdout(log.try_clone()?)
+        .stderr(log)
         .kill_on_drop(true)
         .spawn()
         .context("failed to start mpv (is it installed?)")?;
@@ -471,7 +475,8 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
     let mut ended = false;
     let mut next_requested = false;
     let mut sub_style = None;
-    let mut sub_pick = None;
+    let mut sub = PickWatch::default();
+    let mut top = PickWatch::default();
     let mut autoplay_cancelled = false;
     if let Some(stream) = stream {
         let (r, w) = stream.into_split();
@@ -480,6 +485,7 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
         ipc.cmd(json!(["observe_property", 1, "time-pos"])).await;
         ipc.cmd(json!(["observe_property", 2, "pause"])).await;
         ipc.cmd(json!(["observe_property", 3, "sid"])).await;
+        ipc.cmd(json!(["observe_property", 4, "secondary-sid"])).await;
         ipc.cmd(json!(["loadfile", p.url, "replace"])).await;
         // External subs get readable titles (the URL would otherwise show, api key and all).
         // They can only be added once the file is loaded, and the track pick must wait until
@@ -488,9 +494,7 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
         let mut subs_added = false;
         let mut pending_adds: Vec<u64> = vec![];
         let mut tracklist_req: Option<u64> = None;
-        let mut our_sid: Option<Value> = None;
         let mut chose_at = Instant::now();
-        let mut off_since: Option<(Instant, Option<SubPick>)> = None;
         let mut file_done = false;
         let mut sub_tracks: Vec<Value> = vec![];
         let mut paused = false;
@@ -553,7 +557,7 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
                 } else if Some(rid) == tracklist_req && !chose {
                     chose = true;
                     if let Some(tracks) = ev["data"].as_array() {
-                        our_sid = Some(choose_tracks(&mut ipc, tracks, &ext_titles, &p).await);
+                        sub.ours = Some(choose_tracks(&mut ipc, tracks, &ext_titles, &p).await);
                         chose_at = Instant::now();
                         sub_tracks = tracks.iter().filter(|t| t["type"] == "sub").cloned().collect();
                     }
@@ -601,6 +605,9 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
                     ]))
                     .await;
                 }
+                // the subtitle picker shows a Top column only with the second subtitle on
+                let dual = if p.second_sub { "1" } else { "0" };
+                ipc.cmd(json!(["script-message-to", "couchfin", "set-dual", dual])).await;
                 if !p.segments.is_empty() {
                     let segs = serde_json::to_string(&p.segments).unwrap_or_default();
                     ipc.cmd(json!(["script-message-to", "couchfin", "set-segments", segs])).await;
@@ -621,11 +628,8 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
             }
             match (ev["event"].as_str(), ev["name"].as_str()) {
                 (Some("end-file"), _) => {
-                    if let Some((at, before)) = off_since.take()
-                        && at.elapsed() < Duration::from_secs(2)
-                    {
-                        sub_pick = before; // not a choice: the video was stopping
-                    }
+                    sub.ending();
+                    top.ending();
                     file_done = true;
                     let reason = ev["reason"].as_str().unwrap_or("");
                     ended = reason == "eof";
@@ -648,22 +652,13 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
                         }
                     }
                 }
-                // the viewer changed the subtitle: remembered for the show's next episodes
-                (Some("property-change"), Some("sid")) if chose && !file_done => {
-                    let now = &ev["data"];
-                    // mpv's own start-up changes (and our pick) arrive just after the pick
-                    if chose_at.elapsed() < Duration::from_millis(1500) {
-                        our_sid = Some(now.clone());
-                    } else if our_sid.as_ref() != Some(now) {
-                        let t = sub_tracks.iter().find(|t| &t["id"] == now).cloned().unwrap_or(Value::Bool(false));
-                        let pick = track_pick(&t, &ext_titles);
-                        eprintln!("[player] subtitle changed to {pick:?} at {pos:.1}s");
-                        if pick.off {
-                            // tracks also go away when a video stops: undone if it ends right after
-                            off_since = Some((Instant::now(), sub_pick.clone()));
-                        }
-                        sub_pick = Some(pick);
-                        our_sid = Some(now.clone());
+                // the viewer changed a subtitle: remembered for the show's next episodes. mpv's own
+                // start-up changes (and our pick) arrive just after the pick, so they don't count.
+                (Some("property-change"), Some(name @ ("sid" | "secondary-sid"))) if chose && !file_done => {
+                    let settling = chose_at.elapsed() < Duration::from_millis(1500);
+                    let (w, what) = if name == "sid" { (&mut sub, "subtitle") } else { (&mut top, "top subtitle") };
+                    if let Some(pick) = w.change(&ev["data"], settling, &sub_tracks, &ext_titles) {
+                        eprintln!("[player] {what} changed to {pick:?} at {pos:.1}s");
                     }
                 }
                 (Some("property-change"), Some("pause")) => {
@@ -701,7 +696,8 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
     if tokio::time::timeout(Duration::from_secs(3), stop).await.is_err() {
         eprintln!("[player] the server is slow to note the stop; carrying on");
     }
-    Ok(Outcome { ended: ended && !next_requested, next_requested, sub_style, sub_pick, autoplay_cancelled })
+    let (sub_pick, top_pick) = (sub.pick, if p.second_sub { top.pick } else { None });
+    Ok(Outcome { ended: ended && !next_requested, next_requested, sub_style, sub_pick, top_pick, autoplay_cancelled })
 }
 
 /// Writes seek preview picture `n` as raw BGRA (what mpv's overlay-add reads) and returns the
@@ -815,6 +811,53 @@ fn find_pick(subs: &[&Value], ext: &[(String, &SubTrack)], pick: &SubPick) -> Op
 
 /// Picks the subtitle and audio tracks; returns the subtitle track then on (mpv's `sid`:
 /// an id, or false for none), so a later change by the viewer can be told apart.
+/// Follows one subtitle slot (bottom or top) for the viewer's own changes.
+#[derive(Default)]
+struct PickWatch {
+    /// what the slot holds by our doing (or mpv's, while starting)
+    ours: Option<Value>,
+    pick: Option<SubPick>,
+    /// "off" chosen just now, and the pick before it: tracks also go away as a video stops, so
+    /// an "off" right before the end is undone
+    off_since: Option<(Instant, Option<SubPick>)>,
+}
+
+impl PickWatch {
+    /// The slot changed to `now`; returns the viewer's new pick, if it is one.
+    fn change(
+        &mut self,
+        now: &Value,
+        settling: bool,
+        tracks: &[Value],
+        ext: &[(String, &SubTrack)],
+    ) -> Option<SubPick> {
+        if settling {
+            self.ours = Some(now.clone());
+            return None;
+        }
+        if self.ours.as_ref() == Some(now) {
+            return None;
+        }
+        let t = tracks.iter().find(|t| &t["id"] == now).cloned().unwrap_or(Value::Bool(false));
+        let pick = track_pick(&t, ext);
+        if pick.off {
+            self.off_since = Some((Instant::now(), self.pick.clone()));
+        }
+        self.pick = Some(pick.clone());
+        self.ours = Some(now.clone());
+        Some(pick)
+    }
+
+    /// The video is ending.
+    fn ending(&mut self) {
+        if let Some((at, before)) = self.off_since.take()
+            && at.elapsed() < Duration::from_secs(2)
+        {
+            self.pick = before; // not a choice: the video was stopping
+        }
+    }
+}
+
 async fn choose_tracks(ipc: &mut Ipc, tracks: &[Value], ext: &[(String, &SubTrack)], p: &Playback) -> Value {
     let subs: Vec<&Value> = tracks.iter().filter(|t| t["type"] == "sub").collect();
     let mut sid: Value =
@@ -837,14 +880,20 @@ async fn choose_tracks(ipc: &mut Ipc, tracks: &[Value], ext: &[(String, &SubTrac
             sid = Value::from(id);
             ipc.cmd(json!(["set_property", "sid", id])).await;
         }
-        // a second subtitle on top (Settings → Playback → Second subtitle), never the same track
-        if !p.secondary_prefs.is_empty() {
-            let primary = sid.as_i64();
-            let top = best_sub(&subs, ext, &p.secondary_prefs, primary);
-            eprintln!("[player] second subtitle pick: {top:?}");
-            if let Some((_, id)) = top {
-                ipc.cmd(json!(["set_property", "secondary-sid", id])).await;
-            }
+    }
+    // a second subtitle on top (Settings → Playback → Second subtitle), never the same track:
+    // the one chosen in an earlier episode, else the language preference (config only)
+    if p.second_sub {
+        let primary = sid.as_i64();
+        let top = match &p.remembered_top {
+            Some(r) if r.off => None,
+            Some(r) => find_pick(&subs, ext, r).filter(|id| Some(*id) != primary),
+            None if p.secondary_prefs.is_empty() => None,
+            None => best_sub(&subs, ext, &p.secondary_prefs, primary).map(|b| b.1),
+        };
+        eprintln!("[player] top subtitle pick: {top:?}");
+        if let Some(id) = top {
+            ipc.cmd(json!(["set_property", "secondary-sid", id])).await;
         }
     }
     for want in &p.audio_prefs {
@@ -1048,6 +1097,106 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// Real mpv: a video that can't be played leaves mpv's reason in mpv.log. Needs mpv.
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore]
+    async fn real_mpv_explains_a_failed_video_in_its_log() {
+        unsafe { std::env::set_var("COUCHFIN_MPV_ARGS", "--vo=null --ao=null") };
+        let api = Jellyfin::new(crate::api::Config { server: "http://127.0.0.1:9".into(), ..Default::default() });
+        let mut p = Playback::web(String::new(), "/nonexistent/couchfin-missing.mkv".into());
+        p.web = false;
+        let quiet: SoundHook = std::sync::Arc::new(|_: &str| {});
+        play(api, p, 0.0, None, quiet).await.unwrap();
+        let log = std::fs::read_to_string(log_dir().join("mpv.log")).unwrap();
+        assert!(log.contains("couchfin-missing.mkv"), "mpv.log: {log:?}");
+    }
+
+    /// Real mpv: with the second subtitle on, ▲ opens the picker; any track can go on either
+    /// line (they swap when needed), and both are remembered. Needs mpv and ffmpeg.
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore]
+    async fn real_mpv_picks_a_top_subtitle() {
+        let dir = std::env::temp_dir().join(format!("couchfin-toptest-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let srt = |name: &str, text: &str| {
+            let f = dir.join(name);
+            std::fs::write(&f, format!("1\n00:00:00,000 --> 00:00:30,000\n{text}\n")).unwrap();
+            f
+        };
+        let (en, hans, hant) = (srt("en.srt", "Hello"), srt("hans.srt", "你好"), srt("hant.srt", "妳好"));
+        let video = dir.join("ep.mkv");
+        let ok = std::process::Command::new("ffmpeg")
+            .args(["-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=duration=30:size=320x240:rate=10"])
+            .args(["-i".as_ref(), en.as_os_str(), "-i".as_ref(), hans.as_os_str(), "-i".as_ref(), hant.as_os_str()])
+            .args(["-map", "0", "-map", "1", "-map", "2", "-map", "3", "-c:v", "libx264", "-c:s", "srt"])
+            .args(["-metadata:s:s:0", "language=eng", "-metadata:s:s:0", "title=English"])
+            .args(["-metadata:s:s:1", "language=chi", "-metadata:s:s:1", "title=简体中文"])
+            .args(["-metadata:s:s:2", "language=chi", "-metadata:s:s:2", "title=繁體中文"])
+            .arg(&video)
+            .status()
+            .unwrap();
+        assert!(ok.success());
+        unsafe { std::env::set_var("COUCHFIN_MPV_ARGS", "--vo=null --ao=null") };
+        let api = Jellyfin::new(crate::api::Config { server: "http://127.0.0.1:9".into(), ..Default::default() });
+        let mut p = Playback::web(String::new(), video.display().to_string());
+        p.web = false;
+        p.second_sub = true;
+        p.subtitle_mode = "Default".into();
+        p.subtitle_prefs = vec!["en".into()]; // English on the bottom line to start with
+        let sock = run_dir().unwrap().join("mpv.sock");
+        let quiet: SoundHook = std::sync::Arc::new(|_: &str| {});
+        let keys = |list: &'static [&'static str]| {
+            let sock = sock.clone();
+            async move {
+                for k in list {
+                    mpv_cmd(&sock, json!(["keypress", k])).await;
+                    tokio::time::sleep(Duration::from_millis(250)).await;
+                }
+            }
+        };
+        let prop = |name: &'static str| {
+            let sock = sock.clone();
+            async move { mpv_cmd(&sock, json!(["get_property", name])).await["data"].clone() }
+        };
+
+        let run = tokio::spawn(play(api.clone(), p.clone(), 0.0, None, quiet.clone()));
+        tokio::time::sleep(Duration::from_secs(3)).await;
+        // the picker opens on the bottom line's track (English, row 2 after Off)
+        keys(&["UP", "RIGHT", "DOWN", "ENTER"]).await; // 简体中文 on top
+        assert_eq!(prop("secondary-sid").await, 2);
+        keys(&["DOWN", "LEFT", "ENTER"]).await; // 繁體中文 at the bottom
+        assert_eq!(prop("sid").await, 3);
+        keys(&["UP", "ENTER"]).await; // 简体中文 to the bottom: the lines swap
+        assert_eq!((prop("sid").await, prop("secondary-sid").await), (json!(2), json!(3)));
+        keys(&["BS"]).await; // closes the picker, not the video
+        assert_eq!(prop("sid").await, 2, "still playing");
+        tokio::time::sleep(Duration::from_millis(2500)).await;
+        mpv_cmd(&sock, json!(["quit"])).await;
+        let out = run.await.unwrap().unwrap();
+        assert_eq!(out.sub_pick.map(|p| p.label), Some("简体中文".into()));
+        assert_eq!(out.top_pick.clone().map(|p| p.label), Some("繁體中文".into()));
+
+        // the next episode starts with the same pair
+        p.remembered_sub = Some(SubPick { label: "简体中文".into(), lang: "chi".into(), ..Default::default() });
+        p.remembered_top = out.top_pick;
+        let run = tokio::spawn(play(api.clone(), p.clone(), 0.0, None, quiet.clone()));
+        tokio::time::sleep(Duration::from_secs(3)).await;
+        let pair = (prop("sid").await, prop("secondary-sid").await);
+        mpv_cmd(&sock, json!(["quit"])).await;
+        run.await.unwrap().unwrap();
+        assert_eq!(pair, (json!(2), json!(3)));
+
+        // with the second subtitle off, nothing goes on top
+        p.second_sub = false;
+        let run = tokio::spawn(play(api.clone(), p, 0.0, None, quiet));
+        tokio::time::sleep(Duration::from_secs(3)).await;
+        let top = prop("secondary-sid").await;
+        mpv_cmd(&sock, json!(["quit"])).await;
+        run.await.unwrap().unwrap();
+        assert_eq!(top, json!(false));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// Real mpv: the Up next card appears when the credits start and plays the next episode
     /// when its countdown ends; Back on the card cancels autoplay. Needs mpv and ffmpeg.
     #[tokio::test(flavor = "multi_thread")]
@@ -1139,7 +1288,7 @@ mod tests {
     #[test]
     fn player_keys_become_mpv_bindings() {
         let conf = input_conf(&PlayerKeys::default());
-        assert!(conf.contains("UP          script-binding select/select-sid"));
+        assert!(conf.contains("UP          script-binding couchfin/subtitles"));
         assert!(conf.contains("ENTER       script-binding couchfin/controls"));
         let custom = PlayerKeys { up: "volume-up".into(), down: "bogus".into(), ..PlayerKeys::default() };
         let conf = input_conf(&custom);

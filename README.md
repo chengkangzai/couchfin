@@ -108,8 +108,10 @@ heavy lifting to the Pi's video hardware through mpv.
   they are, such as one with the [Intro Skipper](https://github.com/intro-skipper/intro-skipper) plugin
 - **Subtitle size, height and timing** from the control bar's **Aa** button; size and height
   are kept for the next video
-- **Two subtitles at once** (optional): a second language at the top of the picture, for
-  example Japanese over Chinese. Settings → Playback → Second subtitle, or Top line in the Aa panel
+- **Two subtitles at once** (optional, Settings → Playback → Second subtitle): while watching,
+  the subtitle menu (▲) lists every track with a **Bottom** and a **Top** column, so any track
+  can go on either line — Simplified over Traditional Chinese, Japanese over English, two
+  tracks in the same language. Each show remembers its pair
 - **Server conversion**: videos the device can't play smoothly by itself are converted to
   H.264 by Jellyfin.
   Only RealVideo and AV1 above 720p are converted automatically on a Raspberry Pi; choose
@@ -220,8 +222,8 @@ sign-in itself; you only edit the file to change track preferences:
   // name ("study" matches "Episode 1.study.ja.ass"). Leave it out to use your Jellyfin
   // profile's "preferred subtitle language".
   "subtitlePrefs": ["en"],
-  // Optional second subtitle at the top of the picture, same kind of entries (also in
-  // Settings → Playback → Second subtitle). Leave it out for one subtitle.
+  // With the second subtitle on: what goes on top in a show's first episode, same kind of
+  // entries (later episodes use what you picked). Leave it out to choose it while watching.
   "secondarySubtitlePrefs": ["ja"],
   // Audio languages, in order of preference. Leave it out to use your Jellyfin profile's setting.
   "audioPrefs": ["ja", "en"],

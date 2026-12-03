@@ -18,26 +18,36 @@ use serde_json::{Value, json};
 pub struct Step {
     pub id: &'static str,
     pub label: &'static str,
+    /// what's printed on the button in the drawing
+    pub glyph: &'static str,
     pub target: &'static str,
     pub accept: &'static [&'static str],
 }
 
 pub const STEPS: &[Step] = &[
-    Step { id: "up", label: "Up", target: "KEY_UP", accept: &["KEY_UP"] },
-    Step { id: "down", label: "Down", target: "KEY_DOWN", accept: &["KEY_DOWN"] },
-    Step { id: "left", label: "Left", target: "KEY_LEFT", accept: &["KEY_LEFT"] },
-    Step { id: "right", label: "Right", target: "KEY_RIGHT", accept: &["KEY_RIGHT"] },
-    Step { id: "ok", label: "OK", target: "KEY_ENTER", accept: &["KEY_ENTER", "KEY_KPENTER"] },
-    Step { id: "back", label: "Back", target: "KEY_ESC", accept: &["KEY_ESC", "KEY_BACKSPACE"] },
-    Step { id: "home", label: "Home", target: "KEY_HOME", accept: &["KEY_HOME"] },
+    Step { id: "up", label: "Up", glyph: "▲", target: "KEY_UP", accept: &["KEY_UP"] },
+    Step { id: "down", label: "Down", glyph: "▼", target: "KEY_DOWN", accept: &["KEY_DOWN"] },
+    Step { id: "left", label: "Left", glyph: "◀", target: "KEY_LEFT", accept: &["KEY_LEFT"] },
+    Step { id: "right", label: "Right", glyph: "▶", target: "KEY_RIGHT", accept: &["KEY_RIGHT"] },
+    Step { id: "ok", label: "OK", glyph: "OK", target: "KEY_ENTER", accept: &["KEY_ENTER", "KEY_KPENTER"] },
+    Step { id: "back", label: "Back", glyph: "↩", target: "KEY_ESC", accept: &["KEY_ESC", "KEY_BACKSPACE"] },
+    Step { id: "home", label: "Home", glyph: "⌂", target: "KEY_HOME", accept: &["KEY_HOME"] },
     // the "Menu" key apps see is xkb's Menu, which is evdev's KEY_COMPOSE (KEY_MENU isn't)
-    Step { id: "menu", label: "Menu", target: "KEY_COMPOSE", accept: &["KEY_COMPOSE"] },
-    Step { id: "playpause", label: "Play / pause", target: "KEY_PLAYPAUSE", accept: &["KEY_PLAYPAUSE", "KEY_PLAY"] },
-    Step { id: "stop", label: "Stop", target: "KEY_STOPCD", accept: &["KEY_STOPCD"] },
-    Step { id: "rewind", label: "Rewind", target: "KEY_REWIND", accept: &["KEY_REWIND"] },
-    Step { id: "ffwd", label: "Fast forward", target: "KEY_FASTFORWARD", accept: &["KEY_FASTFORWARD"] },
-    Step { id: "volup", label: "Volume up", target: "KEY_VOLUMEUP", accept: &["KEY_VOLUMEUP"] },
-    Step { id: "voldown", label: "Volume down", target: "KEY_VOLUMEDOWN", accept: &["KEY_VOLUMEDOWN"] },
+    Step { id: "menu", label: "Menu", glyph: "≡", target: "KEY_COMPOSE", accept: &["KEY_COMPOSE"] },
+    Step {
+        id: "playpause",
+        label: "Play / pause",
+        glyph: "▶‖",
+        target: "KEY_PLAYPAUSE",
+        accept: &["KEY_PLAYPAUSE", "KEY_PLAY"],
+    },
+    Step { id: "stop", label: "Stop", glyph: "■", target: "KEY_STOPCD", accept: &["KEY_STOPCD"] },
+    Step { id: "rewind", label: "Rewind", glyph: "◀◀", target: "KEY_REWIND", accept: &["KEY_REWIND"] },
+    Step {
+        id: "ffwd", label: "Fast forward", glyph: "▶▶", target: "KEY_FASTFORWARD", accept: &["KEY_FASTFORWARD"]
+    },
+    Step { id: "volup", label: "Volume up", glyph: "+", target: "KEY_VOLUMEUP", accept: &["KEY_VOLUMEUP"] },
+    Step { id: "voldown", label: "Volume down", glyph: "−", target: "KEY_VOLUMEDOWN", accept: &["KEY_VOLUMEDOWN"] },
 ];
 
 /// The arrows and OK: every remote has them, so they can't be skipped. Once OK is known,
@@ -46,6 +56,14 @@ const REQUIRED: usize = 5;
 const OK: usize = 4;
 
 pub const SUMMARY_OPTIONS: [&str; 3] = ["Save", "Start over", "Cancel"];
+
+/// Back twice within this leaves the wizard at any point.
+const BACK_TWICE: std::time::Duration = std::time::Duration::from_millis(1500);
+/// One press reaches us twice (the helper's feed and Couchfin's own keys): closer than this
+/// counts once.
+const SAME_PRESS: std::time::Duration = std::time::Duration::from_millis(150);
+/// The OK that pressed Start also comes through the helper's feed just after: not a button.
+const START_ECHO: std::time::Duration = std::time::Duration::from_millis(500);
 
 /// One button press as the helper reports it: which device, and the evdev key name.
 #[derive(Clone, Debug, PartialEq)]
@@ -70,8 +88,15 @@ pub struct Button {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Phase {
+    /// how it works, with Start / Not now (driven by Couchfin's own keys: if you got here by
+    /// mistake, the keys that brought you here take you out)
+    Intro {
+        focus: usize,
+    },
     Learning,
-    Summary { focus: usize },
+    Summary {
+        focus: usize,
+    },
 }
 
 #[derive(Debug, PartialEq)]
@@ -88,12 +113,68 @@ pub struct Wizard {
     /// a one-line note for the screen ("That button is already Up")
     pub msg: String,
     existing: Vec<Button>,
+    started: Option<std::time::Instant>,
+    last_back: Option<std::time::Instant>,
 }
 
 impl Wizard {
     /// `existing`: the mapping saved before, kept for remotes not used this time.
     pub fn new(existing: Vec<Button>) -> Wizard {
-        Wizard { i: 0, got: vec![None; STEPS.len()], phase: Phase::Learning, msg: String::new(), existing }
+        Wizard {
+            i: 0,
+            got: vec![None; STEPS.len()],
+            phase: Phase::Intro { focus: 0 },
+            msg: String::new(),
+            existing,
+            started: None,
+            last_back: None,
+        }
+    }
+
+    /// From the intro to the first button.
+    pub fn begin(&mut self, now: std::time::Instant) {
+        self.phase = Phase::Learning;
+        self.started = Some(now);
+    }
+
+    /// A Back press (from either source): twice in a row leaves.
+    fn back_signal(&mut self, now: std::time::Instant) -> Outcome {
+        if let Some(t) = self.last_back {
+            let gap = now.saturating_duration_since(t);
+            if gap < SAME_PRESS {
+                return Outcome::Continue;
+            }
+            if gap < BACK_TWICE {
+                return Outcome::Cancel;
+            }
+        }
+        self.last_back = Some(now);
+        Outcome::Continue
+    }
+
+    /// Couchfin's own keys. They drive the intro; while learning only Back counts (twice
+    /// leaves), since the helper reports every button anyway.
+    pub fn app_key(&mut self, k: &str, now: std::time::Instant) -> Outcome {
+        match self.phase {
+            Phase::Intro { focus } => match k {
+                "left" | "up" => self.phase = Phase::Intro { focus: 0 },
+                "right" | "down" => self.phase = Phase::Intro { focus: 1 },
+                "ok" if focus == 0 => self.begin(now),
+                "ok" | "back" | "home" => return Outcome::Cancel,
+                _ => {}
+            },
+            Phase::Learning => {
+                if k == "back" {
+                    return self.back_signal(now);
+                }
+            }
+            Phase::Summary { .. } => {
+                if k == "back" {
+                    return Outcome::Cancel;
+                }
+            }
+        }
+        Outcome::Continue
     }
 
     /// the saved mapping arrived (the wizard opens before the helper answers)
@@ -117,8 +198,19 @@ impl Wizard {
     }
 
     pub fn press(&mut self, raw: Raw) -> Outcome {
+        self.press_at(raw, std::time::Instant::now())
+    }
+
+    pub fn press_at(&mut self, raw: Raw, now: std::time::Instant) -> Outcome {
         match self.phase {
+            Phase::Intro { .. } => Outcome::Continue,
             Phase::Learning => {
+                if self.started.is_some_and(|t| now.saturating_duration_since(t) < START_ECHO) {
+                    return Outcome::Continue;
+                }
+                if self.got[5].as_ref() == Some(&raw) && self.back_signal(now) == Outcome::Cancel {
+                    return Outcome::Cancel;
+                }
                 match self.step_of(&raw) {
                     Some(OK) if self.can_skip() => {
                         self.msg = format!("Skipped {}", STEPS[self.i].label);
@@ -141,7 +233,10 @@ impl Wizard {
                     Some("back") => return Outcome::Cancel,
                     Some("ok") => match focus {
                         0 => return Outcome::Save(self.mapping()),
-                        1 => *self = Wizard::new(std::mem::take(&mut self.existing)),
+                        1 => {
+                            *self = Wizard::new(std::mem::take(&mut self.existing));
+                            self.phase = Phase::Learning;
+                        }
                         _ => return Outcome::Cancel,
                     },
                     _ => {}
@@ -168,7 +263,7 @@ impl Wizard {
     }
 
     /// What the summary shows for each button.
-    pub fn summary(&self) -> Vec<(&'static str, String)> {
+    pub fn summary(&self) -> Vec<(&'static Step, String)> {
         STEPS
             .iter()
             .zip(&self.got)
@@ -178,7 +273,7 @@ impl Wizard {
                     Some(r) if s.accept.contains(&r.key.as_str()) => "Works as it is".to_string(),
                     Some(r) => format!("Learned ({})", pretty_key(&r.key)),
                 };
-                (s.label, v)
+                (s, v)
             })
             .collect()
     }
@@ -314,12 +409,19 @@ pub async fn send_once(line: String) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::{Duration, Instant};
 
     fn r(key: &str) -> Raw {
         Raw::new("Air remote", key)
     }
 
     /// presses the remote's usual buttons for the required steps: arrows, and OK = KEY_SELECT
+    fn learning() -> Wizard {
+        let mut w = Wizard::new(vec![]);
+        w.begin(Instant::now() - Duration::from_secs(1));
+        w
+    }
+
     fn learn_required(w: &mut Wizard) {
         for k in ["KEY_UP", "KEY_DOWN", "KEY_LEFT", "KEY_RIGHT", "KEY_SELECT"] {
             assert_eq!(w.press(r(k)), Outcome::Continue);
@@ -328,7 +430,7 @@ mod tests {
 
     #[test]
     fn each_press_is_learned_for_the_button_asked_for() {
-        let mut w = Wizard::new(vec![]);
+        let mut w = learning();
         learn_required(&mut w);
         assert_eq!(w.i, 5);
         assert_eq!(w.got[4], Some(r("KEY_SELECT")));
@@ -337,7 +439,7 @@ mod tests {
 
     #[test]
     fn the_same_button_twice_is_not_learned_again() {
-        let mut w = Wizard::new(vec![]);
+        let mut w = learning();
         w.press(r("KEY_UP"));
         w.press(r("KEY_UP"));
         assert_eq!(w.i, 1, "still asking for Down");
@@ -346,7 +448,7 @@ mod tests {
 
     #[test]
     fn ok_skips_a_button_the_remote_does_not_have() {
-        let mut w = Wizard::new(vec![]);
+        let mut w = learning();
         // before OK is known, nothing can be skipped
         assert!(!w.can_skip());
         learn_required(&mut w);
@@ -358,7 +460,7 @@ mod tests {
 
     #[test]
     fn only_buttons_that_arrive_as_something_else_are_mapped() {
-        let mut w = Wizard::new(vec![]);
+        let mut w = learning();
         learn_required(&mut w);
         w.press(r("KEY_BACK")); // Back
         w.press(r("KEY_HOME")); // Home already works
@@ -373,14 +475,15 @@ mod tests {
                 Button { device: "Air remote".into(), from: "KEY_BACK".into(), to: "KEY_ESC".into() },
             ]
         );
-        assert_eq!(w.summary()[6], ("Home", "Works as it is".to_string()));
-        assert_eq!(w.summary()[4], ("OK", "Learned (Select)".to_string()));
-        assert_eq!(w.summary()[7], ("Menu", "Skipped".to_string()));
+        let sum: Vec<(&str, String)> = w.summary().into_iter().map(|(s, v)| (s.label, v)).collect();
+        assert_eq!(sum[6], ("Home", "Works as it is".to_string()));
+        assert_eq!(sum[4], ("OK", "Learned (Select)".to_string()));
+        assert_eq!(sum[7], ("Menu", "Skipped".to_string()));
     }
 
     #[test]
     fn the_summary_is_driven_by_the_learned_buttons() {
-        let mut w = Wizard::new(vec![]);
+        let mut w = learning();
         learn_required(&mut w);
         while w.phase == Phase::Learning {
             w.press(r("KEY_SELECT"));
@@ -395,13 +498,13 @@ mod tests {
 
     #[test]
     fn save_and_cancel_from_the_summary() {
-        let mut w = Wizard::new(vec![]);
+        let mut w = learning();
         learn_required(&mut w);
         while w.phase == Phase::Learning {
             w.press(r("KEY_SELECT"));
         }
         assert!(matches!(w.press(r("KEY_SELECT")), Outcome::Save(m) if m.len() == 1));
-        let mut w = Wizard::new(vec![]);
+        let mut w = learning();
         learn_required(&mut w);
         while w.phase == Phase::Learning {
             w.press(r("KEY_SELECT"));
@@ -416,6 +519,7 @@ mod tests {
         let tv = Button { device: "cec-tv-remote".into(), from: "KEY_MENU".into(), to: "KEY_COMPOSE".into() };
         let old_air = Button { device: "Air remote".into(), from: "KEY_OK".into(), to: "KEY_ENTER".into() };
         let mut w = Wizard::new(vec![tv.clone(), old_air]);
+        w.begin(Instant::now() - Duration::from_secs(1));
         learn_required(&mut w);
         while w.phase == Phase::Learning {
             w.press(r("KEY_SELECT"));
@@ -423,6 +527,57 @@ mod tests {
         let m = w.mapping();
         assert!(m.contains(&tv), "the TV remote wasn't used this time");
         assert!(!m.iter().any(|b| b.from == "KEY_OK"), "the air remote's old mapping is replaced");
+    }
+
+    #[test]
+    fn the_intro_is_left_with_the_keys_that_opened_it() {
+        let t = Instant::now();
+        let mut w = Wizard::new(vec![]);
+        assert_eq!(w.press_at(r("KEY_UP"), t), Outcome::Continue);
+        assert!(w.got.iter().all(Option::is_none), "nothing is learned on the intro");
+        w.app_key("right", t);
+        assert_eq!(w.phase, Phase::Intro { focus: 1 });
+        assert_eq!(w.app_key("ok", t), Outcome::Cancel, "Not now");
+        let mut w = Wizard::new(vec![]);
+        assert_eq!(w.app_key("back", t), Outcome::Cancel);
+    }
+
+    #[test]
+    fn the_ok_that_pressed_start_is_not_learned() {
+        let t = Instant::now();
+        let mut w = Wizard::new(vec![]);
+        w.app_key("ok", t);
+        assert_eq!(w.phase, Phase::Learning);
+        w.press_at(r("KEY_ENTER"), t + Duration::from_millis(40)); // its echo from the helper
+        assert_eq!(w.i, 0);
+        w.press_at(r("KEY_UP"), t + Duration::from_secs(1));
+        assert_eq!(w.i, 1);
+    }
+
+    #[test]
+    fn back_twice_leaves_at_any_time() {
+        let t = Instant::now();
+        let mut w = learning();
+        w.press_at(r("KEY_UP"), t);
+        // one Back press comes in twice (Couchfin's key and the helper's feed): still here
+        assert_eq!(w.app_key("back", t), Outcome::Continue);
+        assert_eq!(w.app_key("back", t + Duration::from_millis(20)), Outcome::Continue);
+        // a second press soon after leaves
+        assert_eq!(w.app_key("back", t + Duration::from_millis(600)), Outcome::Cancel);
+        // pressed far apart, it doesn't
+        let mut w = learning();
+        w.app_key("back", t);
+        assert_eq!(w.app_key("back", t + Duration::from_secs(3)), Outcome::Continue);
+    }
+
+    #[test]
+    fn a_learned_back_that_couchfin_cannot_see_leaves_too() {
+        let t = Instant::now();
+        let mut w = learning();
+        learn_required(&mut w);
+        w.press_at(r("KEY_BACK"), t); // learned as Back
+        assert_eq!(w.press_at(r("KEY_BACK"), t + Duration::from_secs(2)), Outcome::Continue);
+        assert_eq!(w.press_at(r("KEY_BACK"), t + Duration::from_millis(2500)), Outcome::Cancel);
     }
 
     #[test]

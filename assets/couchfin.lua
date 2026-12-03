@@ -34,12 +34,15 @@ local is_open = false
 local focus = 2
 local next_label = nil
 local refresh_timer, hide_timer
--- "buttons", "timeline" (scrubbing) or "subs" (subtitle size & timing panel)
+-- "buttons", "timeline" (scrubbing), "subs" (subtitle size & timing panel) or "pick"
+-- (the subtitle picker with Bottom and Top columns, when the second subtitle is on)
 local zone = "buttons"
 local scrub = 0           -- where the timeline cursor is (seconds)
 local scrub_presses = 0   -- presses in a row, so holding Left/Right speeds up
 local last_scrub = 0
 local sub_row = 1
+local dual = false        -- Settings → Playback → Second subtitle
+local pick = { list = {}, row = 1, col = 1, first = 1 } -- the picker: "no" then track ids
 local trick = nil         -- {count, interval}
 local want_thumb = nil    -- the preview picture the cursor wants
 local thumb = nil         -- {n, file, w, h}: the last picture Couchfin sent
@@ -216,7 +219,6 @@ local SUB_ROWS = {
     { id = "size", label = "Size" },
     { id = "pos", label = "Height" },
     { id = "delay", label = "Timing" },
-    { id = "top", label = "Top line" },
 }
 
 -- a subtitle track's name for the panel
@@ -231,16 +233,6 @@ local function track_name(id)
     return "Off"
 end
 
--- the top subtitle's choices: Off, then every track except the one at the bottom
-local function top_choices()
-    local list = { "no" }
-    local main = mp.get_property_number("sid")
-    for _, t in ipairs(mp.get_property_native("track-list") or {}) do
-        if t.type == "sub" and t.id ~= main then list[#list + 1] = t.id end
-    end
-    return list
-end
-
 local function sub_value(id)
     if id == "size" then
         return string.format("%d %%", math.floor(mp.get_property_number("sub-scale", 1) * 100 + 0.5))
@@ -248,21 +240,6 @@ local function sub_value(id)
         local p = mp.get_property_number("sub-pos", 100)
         if p >= 100 then return "Bottom" end
         return string.format("%d higher", 100 - p)
-    elseif id == "top" then
-        local sid = mp.get_property_number("secondary-sid")
-        if not sid then return "Off" end
-        local name = track_name(sid)
-        -- titles can be any script; cut by characters, not bytes
-        local n, cut = 0, #name
-        for pos = 1, #name do
-            local byte = name:byte(pos)
-            if byte < 0x80 or byte >= 0xC0 then -- the first byte of a character
-                n = n + 1
-                if n > 18 then cut = pos - 1 break end
-            end
-        end
-        if cut < #name then name = name:sub(1, cut) .. "…" end
-        return esc(name)
     else
         local d = mp.get_property_number("sub-delay", 0)
         if math.abs(d) < 0.05 then return "In sync" end
@@ -360,6 +337,46 @@ local function render()
                 "◀  " .. sub_value(r.id) .. "  ▶", sel)
         end
         text(a, px0 + pw / 2, py0 + 90 + #SUB_ROWS * rh + 34, 5, 24, DIM, "▲ ▼ choose    ◀ ▶ change    OK done", false)
+    end
+
+    -- the subtitle picker: every track, with a Bottom and a Top column
+    if zone == "pick" then
+        local pw, rh, shown = 900, 70, math.min(#pick.list, 8)
+        local px0, py0 = W - 96 - pw, 560 - 130 - shown * rh
+        local cb, ct = px0 + pw - 250, px0 + pw - 100 -- the two columns' centres
+        local sid = mp.get_property_number("sid")
+        local top = mp.get_property_number("secondary-sid")
+        box(a, px0, py0, px0 + pw, py0 + 110 + shown * rh + 20, 22, "221B16", "08")
+        text(a, px0 + 36, py0 + 52, 4, 34, TEXT, "Subtitles", true)
+        for c, label in ipairs({ "Bottom", "Top" }) do
+            local cx = (c == 1) and cb or ct
+            local here = (pick.col == c)
+            text(a, cx, py0 + 40, 5, 22, here and ACCENT or DIM, (c == 1) and "▁ line" or "▔ line", true)
+            text(a, cx, py0 + 72, 5, 28, here and TEXT or DIM, label, here)
+        end
+        for k = pick.first, math.min(pick.first + shown - 1, #pick.list) do
+            local id = pick.list[k]
+            local ry = py0 + 100 + (k - pick.first) * rh
+            local sel = (k == pick.row)
+            if sel then box(a, px0 + 18, ry, px0 + pw - 18, ry + rh - 10, 14, "FFFFFF", "E0") end
+            local name = (id == "no") and "Off" or esc(track_name(id))
+            text(a, px0 + 46, ry + (rh - 10) / 2, 4, 30, TEXT, name, sel)
+            for c = 1, 2 do
+                local cx, cy = (c == 1) and cb or ct, ry + (rh - 10) / 2
+                local cur = (c == 1) and sid or top
+                local on = (id == "no" and cur == nil) or (id ~= "no" and cur == id)
+                local focused = sel and pick.col == c
+                if focused then box(a, cx - 26, cy - 26, cx + 26, cy + 26, 26, ACCENT, "00") end
+                box(a, cx - 18, cy - 18, cx + 18, cy + 18, 18, focused and "FFFFFF" or TEXT, focused and "00" or "60")
+                box(a, cx - 15, cy - 15, cx + 15, cy + 15, 15, focused and ACCENT or "221B16", "00")
+                if on then box(a, cx - 9, cy - 9, cx + 9, cy + 9, 9, focused and "FFFFFF" or ACCENT, "00") end
+            end
+        end
+        if #pick.list > shown then
+            text(a, px0 + pw - 36, py0 + 52, 6, 22, DIM, pick.row .. " / " .. #pick.list, false)
+        end
+        text(a, px0 + pw / 2, py0 + 110 + shown * rh + 50, 5, 24, DIM,
+            "▲ ▼ track     ◀ ▶ Bottom / Top     OK put it there     Back done", false)
     end
 
     overlay.data = a.text
@@ -558,7 +575,7 @@ mp.register_script_message("set-upnext", function(on, auto, secs)
 end)
 
 -- ---------------------------------------------------------------- keys
-local close -- forward declaration
+local close, open -- forward declarations
 
 local function arm_hide()
     if hide_timer then hide_timer:kill() end
@@ -606,13 +623,6 @@ local function change_sub(dir)
         local v = mp.get_property_number("sub-pos", 100) - dir * 5
         mp.set_property_number("sub-pos", math.min(math.max(v, 50), 100))
         if mp.get_property("sub-ass-override") == "no" then mp.set_property("sub-ass-override", "scale") end
-    elseif id == "top" then
-        local list = top_choices()
-        local cur = mp.get_property_number("secondary-sid") or "no"
-        local i = 1
-        for k, v in ipairs(list) do if v == cur then i = k end end
-        i = (i - 1 + dir) % #list + 1
-        mp.set_property("secondary-sid", tostring(list[i]))
     else
         mp.set_property_number("sub-delay", mp.get_property_number("sub-delay", 0) + dir * 0.1)
     end
@@ -642,6 +652,62 @@ local function to_zone(z)
     render()
 end
 
+-- the subtitle picker: which track goes on the bottom line and which on top
+local function open_pick()
+    pick.list = { "no" }
+    for _, t in ipairs(mp.get_property_native("track-list") or {}) do
+        if t.type == "sub" then pick.list[#pick.list + 1] = t.id end
+    end
+    local sid = mp.get_property_number("sid")
+    pick.row, pick.col, pick.first = 1, 1, 1
+    for k, id in ipairs(pick.list) do if id == sid then pick.row = k end end
+    if pick.row > 8 then pick.first = pick.row - 7 end
+    to_zone("pick")
+end
+
+local function pick_move(d)
+    local r = math.min(math.max(pick.row + d, 1), #pick.list)
+    if r == pick.row then return end
+    pick.row = r
+    if r < pick.first then pick.first = r end
+    if r > pick.first + 7 then pick.first = r - 7 end
+    sound("move")
+    render()
+end
+
+-- puts the focused track on the focused line; if it was on the other line, they swap
+local function pick_set()
+    local id = pick.list[pick.row]
+    local sid = mp.get_property_number("sid") or "no"
+    local top = mp.get_property_number("secondary-sid") or "no"
+    if pick.col == 1 then
+        if id ~= "no" and top == id then top = sid end
+        sid = id
+    else
+        if id ~= "no" and sid == id then sid = top end
+        top = id
+    end
+    -- one track can't be on both lines, even for a moment: clear the top first
+    mp.set_property("secondary-sid", "no")
+    mp.set_property("sid", tostring(sid))
+    mp.set_property("secondary-sid", tostring(top))
+    sound("select")
+    render()
+end
+
+-- the subtitle menu: the picker with the second subtitle on, else mpv's own track menu
+local function subtitles_menu()
+    if count_tracks("sub") == 0 then
+        mp.osd_message("No subtitles in this video", 2)
+    elseif dual then
+        if not is_open then open() end
+        open_pick()
+    else
+        if is_open then close(true) end
+        mp.command("script-binding select/select-sid")
+    end
+end
+
 local function press()
     if zone == "timeline" then
         sound("select")
@@ -651,6 +717,9 @@ local function press()
     elseif zone == "subs" then
         sound("select")
         to_zone("buttons")
+        return
+    elseif zone == "pick" then
+        pick_set()
         return
     end
     local id = buttons()[focus].id
@@ -663,12 +732,7 @@ local function press()
     elseif id == "pause" then
         mp.commandv("cycle", "pause")
     elseif id == "subs" then
-        close(true)
-        if count_tracks("sub") == 0 then
-            mp.osd_message("No subtitles in this video", 2)
-        else
-            mp.command("script-binding select/select-sid")
-        end
+        subtitles_menu()
         return
     elseif id == "substyle" then
         sub_row = 1
@@ -691,7 +755,9 @@ local function press()
 end
 
 local function back()
-    if zone ~= "buttons" then
+    if zone == "pick" then
+        close(false) -- the picker is usually opened straight from ▲, not from the bar
+    elseif zone ~= "buttons" then
         to_zone("buttons")
     else
         close(false)
@@ -700,10 +766,16 @@ end
 
 local KEYS = {
     LEFT = function()
-        if zone == "timeline" then scrub_by(-1) elseif zone == "subs" then change_sub(-1) else move(-1) end
+        if zone == "timeline" then scrub_by(-1) elseif zone == "subs" then change_sub(-1)
+        elseif zone == "pick" then
+            if pick.col ~= 1 then pick.col = 1; sound("move"); render() end
+        else move(-1) end
     end,
     RIGHT = function()
-        if zone == "timeline" then scrub_by(1) elseif zone == "subs" then change_sub(1) else move(1) end
+        if zone == "timeline" then scrub_by(1) elseif zone == "subs" then change_sub(1)
+        elseif zone == "pick" then
+            if pick.col ~= 2 then pick.col = 2; sound("move"); render() end
+        else move(1) end
     end,
     ENTER = press,
     KP_ENTER = press,
@@ -711,6 +783,8 @@ local KEYS = {
     UP = function()
         if zone == "buttons" then
             if mp.get_property_number("duration", 0) > 0 then to_zone("timeline") else close(false) end
+        elseif zone == "pick" then
+            pick_move(-1)
         elseif zone == "subs" and sub_row > 1 then
             sub_row = sub_row - 1
             sound("move")
@@ -720,6 +794,8 @@ local KEYS = {
     DOWN = function()
         if zone == "timeline" then
             to_zone("buttons")
+        elseif zone == "pick" then
+            pick_move(1)
         elseif zone == "subs" then
             if sub_row < #SUB_ROWS then
                 sub_row = sub_row + 1
@@ -748,7 +824,7 @@ close = function(silent)
     update_card(true)
 end
 
-local function open()
+open = function()
     if is_open then return end
     is_open = true
     zone = "buttons"
@@ -765,6 +841,12 @@ local function open()
     arm_hide()
     render()
 end
+
+mp.add_key_binding(nil, "subtitles", function() subtitles_menu() end)
+
+mp.register_script_message("set-dual", function(on)
+    dual = (on == "1")
+end)
 
 mp.add_key_binding(nil, "controls", function()
     if is_open then close(false) else open() end

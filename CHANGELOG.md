@@ -8,6 +8,12 @@ All notable changes are listed here. The format follows
 
 ### Added
 
+- Settings → Remote: a drawn remote asks you to press each button once, and buttons that
+  reach Couchfin as something else (Select for OK, Android Back, Homepage, Menu, media keys)
+  are turned into the keys Couchfin and mpv understand. Needs the new `couchfin-remote`
+  helper (contrib/couchfin-remote.service), which changes buttons only while Couchfin is
+  open. The playback button choices moved from Playback to this category
+- `COUCHFIN_LOG_KEYS=1` prints every key Couchfin receives, to see what a remote sends
 - Up next: when an episode's end credits start (or 30 s before the end, without credit
   markers), a card counts down to the next episode, with Play now and Cancel. Settings →
   Playback has switches for the card and for autoplay
@@ -74,6 +80,8 @@ All notable changes are listed here. The format follows
 - A slow server no longer keeps the screen black for up to 20 s after a video, nor holds
   up the player's controls while it starts
 - Subtitles going away as a video stops are no longer remembered as "subtitles off"
+- A remote's single play/pause button now pauses as well as plays (it reaches mpv as
+  "Play", which only resumed)
 - A video that stops on its own now says why: mpv's warnings and errors go to its log (it
   ran fully silent before), the log moved to `~/.local/state/couchfin/` so a reboot doesn't
   wipe it, the previous video's log is kept as `mpv.log.1`, and Couchfin notes how each

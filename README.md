@@ -144,10 +144,32 @@ heavy lifting to the Pi's video hardware through mpv.
 | Menu | The focused title's menu | Control bar |
 | Info | | Show the title and position |
 
-The arrows and OK during playback can be changed in **Settings → Playback**, for example to
-make ↑ / ↓ change the volume. HDMI-CEC TV remotes, "air mouse" remotes and keyboards all work. Some remotes send an
-Android-style **Back** key that desktop toolkits ignore; the Raspberry Pi guide shows how to
-map it to Esc.
+The arrows and OK during playback can be changed in **Settings → Remote**, for example to
+make ↑ / ↓ change the volume. HDMI-CEC TV remotes, "air mouse" remotes and keyboards all work.
+
+### A remote whose buttons don't work
+
+Many remotes send something apps never see for OK, Back, Home, Menu or play/pause (for
+example `KEY_SELECT`, an Android-style Back, `KEY_HOMEPAGE`). **Settings → Remote → Set up
+remote** shows a drawing of a remote and asks you to press each button once; buttons that
+arrive as something else are then turned into the key Couchfin expects. Once OK is learned,
+pressing it skips a button your remote doesn't have, and the summary at the end is driven
+with the buttons you just taught it.
+
+This needs the small `couchfin-remote` helper (Linux), which reads the remotes below the
+apps. It changes buttons only while Couchfin is open, so Kodi, a browser or anything else
+gets the remote exactly as before:
+
+```sh
+sudo install -m 755 target/release/couchfin-remote /usr/local/bin/
+sudo cp contrib/couchfin-remote.service /etc/systemd/system/
+sudo systemctl enable --now couchfin-remote
+# the user running Couchfin must be in the "input" group
+```
+
+Learned buttons are kept in `/etc/couchfin/remote.json`. **Settings → Remote → Forget learned
+buttons** undoes them; over SSH, `sudo couchfin-remote --reset && sudo systemctl restart
+couchfin-remote` does the same.
 
 ## Install
 
@@ -203,7 +225,7 @@ sign-in itself; you only edit the file to change track preferences:
   "secondarySubtitlePrefs": ["ja"],
   // Audio languages, in order of preference. Leave it out to use your Jellyfin profile's setting.
   "audioPrefs": ["ja", "en"],
-  // Remote buttons during playback (also in Settings → Playback). Actions: controls,
+  // Remote buttons during playback (also in Settings → Remote). Actions: controls,
   // subtitles, audio, cycle-subtitles, cycle-audio, play-pause, seek-back, seek-forward,
   // volume-up, volume-down, chapter-next, chapter-prev, none.
   "playerKeys": { "up": "subtitles", "down": "audio", "left": "seek-back", "right": "seek-forward", "ok": "controls" },

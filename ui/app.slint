@@ -61,6 +61,63 @@ export global Theme {
     out property <length> margin: 48px;
 }
 
+// One button on the drawn remote (Settings → Remote): "now" pulses, "done" is ticked,
+// "skip" fades out, "wait" is plain.
+component RemoteKey inherits Rectangle {
+    in property <string> state;
+    in property <string> glyph;
+    in property <string> caption;
+    in property <length> size: 52px;
+    property <float> pulse: state == "now" ? (1 + Math.sin(animation-tick() / 1ms * 0.36deg)) / 2 : 0;
+    width: size;
+    height: size;
+    // a soft ring that breathes around the button to press
+    if state == "now": Rectangle {
+        x: -10px;
+        y: -10px;
+        width: parent.width + 20px;
+        height: parent.height + 20px;
+        border-radius: self.width / 2;
+        background: transparent;
+        border-width: 3px;
+        border-color: Theme.accent;
+        opacity: 0.25 + 0.6 * root.pulse;
+    }
+    Rectangle {
+        border-radius: root.size / 2;
+        background: root.state == "now" ? Theme.accent : root.state == "done" ? #1f6f43 : #2b323d;
+        border-width: 1px;
+        border-color: root.state == "now" ? #ffffff : #3a4250;
+        opacity: root.state == "skip" ? 0.35 : 1.0;
+        drop-shadow-blur: root.state == "now" ? 18px : 4px;
+        drop-shadow-color: root.state == "now" ? Theme.accent : #00000080;
+        Text {
+            text: root.glyph;
+            color: root.state == "now" ? #0d1117 : #e6edf3;
+            font-size: root.size * 0.36;
+            font-weight: 700;
+        }
+    }
+    if state == "done": Rectangle {
+        x: parent.width - 16px;
+        y: -4px;
+        width: 20px;
+        height: 20px;
+        border-radius: 10px;
+        background: #3fb950;
+        Text { text: "✓"; color: #0d1117; font-size: 13px; font-weight: 800; }
+    }
+    if caption != "": Text {
+        y: parent.height + 4px;
+        width: parent.width + 30px;
+        x: -15px;
+        horizontal-alignment: center;
+        text: root.caption;
+        color: root.state == "now" ? Theme.text : Theme.dim;
+        font-size: 11px;
+    }
+}
+
 component CardView inherits Rectangle {
     in property <Card> card;
     in property <bool> focused;
@@ -404,6 +461,18 @@ export component AppWindow inherits Window {
     in property <bool> profiles-open;
     in property <int> profiles-focus;
     in property <bool> pin-open;
+    // Settings → Remote: the button-learning screen
+    in property <bool> remote-open;
+    in property <[string]> remote-states; // per button (in remote::STEPS order): now | done | skip | wait
+    in property <string> remote-title;
+    in property <string> remote-step;
+    in property <string> remote-hint;
+    in property <string> remote-msg;
+    in property <bool> remote-summary;
+    in property <[SettingRow]> remote-rows;
+    in property <int> remote-focus;
+    in property <bool> remote-saving;
+    in property <int> remote-step-done;
     in property <string> pin-title;
     in property <int> pin-len;         // digits entered so far
     in property <int> pin-cur;         // the digit at the cursor
@@ -1764,6 +1833,200 @@ export component AppWindow inherits Window {
                 text: "▲ ▼ digit · OK next · ◀ delete · or type with number keys";
                 color: Theme.dim;
                 font-size: 15px * Theme.scale;
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- remote setup
+    if root.remote-open: Rectangle {
+        background: #000000ee;
+        panel := Rectangle {
+            property <length> sc: min(1.0, parent.width / 1280px, parent.height / 720px) * 1px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: 1160 * self.sc;
+            height: 650 * self.sc;
+            border-radius: 18px;
+            background: Theme.panel;
+            // the drawn remote
+            body := Rectangle {
+                property <length> u: panel.sc;
+                x: 60 * self.u;
+                y: 35 * self.u;
+                width: 260 * self.u;
+                height: 580 * self.u;
+                border-radius: 70 * self.u;
+                background: @linear-gradient(180deg, #2a313c 0%, #191e26 100%);
+                border-width: 2px;
+                border-color: #353d49;
+                drop-shadow-blur: 30px;
+                drop-shadow-color: #00000099;
+                Rectangle { // IR window
+                    x: (parent.width - self.width) / 2;
+                    y: 22 * body.u;
+                    width: 40 * body.u;
+                    height: 8 * body.u;
+                    border-radius: 4 * body.u;
+                    background: #0b0e13;
+                }
+                Rectangle { // D-pad ring
+                    x: (130 - 102) * body.u;
+                    y: (175 - 102) * body.u;
+                    width: 204 * body.u;
+                    height: 204 * body.u;
+                    border-radius: self.width / 2;
+                    background: #12171e;
+                    border-width: 1px;
+                    border-color: #2c333e;
+                }
+                for k[i] in [
+                    { g: "▲", c: "", x: 130, y: 103, s: 52 },
+                    { g: "▼", c: "", x: 130, y: 247, s: 52 },
+                    { g: "◀", c: "", x: 58, y: 175, s: 52 },
+                    { g: "▶", c: "", x: 202, y: 175, s: 52 },
+                    { g: "OK", c: "", x: 130, y: 175, s: 80 },
+                    { g: "↩", c: "Back", x: 55, y: 325, s: 50 },
+                    { g: "⌂", c: "Home", x: 130, y: 325, s: 50 },
+                    { g: "≡", c: "Menu", x: 205, y: 325, s: 50 },
+                    { g: "▶‖", c: "Play", x: 130, y: 415, s: 60 },
+                    { g: "■", c: "Stop", x: 130, y: 505, s: 50 },
+                    { g: "◀◀", c: "Rewind", x: 55, y: 415, s: 50 },
+                    { g: "▶▶", c: "Forward", x: 205, y: 415, s: 50 },
+                    { g: "+", c: "Vol +", x: 205, y: 505, s: 50 },
+                    { g: "−", c: "Vol −", x: 55, y: 505, s: 50 },
+                ]: RemoteKey {
+                    size: k.s * body.u;
+                    x: k.x * body.u - self.size / 2;
+                    y: k.y * body.u - self.size / 2;
+                    glyph: k.g;
+                    caption: k.c;
+                    state: root.remote-states[i];
+                }
+            }
+            // the instructions / the summary
+            Rectangle {
+                x: 390 * panel.sc;
+                y: 50 * panel.sc;
+                width: parent.width - self.x - 50 * panel.sc;
+                height: parent.height - 100 * panel.sc;
+                Text {
+                    x: 0;
+                    y: 0;
+                    text: "Set up your remote";
+                    color: Theme.dim;
+                    font-size: 18px * Theme.scale;
+                }
+                Text {
+                    y: 34 * panel.sc;
+                    width: parent.width;
+                    text: root.remote-title;
+                    color: Theme.text;
+                    font-size: 46px * Theme.scale;
+                    font-weight: 800;
+                    wrap: word-wrap;
+                }
+                if !root.remote-summary: Rectangle {
+                    y: 110 * panel.sc;
+                    width: parent.width;
+                    height: parent.height - self.y;
+                    Text {
+                        x: 0;
+                        y: 0;
+                        text: root.remote-step;
+                        color: Theme.accent;
+                        font-size: 18px * Theme.scale;
+                        font-weight: 600;
+                    }
+                    Rectangle { // progress
+                        y: 34 * panel.sc;
+                        width: parent.width;
+                        height: 6px;
+                        border-radius: 3px;
+                        background: Theme.tile;
+                        Rectangle {
+                            x: 0;
+                            width: parent.width * (root.remote-states.length == 0 ? 0 : (root.remote-step-done / root.remote-states.length));
+                            height: parent.height;
+                            border-radius: 3px;
+                            background: Theme.accent;
+                            animate width { duration: 200ms; }
+                        }
+                    }
+                    Text {
+                        y: 70 * panel.sc;
+                        width: parent.width;
+                        text: root.remote-hint;
+                        color: Theme.text;
+                        font-size: 20px * Theme.scale;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        y: 150 * panel.sc;
+                        width: parent.width;
+                        text: root.remote-msg;
+                        color: #e3b341;
+                        font-size: 19px * Theme.scale;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        y: parent.height - 60 * panel.sc;
+                        width: parent.width;
+                        text: "Only the buttons that reach Couchfin as something else are changed, and only while Couchfin is open. Leaves by itself after a minute without a button.";
+                        color: Theme.dim;
+                        font-size: 14px * Theme.scale;
+                        wrap: word-wrap;
+                    }
+                }
+                if root.remote-summary: Rectangle {
+                    y: 100 * panel.sc;
+                    width: parent.width;
+                    height: parent.height - self.y;
+                    for r[i] in root.remote-rows: Rectangle {
+                        property <int> column: i < 7 ? 0 : 1;
+                        x: self.column * (parent.width / 2);
+                        y: mod(i, 7) * 40 * panel.sc;
+                        width: parent.width / 2 - 16px;
+                        height: 34 * panel.sc;
+                        Text {
+                            x: 0;
+                            text: r.label;
+                            color: Theme.text;
+                            font-size: 17px * Theme.scale;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            x: 150 * panel.sc;
+                            width: parent.width - self.x;
+                            text: r.value;
+                            overflow: elide;
+                            color: r.value == "Skipped" ? Theme.dim : r.value == "Works as it is" ? #8b949e : #3fb950;
+                            font-size: 16px * Theme.scale;
+                            vertical-alignment: center;
+                        }
+                    }
+                    Text {
+                        x: 0;
+                        y: 7 * 40 * panel.sc + 14 * panel.sc;
+                        width: parent.width;
+                        text: root.remote-saving ? "Saving…" : root.remote-hint;
+                        color: Theme.dim;
+                        font-size: 16px * Theme.scale;
+                    }
+                    for o[i] in ["Save", "Start over", "Cancel"]: Rectangle {
+                        x: i * 190 * panel.sc;
+                        y: parent.height - 70 * panel.sc;
+                        width: 170 * panel.sc;
+                        height: 56 * panel.sc;
+                        border-radius: 28 * panel.sc;
+                        background: i == root.remote-focus ? Theme.accent : Theme.tile;
+                        Text {
+                            text: o;
+                            color: i == root.remote-focus ? #0d1117 : Theme.text;
+                            font-size: 19px * Theme.scale;
+                            font-weight: 700;
+                        }
+                    }
+                }
             }
         }
     }

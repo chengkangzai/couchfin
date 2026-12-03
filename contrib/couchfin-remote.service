@@ -1,0 +1,27 @@
+# couchfin-remote: lets Settings → Remote learn any remote's buttons.
+# Install:  sudo install -m 755 couchfin-remote /usr/local/bin/
+#           sudo cp contrib/couchfin-remote.service /etc/systemd/system/
+#           sudo systemctl enable --now couchfin-remote
+# The user running Couchfin must be in the "input" group (the socket's group).
+# Undo every learned button over SSH:  sudo couchfin-remote --reset && sudo systemctl restart couchfin-remote
+[Unit]
+Description=Couchfin remote button helper
+After=systemd-udevd.service
+
+[Service]
+ExecStart=/usr/local/bin/couchfin-remote
+Group=input
+RuntimeDirectory=couchfin-remote
+RuntimeDirectoryMode=0750
+ConfigurationDirectory=couchfin
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/etc/couchfin
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+
+[Install]
+WantedBy=multi-user.target

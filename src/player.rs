@@ -884,6 +884,14 @@ mod tests {
     }
 
     #[test]
+    fn a_play_pause_button_pauses_too() {
+        // a remote's one play/pause button (KEY_PLAYPAUSE) reaches mpv as PLAY under Wayland
+        let conf = input_conf(&PlayerKeys::default());
+        let play = conf.lines().find(|l| l.split_whitespace().next() == Some("PLAY")).unwrap();
+        assert!(play.contains("cycle pause"), "{play}");
+    }
+
+    #[test]
     fn mpv_keeps_its_warnings_in_the_log() {
         // a video that stops on its own must leave a reason behind
         let dir = scratch("args");

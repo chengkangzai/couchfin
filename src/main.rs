@@ -10,6 +10,7 @@ mod api;
 mod collate;
 mod imgcache;
 mod player;
+mod remote;
 mod sound;
 
 use api::{Item, Jellyfin, Shelf as ApiShelf};
@@ -415,6 +416,12 @@ fn new_app(ui: &AppWindow, cfg: api::Config, fullscreen: bool) -> App {
         login_gen: 0,
         saver: None,
         saver_timer: slint::Timer::default(),
+        wizard: None,
+        remote_tx: None,
+        remote_saving: None,
+        remote_last: std::time::Instant::now(),
+        remote_timer: slint::Timer::default(),
+        remote_map: vec![],
     }
 }
 
@@ -515,6 +522,8 @@ enum SettingId {
     Volume,
     SignOut,
     Info,
+    RemoteSetup,
+    RemoteReset,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -692,6 +701,17 @@ struct App {
     login_gen: u64,
     saver: Option<Saver>,
     saver_timer: slint::Timer,
+    /// Settings → Remote: the button-learning screen, while it's open
+    wizard: Option<remote::Wizard>,
+    /// commands to the couchfin-remote helper for the open wizard
+    remote_tx: Option<tokio::sync::mpsc::UnboundedSender<String>>,
+    /// the mapping being saved, until the helper confirms it
+    remote_saving: Option<Vec<remote::Button>>,
+    /// when the wizard last heard a button (it closes itself after a quiet minute)
+    remote_last: std::time::Instant,
+    remote_timer: slint::Timer,
+    /// the helper's saved mapping, as last seen
+    remote_map: Vec<remote::Button>,
 }
 
 /// The screensaver: backdrops of random titles, one after another.
@@ -1647,16 +1667,6 @@ impl App {
         let key_desc = "What this remote button does while a video plays.";
         match cat {
             0 => vec![
-                (SettingId::Key(0), "Up button", player::action_label(&k.up).into(), key_desc),
-                (SettingId::Key(1), "Down button", player::action_label(&k.down).into(), key_desc),
-                (SettingId::Key(2), "Left button", player::action_label(&k.left).into(), key_desc),
-                (SettingId::Key(3), "Right button", player::action_label(&k.right).into(), key_desc),
-                (
-                    SettingId::Key(4),
-                    "OK button",
-                    player::action_label(&k.ok).into(),
-                    "\"Show controls\" opens a bar with play/pause, seek, subtitles, audio and next episode.",
-                ),
                 (
                     SettingId::SecondSub,
                     "Second subtitle",
@@ -1687,10 +1697,44 @@ impl App {
                 ),
             ],
             1 => vec![
+                (
+                    SettingId::RemoteSetup,
+                    "Set up remote",
+                    if !remote::helper_up() {
+                        "Needs couchfin-remote".into()
+                    } else if self.remote_map.is_empty() {
+                        "All buttons as they are".into()
+                    } else {
+                        format!("{} button(s) learned", self.remote_map.len())
+                    },
+                    if remote::helper_up() {
+                        "Press each button of your remote once, so buttons that arrive as something else (OK, Back, Home, Menu, play/pause…) work here."
+                    } else {
+                        "Learning buttons needs the couchfin-remote helper running on this device (see the README)."
+                    },
+                ),
+                (
+                    SettingId::RemoteReset,
+                    "Forget learned buttons",
+                    String::new(),
+                    "Press OK to put every remote back the way it came.",
+                ),
+                (SettingId::Key(0), "Up during a video", player::action_label(&k.up).into(), key_desc),
+                (SettingId::Key(1), "Down during a video", player::action_label(&k.down).into(), key_desc),
+                (SettingId::Key(2), "Left during a video", player::action_label(&k.left).into(), key_desc),
+                (SettingId::Key(3), "Right during a video", player::action_label(&k.right).into(), key_desc),
+                (
+                    SettingId::Key(4),
+                    "OK during a video",
+                    player::action_label(&k.ok).into(),
+                    "\"Show controls\" opens a bar with play/pause, seek, subtitles, audio and next episode.",
+                ),
+            ],
+            2 => vec![
                 (SettingId::Sounds, "Interface sounds", on(c.sounds), "Soft clicks when you move, select and go back."),
                 (SettingId::Volume, "Sound volume", vol.into(), "How loud the interface sounds are."),
             ],
-            2 => vec![
+            3 => vec![
                 (
                     SettingId::Size,
                     "Size",
@@ -1709,7 +1753,7 @@ impl App {
                     "Shows a slideshow of backdrops when the remote hasn't been touched for a while.",
                 ),
             ],
-            3 => {
+            4 => {
                 let mut rows = vec![
                     (SettingId::Info, "Server", c.server.clone(), "The Jellyfin server Couchfin is connected to."),
                     (
@@ -1761,7 +1805,7 @@ impl App {
 
     fn render_settings(&mut self) {
         let Page::Settings { cat, focus, pane } = self.page else { return };
-        let cats = ["Playback", "Sound", "Display", "Account", "About"];
+        let cats = ["Playback", "Remote", "Sound", "Display", "Account", "About"];
         self.ui.set_settings_cats(ModelRc::from(Rc::new(VecModel::from(
             cats.iter().map(|c| SharedString::from(*c)).collect::<Vec<_>>(),
         ))));
@@ -1787,7 +1831,7 @@ impl App {
                     value: v.clone().into(),
                     kind: match id {
                         SettingId::Sounds | SettingId::Profiles | SettingId::UpNext | SettingId::Autoplay => "toggle",
-                        SettingId::SignOut => "action",
+                        SettingId::SignOut | SettingId::RemoteSetup | SettingId::RemoteReset => "action",
                         SettingId::Info => "info",
                         _ => "choice",
                     }
@@ -1882,6 +1926,165 @@ impl App {
                 self.status("Press Back to cancel");
             }
         }
+    }
+
+    /// Settings → Remote → Set up remote.
+    fn open_remote_setup(&mut self) {
+        if !remote::helper_up() {
+            self.status("Learning buttons needs the couchfin-remote helper (see the README)");
+            return;
+        }
+        let Some(rt) = RT.get() else { return };
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        rt.spawn(remote::session(rx, |m| {
+            let _ = slint::invoke_from_event_loop(move || with_app(|a| a.remote_msg(m)));
+        }));
+        self.start_wizard(Some(tx));
+    }
+
+    fn start_wizard(&mut self, tx: Option<tokio::sync::mpsc::UnboundedSender<String>>) {
+        self.wizard = Some(remote::Wizard::new(self.remote_map.clone()));
+        self.remote_tx = tx;
+        self.remote_saving = None;
+        self.remote_last = std::time::Instant::now();
+        self.remote_timer.start(slint::TimerMode::Repeated, Duration::from_secs(5), || {
+            with_app(|a| {
+                if a.wizard.is_some() && a.remote_last.elapsed() > Duration::from_secs(60) {
+                    a.close_remote(Some("Remote setup closed: no button for a minute".into()));
+                }
+            })
+        });
+        self.render_remote();
+    }
+
+    fn remote_msg(&mut self, m: remote::Msg) {
+        match m {
+            remote::Msg::Map(map) => {
+                if let Some(w) = &mut self.wizard {
+                    w.set_existing(map.clone());
+                }
+                self.remote_map = map;
+            }
+            remote::Msg::Key(raw) => {
+                let Some(w) = &mut self.wizard else { return };
+                if self.remote_saving.is_some() {
+                    return;
+                }
+                self.remote_last = std::time::Instant::now();
+                match w.press(raw) {
+                    remote::Outcome::Continue => {
+                        self.sounds.play(sound::Sfx::Move);
+                        self.render_remote();
+                    }
+                    remote::Outcome::Save(map) => {
+                        if let Some(tx) = &self.remote_tx {
+                            let _ = tx.send(remote::set_cmd(&map));
+                        }
+                        self.remote_saving = Some(map);
+                        self.render_remote();
+                    }
+                    remote::Outcome::Cancel => self.close_remote(None),
+                }
+            }
+            remote::Msg::Ok => {
+                if let Some(map) = self.remote_saving.take() {
+                    let n = map.len();
+                    self.remote_map = map;
+                    self.close_remote(Some(if n == 0 {
+                        "Saved: every button already works".into()
+                    } else {
+                        format!("Saved: {n} button(s) learned")
+                    }));
+                }
+            }
+            remote::Msg::Error(e) => {
+                if self.wizard.is_some() {
+                    self.close_remote(Some(format!("Remote setup: {e}")));
+                }
+            }
+            remote::Msg::Closed => {
+                if self.wizard.is_some() {
+                    self.close_remote(Some("Remote setup: lost the couchfin-remote helper".into()));
+                }
+            }
+        }
+    }
+
+    fn close_remote(&mut self, note: Option<String>) {
+        self.wizard = None;
+        self.remote_tx = None; // ends the helper session
+        self.remote_saving = None;
+        self.remote_timer.stop();
+        self.ui.set_remote_open(false);
+        if matches!(self.page, Page::Settings { .. }) {
+            self.render_settings();
+        }
+        if let Some(n) = note {
+            self.status(n);
+        }
+    }
+
+    fn render_remote(&mut self) {
+        let Some(w) = &self.wizard else { return };
+        let summary = matches!(w.phase, remote::Phase::Summary { .. });
+        let states: Vec<SharedString> = (0..remote::STEPS.len())
+            .map(|j| {
+                if summary || j < w.i {
+                    if w.got[j].is_some() { "done" } else { "skip" }
+                } else if j == w.i {
+                    "now"
+                } else {
+                    "wait"
+                }
+                .into()
+            })
+            .collect();
+        self.ui.set_remote_states(ModelRc::from(Rc::new(VecModel::from(states))));
+        self.ui.set_remote_summary(summary);
+        self.ui.set_remote_msg(w.msg.clone().into());
+        self.ui.set_remote_saving(self.remote_saving.is_some());
+        if let remote::Phase::Summary { focus } = w.phase {
+            self.ui.set_remote_title("All set?".into());
+            self.ui.set_remote_step("".into());
+            self.ui.set_remote_hint("Use the buttons you just taught: ◀ ▶ to choose, OK to confirm.".into());
+            self.ui.set_remote_focus(focus as i32);
+            let rows: Vec<SettingRow> = w
+                .summary()
+                .into_iter()
+                .map(|(l, v)| SettingRow { label: l.into(), value: v.into(), kind: "".into() })
+                .collect();
+            self.ui.set_remote_rows(ModelRc::from(Rc::new(VecModel::from(rows))));
+        } else {
+            let s = &remote::STEPS[w.i];
+            self.ui.set_remote_title(format!("Press {}", s.label).into());
+            self.ui.set_remote_step(format!("Button {} of {}", w.i + 1, remote::STEPS.len()).into());
+            self.ui.set_remote_step_done(w.i as i32);
+            self.ui.set_remote_hint(
+                if w.can_skip() {
+                    format!("No {} button on your remote? Press OK to skip it.", s.label)
+                } else {
+                    "Press each button once. Every remote needs the arrows and OK.".into()
+                }
+                .into(),
+            );
+        }
+        self.ui.set_remote_open(true);
+    }
+
+    /// Settings → Remote → Forget learned buttons.
+    fn reset_remote(&mut self) {
+        if !remote::helper_up() {
+            self.status("The couchfin-remote helper isn't running");
+            return;
+        }
+        spawn(remote::send_once(remote::set_cmd(&[])), |a, r| match r {
+            Ok(()) => {
+                a.remote_map.clear();
+                a.render_settings();
+                a.status("Every remote is back the way it came");
+            }
+            Err(e) => a.status(format!("Couldn't reset the remote: {e}")),
+        });
     }
 
     /// The profile button on Home: name, initial and colour of who is signed in.
@@ -2072,7 +2275,7 @@ impl App {
     /// a value, so moving around can't change a setting by accident.
     fn settings_key(&mut self, k: &str) -> bool {
         let Page::Settings { cat, focus, pane } = self.page else { return false };
-        const N_CATS: usize = 5;
+        const N_CATS: usize = 6;
         if pane == 0 {
             match k {
                 "up" if cat > 0 => self.page = Page::Settings { cat: cat - 1, focus: 0, pane },
@@ -2167,6 +2370,14 @@ impl App {
                     return true;
                 }
                 SettingId::Info => return true,
+                SettingId::RemoteSetup => {
+                    self.open_remote_setup();
+                    return true;
+                }
+                SettingId::RemoteReset => {
+                    self.reset_remote();
+                    return true;
+                }
                 _ => {
                     self.settings_pick = self.setting_options(id).map_or(0, |o| o.1);
                     self.page = Page::Settings { cat, focus, pane: 2 };
@@ -3471,6 +3682,10 @@ impl App {
         if self.playing {
             return true;
         }
+        // the remote wizard listens to the helper's raw buttons only
+        if self.wizard.is_some() {
+            return true;
+        }
         // any key wakes the screensaver, and does nothing else
         if self.saver.is_some() {
             self.stop_saver();
@@ -3758,6 +3973,10 @@ fn main() -> anyhow::Result<()> {
     RT.set(tokio::runtime::Builder::new_multi_thread().worker_threads(3).enable_all().build()?).ok();
     IMG_SEM.set(Arc::new(Semaphore::new(6))).ok();
     std::thread::spawn(imgcache::prune);
+    // the remote helper (if installed) applies learned buttons while Couchfin runs
+    RT.get().unwrap().spawn(remote::hold(|map| {
+        let _ = slint::invoke_from_event_loop(move || with_app(|a| a.remote_map = map));
+    }));
 
     if let Some(user) = arg_value(&args, "--user") {
         if cfg.server.is_empty() {
@@ -3782,7 +4001,12 @@ fn main() -> anyhow::Result<()> {
     if fullscreen {
         ui.window().set_fullscreen(true);
     }
-    ui.on_key(|k| {
+    let log_keys = std::env::var_os("COUCHFIN_LOG_KEYS").is_some();
+    ui.on_key(move |k| {
+        if log_keys {
+            // what each remote button arrives as (for Settings → Remote and bug reports)
+            eprintln!("[key] {}", k.escape_debug());
+        }
         let mut handled = false;
         with_app(|a| {
             let was_playing = a.playing;
@@ -3936,10 +4160,10 @@ mod tests {
     #[test]
     fn account_settings_show_user_and_pin_only_with_profiles() {
         let a = app(cfg(false));
-        let ids: Vec<_> = a.settings_rows(3).iter().map(|r| r.0).collect();
+        let ids: Vec<_> = a.settings_rows(4).iter().map(|r| r.0).collect();
         assert!(!ids.contains(&SettingId::SwitchUser) && !ids.contains(&SettingId::Pin));
         let a = app(cfg(true));
-        let ids: Vec<_> = a.settings_rows(3).iter().map(|r| r.0).collect();
+        let ids: Vec<_> = a.settings_rows(4).iter().map(|r| r.0).collect();
         assert!(ids.contains(&SettingId::SwitchUser) && ids.contains(&SettingId::Pin));
     }
 
@@ -4080,6 +4304,62 @@ mod tests {
         a.after_playback(out, Some(next_ep()));
         assert!(a.playing);
         assert!(a.chooser.is_none());
+    }
+
+    fn helper_key(a: &mut App, key: &str) {
+        a.remote_msg(remote::Msg::Key(remote::Raw::new("Air remote", key)));
+    }
+
+    #[test]
+    fn remote_has_its_own_settings_category() {
+        let a = app(cfg(false));
+        let ids: Vec<_> = a.settings_rows(1).iter().map(|r| r.0).collect();
+        assert!(ids.contains(&SettingId::RemoteSetup) && ids.contains(&SettingId::Key(0)));
+        assert!(!a.settings_rows(0).iter().any(|r| r.0 == SettingId::Key(0)), "moved out of Playback");
+    }
+
+    #[test]
+    fn the_remote_wizard_learns_from_the_helper_only() {
+        let mut a = app(cfg(false));
+        a.start_wizard(None);
+        assert!(a.ui.get_remote_open());
+        // Couchfin's own keys do nothing while it listens (the same press also comes from the helper)
+        let page = a.ui.get_page();
+        assert!(a.key("down"));
+        assert_eq!(a.ui.get_page(), page);
+        for k in ["KEY_UP", "KEY_DOWN", "KEY_LEFT", "KEY_RIGHT", "KEY_SELECT"] {
+            helper_key(&mut a, k);
+        }
+        assert_eq!(a.wizard.as_ref().unwrap().i, 5);
+        assert_eq!(a.ui.get_remote_title(), "Press Back");
+        assert!(a.ui.get_remote_hint().contains("Press OK to skip"));
+    }
+
+    #[test]
+    fn saving_the_remote_waits_for_the_helper() {
+        let mut a = app(cfg(false));
+        a.start_wizard(None);
+        for k in ["KEY_UP", "KEY_DOWN", "KEY_LEFT", "KEY_RIGHT", "KEY_SELECT"] {
+            helper_key(&mut a, k);
+        }
+        while a.wizard.as_ref().is_some_and(|w| w.phase == remote::Phase::Learning) {
+            helper_key(&mut a, "KEY_SELECT");
+        }
+        assert!(a.ui.get_remote_summary());
+        helper_key(&mut a, "KEY_SELECT"); // Save
+        assert!(a.remote_saving.is_some() && a.wizard.is_some(), "still open until the helper says so");
+        a.remote_msg(remote::Msg::Ok);
+        assert!(a.wizard.is_none() && !a.ui.get_remote_open());
+        assert_eq!(a.remote_map.len(), 1);
+        assert_eq!(a.remote_map[0].from, "KEY_SELECT");
+    }
+
+    #[test]
+    fn losing_the_helper_closes_the_remote_wizard() {
+        let mut a = app(cfg(false));
+        a.start_wizard(None);
+        a.remote_msg(remote::Msg::Closed);
+        assert!(a.wizard.is_none() && !a.ui.get_remote_open());
     }
 
     #[test]

@@ -517,7 +517,7 @@ export component AppWindow inherits Window {
     in property <string> saver-title;
     in property <string> saver-style; // backdrops | clock
     in property <string> saver-date;
-    in property <float> saver-x; // the night clock's centre, as a fraction of the screen
+    in property <float> saver-x; // the night clock's place, as a fraction of the room around it
     in property <float> saver-y;
     in property <float> saver-dim: 0.6;
     in property <string> user;
@@ -1757,14 +1757,15 @@ export component AppWindow inherits Window {
     if root.saver-on && root.saver-style == "clock": Rectangle {
         background: black;
         Rectangle {
-            width: 900px * Theme.scale;
-            height: 280px * Theme.scale;
-            x: parent.width * root.saver-x - self.width / 2;
-            y: parent.height * root.saver-y - self.height / 2;
+            // as wide as the time, and always wholly on screen
+            width: min(parent.width, max(time.preferred-width, date.preferred-width));
+            height: 260px * Theme.scale;
+            x: (parent.width - self.width) * root.saver-x;
+            y: (parent.height - self.height) * root.saver-y;
             opacity: root.saver-dim;
             animate x, y { duration: 6s; easing: ease-in-out; }
             animate opacity { duration: 3s; }
-            Text {
+            time := Text {
                 y: 0;
                 width: parent.width;
                 horizontal-alignment: center;
@@ -1773,7 +1774,7 @@ export component AppWindow inherits Window {
                 font-size: 180px * Theme.scale;
                 font-weight: 200;
             }
-            Text {
+            date := Text {
                 y: 210px * Theme.scale;
                 width: parent.width;
                 horizontal-alignment: center;

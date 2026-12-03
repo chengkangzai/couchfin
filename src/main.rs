@@ -45,13 +45,14 @@ const SAVER_MINS: [(&str, u32); 5] =
 /// Settings → Display → Screensaver style: (config value, label).
 const SAVER_STYLES: [(&str, &str); 2] = [("backdrops", "Backdrops"), ("clock", "Night clock")];
 
-/// Where the night clock sits at its `step`-th move: spread over the screen but never near an
-/// edge, and never in one place for long (nothing burns in).
+/// Where the night clock sits at its `step`-th move, as a fraction of the room left around it
+/// (0 = against the left/top edge, 1 = against the right/bottom): never right at an edge (TVs
+/// often crop a little), and never in one place for long (nothing burns in).
 fn clock_spot(step: usize) -> (f32, f32) {
     let h = (step as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15);
     let a = ((h >> 20) % 1000) as f32 / 999.0;
     let b = ((h >> 40) % 1000) as f32 / 999.0;
-    (0.12 + 0.76 * a, 0.15 + 0.70 * b)
+    (0.08 + 0.84 * a, 0.08 + 0.84 * b)
 }
 
 /// The night clock is dimmer late at night.
@@ -4511,7 +4512,7 @@ mod tests {
     fn the_night_clock_never_leaves_the_screen() {
         for step in 0..500 {
             let (x, y) = clock_spot(step);
-            assert!((0.12..=0.88).contains(&x) && (0.15..=0.85).contains(&y), "{step}: {x} {y}");
+            assert!((0.08..=0.92).contains(&x) && (0.08..=0.92).contains(&y), "{step}: {x} {y}");
         }
     }
 

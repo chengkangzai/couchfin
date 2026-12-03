@@ -36,6 +36,42 @@ fn run_dir() -> Result<std::path::PathBuf> {
     Ok(dir)
 }
 
+/// Where mpv's log is kept: `$XDG_STATE_HOME/couchfin` or `~/.local/state/couchfin`. Not the
+/// runtime folder, which is memory-backed and gone after a reboot — just when it's needed.
+fn log_dir() -> std::path::PathBuf {
+    let dir = match std::env::var_os("XDG_STATE_HOME") {
+        Some(d) if !d.is_empty() => std::path::PathBuf::from(d).join("couchfin"),
+        _ => std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_else(|| ".".into()))
+            .join(".local/state/couchfin"),
+    };
+    if std::fs::create_dir_all(&dir).is_err() {
+        return run_dir().unwrap_or_else(|_| std::env::temp_dir());
+    }
+    dir
+}
+
+/// A new, empty log file; the previous video's log is kept as `<name>.1`.
+fn fresh_log(dir: &std::path::Path, name: &str) -> Result<std::fs::File> {
+    let path = dir.join(name);
+    if path.exists() {
+        let _ = std::fs::rename(&path, dir.join(format!("{name}.1")));
+    }
+    std::fs::File::create(&path).with_context(|| format!("creating {}", path.display()))
+}
+
+/// One line for couchfin.log saying how a video ended (mpv's end-file reason).
+fn end_note(reason: &str, file_error: &Value, pos: f64) -> String {
+    match reason {
+        "eof" => format!("reached the end at {pos:.1}s"),
+        "stop" | "quit" => format!("stopped (a key or Couchfin) at {pos:.1}s"),
+        "error" => {
+            let why = file_error.as_str().unwrap_or("unknown error");
+            format!("couldn't play the file ({why}) at {pos:.1}s")
+        }
+        other => format!("ended ({other}) at {pos:.1}s"),
+    }
+}
+
 /// Pi-specific mpv video settings only make sense on a Raspberry Pi under Wayland.
 fn is_raspberry_pi_wayland() -> bool {
     std::env::var_os("WAYLAND_DISPLAY").is_some()
@@ -326,7 +362,10 @@ fn mpv_args(
         // mpv's track menu (Up/Down) is read from the couch: make it large
         "--script-opts-append=console-font_size=44".into(),
         "--cursor-autohide=always".into(),
-        "--really-quiet".into(),
+        // no status line, but warnings and errors reach mpv.log: a video that stops on its own
+        // must leave its reason behind
+        "--quiet".into(),
+        "--msg-level=all=warn".into(),
         format!("--start={start:.1}"),
         format!(
             "--force-media-title={}",
@@ -411,7 +450,7 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
         .args(mpv_args(&p, start, &dir, &api.cfg.player_keys, (api.cfg.sub_scale, api.cfg.sub_pos))?)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
-        .stderr(std::fs::File::create(dir.join("mpv.log"))?)
+        .stderr(fresh_log(&log_dir(), "mpv.log")?)
         .kill_on_drop(true)
         .spawn()
         .context("failed to start mpv (is it installed?)")?;
@@ -588,10 +627,9 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
                         sub_pick = before; // not a choice: the video was stopping
                     }
                     file_done = true;
-                    ended = ev["reason"].as_str() == Some("eof");
-                    if ev["reason"].as_str() == Some("error") {
-                        eprintln!("[player] mpv couldn't play the file: {}", ev["file_error"]);
-                    }
+                    let reason = ev["reason"].as_str().unwrap_or("");
+                    ended = reason == "eof";
+                    eprintln!("[player] {}", end_note(reason, &ev["file_error"], pos));
                     // mpv runs with --idle so it can't miss our events; leave once the file is done
                     ipc.cmd(json!(["quit"])).await;
                 }
@@ -641,8 +679,17 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
         if let Some(w) = thumb_worker {
             w.abort();
         }
+        if !file_done {
+            eprintln!("[player] lost contact with mpv at {pos:.1}s");
+        }
+    } else {
+        eprintln!("[player] couldn't connect to mpv");
     }
-    let _ = child.wait().await;
+    match child.wait().await {
+        Ok(st) if !st.success() => eprintln!("[player] mpv exited with {st}"),
+        Err(e) => eprintln!("[player] waiting for mpv: {e}"),
+        _ => {}
+    }
     if p.runtime_sec > 0.0 && pos > p.runtime_sec * 0.95 {
         ended = true;
     }
@@ -827,6 +874,42 @@ mod tests {
         p.video_codec = codec.into();
         p.height = height;
         p
+    }
+
+    fn scratch(name: &str) -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!("couchfin-test-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn mpv_keeps_its_warnings_in_the_log() {
+        // a video that stops on its own must leave a reason behind
+        let dir = scratch("args");
+        let a = mpv_args(&playback("h264", 1080), 0.0, &dir, &PlayerKeys::default(), (1.0, 100)).unwrap();
+        assert!(!a.iter().any(|x| x == "--really-quiet"), "{a:?}");
+        assert!(a.iter().any(|x| x == "--msg-level=all=warn"), "{a:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_previous_mpv_log_is_kept() {
+        // the next video must not wipe the log of the one that went wrong
+        let dir = scratch("log");
+        std::fs::write(dir.join("mpv.log"), "first video").unwrap();
+        drop(fresh_log(&dir, "mpv.log").unwrap());
+        assert_eq!(std::fs::read_to_string(dir.join("mpv.log.1")).unwrap(), "first video");
+        assert_eq!(std::fs::read_to_string(dir.join("mpv.log")).unwrap(), "");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn why_a_video_ended_is_spelled_out() {
+        assert_eq!(end_note("stop", &Value::Null, 0.04), "stopped (a key or Couchfin) at 0.0s");
+        assert_eq!(end_note("eof", &Value::Null, 1400.0), "reached the end at 1400.0s");
+        assert_eq!(end_note("error", &json!("loading failed"), 1.0), "couldn't play the file (loading failed) at 1.0s");
+        assert_eq!(end_note("redirect", &Value::Null, 2.0), "ended (redirect) at 2.0s");
     }
 
     #[test]

@@ -74,6 +74,10 @@ All notable changes are listed here. The format follows
 - A slow server no longer keeps the screen black for up to 20 s after a video, nor holds
   up the player's controls while it starts
 - Subtitles going away as a video stops are no longer remembered as "subtitles off"
+- A video that stops on its own now says why: mpv's warnings and errors go to its log (it
+  ran fully silent before), the log moved to `~/.local/state/couchfin/` so a reboot doesn't
+  wipe it, the previous video's log is kept as `mpv.log.1`, and Couchfin notes how each
+  video ended
 
 ## [0.4.0] - 2026-12-02
 

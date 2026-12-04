@@ -35,3 +35,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo test
       - run: cargo build --release
+      # the .deb the release attaches still builds
+      - if: runner.os == 'Linux'
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deb
+      - if: runner.os == 'Linux'
+        run: cargo deb --no-build

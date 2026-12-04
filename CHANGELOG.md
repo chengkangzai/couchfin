@@ -6,8 +6,18 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-04
+
 ### Added
 
+- `.deb` packages for `amd64` and `arm64` with every release: Couchfin, the remote helper
+  (enabled), an app menu entry and the icon, pulling in mpv. Installs on Debian 12,
+  Ubuntu 24.04, Raspberry Pi OS (bookworm) and newer
+- Sign in on screen: **Sign in with a password** (user name and password, with an on-screen
+  keyboard or a real one) and **Change server** under the Quick Connect code. When no server
+  answers on the network, Couchfin asks for its address instead of pointing at the terminal
+- Mouse support for PCs and laptops: click a card, row or button to open it, right-click to go
+  back, scroll with the wheel. F11 switches between a window and full screen
 - Settings → Remote: a drawn remote asks you to press each button once, and buttons that
   reach Couchfin as something else (Select for OK, Android Back, Homepage, Menu, media keys)
   are turned into the keys Couchfin and mpv understand. Needs the new `couchfin-remote`
@@ -86,6 +96,8 @@ All notable changes are listed here. The format follows
 - Subtitles going away as a video stops are no longer remembered as "subtitles off"
 - mpv's log really holds its warnings now (mpv prints them on standard output, which was
   thrown away)
+- With Quick Connect switched off on the server, the sign-in screen no longer asks for a new
+  code over and over; it says so and offers the password sign-in
 - A remote's single play/pause button now pauses as well as plays (it reaches mpv as
   "Play", which only resumed)
 - A video that stops on its own now says why: mpv's warnings and errors go to its log (it
@@ -185,7 +197,8 @@ First public release.
 - Server discovery on the local network, Quick Connect, and `--user` password sign-in
 - Progress reporting to Jellyfin
 
-[Unreleased]: https://github.com/chengkangzai/couchfin/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/chengkangzai/couchfin/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/chengkangzai/couchfin/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/chengkangzai/couchfin/releases/tag/v0.4.0
 [0.3.0]: https://github.com/chengkangzai/couchfin/releases/tag/v0.3.0
 [0.2.0]: https://github.com/chengkangzai/couchfin/releases/tag/v0.2.0

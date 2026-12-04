@@ -181,6 +181,35 @@ component RemoteKey inherits Rectangle {
     }
 }
 
+// The mouse (a PC or a laptop has no remote): a click on a card, row or button does what OK
+// does there, right-click is Back, and the wheel moves like ▲ ▼. Rust handles all three.
+export global Mouse {
+    callback click(string, int, int);
+    callback back();
+    callback wheel(length, length);
+}
+
+component Hit inherits TouchArea {
+    in property <string> what;
+    in property <int> a;
+    in property <int> b;
+    mouse-cursor: what == "" ? MouseCursor.default : MouseCursor.pointer;
+    clicked => {
+        if (what != "") {
+            Mouse.click(what, a, b);
+        }
+    }
+    pointer-event(e) => {
+        if (e.button == PointerEventButton.right && e.kind == PointerEventKind.up) {
+            Mouse.back();
+        }
+    }
+    scroll-event(e) => {
+        Mouse.wheel(e.delta-x, e.delta-y);
+        accept
+    }
+}
+
 component CardView inherits Rectangle {
     in property <Card> card;
     in property <bool> focused;
@@ -529,6 +558,19 @@ export component AppWindow inherits Window {
     in property <bool> profiles-open;
     in property <int> profiles-focus;
     in property <bool> pin-open;
+    // sign-in page: Quick Connect, or a password / another server
+    in property <string> login-note;
+    in property <int> login-focus;
+    in property <bool> login-can-change-server: true;
+    in property <bool> signin-open;
+    in property <bool> signin-server-only;
+    in property <[string]> signin-fields; // server, user, password (shown as dots)
+    in property <int> signin-focus;       // 0..2 a field, 3 the button
+    in property <int> signin-kb: -1;      // the on-screen keyboard's key, -1 = closed
+    in property <[string]> signin-keys;   // 40 keys, then Shift, #+=, Space, ⌫, Done
+    in property <bool> signin-upper;
+    in property <string> signin-error;
+    in property <bool> signin-busy;
     // Settings → Remote: the button-learning screen
     in property <bool> remote-open;
     in property <[string]> remote-states; // per button (in remote::STEPS order): now | done | skip | wait
@@ -658,6 +700,8 @@ export component AppWindow inherits Window {
     callback key(string) -> bool;
     forward-focus: fs;
 
+    // the mouse: anywhere that isn't a button still takes right-click (Back) and the wheel
+    Hit { what: ""; }
     fs := FocusScope {
         key-pressed(e) => {
             if (e.text == Key.UpArrow) { return root.key("up") ? accept : reject; }
@@ -857,6 +901,150 @@ export component AppWindow inherits Window {
             font-size: 18px * Theme.scale;
             horizontal-alignment: center;
         }
+        if root.login-note != "": Text {
+            text: root.login-note;
+            color: #e3b341;
+            font-size: 18px * Theme.scale;
+            horizontal-alignment: center;
+        }
+        HorizontalLayout {
+            alignment: center;
+            spacing: 16px;
+            padding-top: 18px;
+            for b[i] in root.login-can-change-server ? ["Sign in with a password", "Change server"] : ["Sign in with a password"]: Rectangle {
+                Hit { what: "login"; a: i; b: 0; }
+                width: t.preferred-width + 48px;
+                height: 52px * Theme.scale;
+                border-radius: self.height / 2;
+                background: i == root.login-focus ? Theme.accent : Theme.tile;
+                t := Text {
+                    text: b;
+                    color: i == root.login-focus ? #0d1117 : Theme.text;
+                    font-size: 18px * Theme.scale;
+                    font-weight: 700;
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- sign in: password / server
+    if root.page == "login" && root.signin-open: Rectangle {
+        background: #000000ee;
+        Rectangle {
+            property <length> pw: 760px * Theme.scale;
+            x: (parent.width - self.pw) / 2;
+            y: max(16px, (parent.height - self.height) / 2);
+            width: self.pw;
+            height: lay.preferred-height + 56px;
+            border-radius: 18px;
+            background: Theme.panel;
+            lay := VerticalLayout {
+                alignment: start;
+                padding: 28px;
+                spacing: 12px;
+                Text {
+                    text: root.signin-server-only ? "Your Jellyfin server" : "Sign in";
+                    color: Theme.text;
+                    font-size: 30px * Theme.scale;
+                    font-weight: 800;
+                }
+                if root.login-note != "" && root.signin-server-only: Text {
+                    text: root.login-note + " Type its address, for example 192.168.1.20 or jellyfin.example.com.";
+                    color: Theme.dim;
+                    font-size: 16px * Theme.scale;
+                    wrap: word-wrap;
+                }
+                for label[i] in ["Server", "User name", "Password"]: Rectangle {
+                    Hit { what: "signinfield"; a: i; b: 0; }
+                    visible: !root.signin-server-only || i == 0;
+                    height: self.visible ? 58px * Theme.scale : 0;
+                    HorizontalLayout {
+                        spacing: 14px;
+                        Text {
+                            width: 130px * Theme.scale;
+                            text: label;
+                            color: i == root.signin-focus ? Theme.text : Theme.dim;
+                            font-size: 18px * Theme.scale;
+                            vertical-alignment: center;
+                        }
+                        Rectangle {
+                            border-radius: 10px;
+                            background: Theme.tile;
+                            border-width: i == root.signin-focus ? 2px : 0px;
+                            border-color: Theme.accent;
+                            Text {
+                                x: 16px;
+                                width: parent.width - 32px;
+                                text: root.signin-fields[i] + (i == root.signin-focus ? "▏" : "");
+                                color: Theme.text;
+                                font-size: 20px * Theme.scale;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            if root.signin-fields[i] == "" && i != root.signin-focus: Text {
+                                x: 16px;
+                                text: i == 0 ? "http://192.168.1.20:8096" : "";
+                                color: #6e7681;
+                                font-size: 18px * Theme.scale;
+                            }
+                        }
+                    }
+                }
+                // the on-screen keyboard, for the remote
+                if root.signin-kb >= 0: Rectangle {
+                    height: 5 * 52px * Theme.scale;
+                    for key[i] in root.signin-keys: Rectangle {
+                        Hit { what: "signinkey"; a: i; b: 0; }
+                        property <length> kw: (parent.width - 9 * 6px) / 10;
+                        property <bool> wide: i >= 40;
+                        x: self.wide ? (i - 40) * 2 * (self.kw + 6px) : mod(i, 10) * (self.kw + 6px);
+                        y: (self.wide ? 4 : floor(i / 10)) * 52px * Theme.scale;
+                        width: self.wide ? 2 * self.kw + 6px : self.kw;
+                        height: 46px * Theme.scale;
+                        border-radius: 8px;
+                        background: i == root.signin-kb ? Theme.accent
+                            : (i == 40 && root.signin-upper) ? #58a6ff55 : Theme.tile;
+                        Text {
+                            text: key;
+                            color: i == root.signin-kb ? #0d1117 : Theme.text;
+                            font-size: (self.text.character-count > 1 ? 15px : 20px) * Theme.scale;
+                            font-weight: 600;
+                        }
+                    }
+                }
+                if root.signin-error != "": Text {
+                    text: root.signin-error;
+                    color: #ff7b72;
+                    font-size: 16px * Theme.scale;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: 18px;
+                    Rectangle {
+                        width: 200px * Theme.scale;
+                        height: 52px * Theme.scale;
+                        border-radius: self.height / 2;
+                        Hit { what: "signinbtn"; }
+                        background: root.signin-focus == 3 ? Theme.accent : Theme.tile;
+                        Text {
+                            text: root.signin-busy ? "Checking…" : root.signin-server-only ? "Connect" : "Sign in";
+                            color: root.signin-focus == 3 ? #0d1117 : Theme.text;
+                            font-size: 18px * Theme.scale;
+                            font-weight: 700;
+                        }
+                    }
+                    Text {
+                        text: root.signin-kb >= 0 ? "◀ ▶ ▲ ▼ choose a key · OK types it · Back hides the keyboard"
+                            : "▲ ▼ choose · OK on a field opens the keyboard · or just type · Back to cancel";
+                        color: Theme.dim;
+                        font-size: 14px * Theme.scale;
+                        vertical-alignment: center;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
     }
 
     // ---------------------------------------------------------------- home
@@ -886,6 +1074,7 @@ export component AppWindow inherits Window {
                 content-x: -shelf.scroll-x;
                 animate content-x { duration: 160ms; easing: ease-out; }
                 for card[ci] in shelf.items: CardView {
+                    Hit { what: "shelf"; a: ri; b: ci; }
                     x: Theme.margin + ci * ((shelf.wide ? Theme.wide-w : root.home-poster-w) + Theme.gap);
                     y: 4px;
                     poster-w: root.home-poster-w;
@@ -904,6 +1093,7 @@ export component AppWindow inherits Window {
         width: 116px * Theme.scale;
         height: 34px * Theme.scale;
         border-radius: 17px * Theme.scale;
+        Hit { what: "header"; a: 0; }
         background: root.header-focus == 0 ? Theme.accent : #ffffff14;
         Text {
             text: "Search";
@@ -920,6 +1110,7 @@ export component AppWindow inherits Window {
         width: 116px * Theme.scale;
         height: 34px * Theme.scale;
         border-radius: 17px * Theme.scale;
+        Hit { what: "header"; a: 1; }
         background: root.header-focus == 1 ? Theme.accent : #ffffff14;
         Text {
             text: "History";
@@ -937,6 +1128,7 @@ export component AppWindow inherits Window {
         width: 116px * Theme.scale;
         height: 34px * Theme.scale;
         border-radius: 17px * Theme.scale;
+        Hit { what: "header"; a: 2; }
         background: root.header-focus == 2 ? Theme.accent : #ffffff14;
         Text {
             text: "Settings";
@@ -955,6 +1147,7 @@ export component AppWindow inherits Window {
         width: min(260px * Theme.scale, 52px * Theme.scale + prof-name.preferred-width);
         height: 34px * Theme.scale;
         border-radius: 17px * Theme.scale;
+        Hit { what: "header"; a: 3; }
         background: root.header-focus == 3 ? Theme.accent : #ffffff14;
         Rectangle {
             x: 3px * Theme.scale;
@@ -990,6 +1183,7 @@ export component AppWindow inherits Window {
         border-radius: 10px;
         background: Theme.panel;
         for cat[i] in root.settings-cats: Rectangle {
+            Hit { what: "setcat"; a: i; b: 0; }
             x: 10px;
             y: 10px + i * 60px;
             width: parent.width - 20px;
@@ -1012,6 +1206,7 @@ export component AppWindow inherits Window {
         width: parent.width - 2 * Theme.margin - 320px;
         height: parent.height - 170px;
         for row[i] in root.settings: Rectangle {
+            Hit { what: "setrow"; a: i; b: 0; }
             property <bool> hot: root.settings-pane >= 1 && i == root.settings-focus;
             y: i * 62px * Theme.scale;
             width: parent.width;
@@ -1105,6 +1300,7 @@ export component AppWindow inherits Window {
                 height: parent.shown * parent.opt-h;
                 clip: true;
                 for o[j] in root.settings-picker: Rectangle {
+                    Hit { what: "setpick"; a: j; b: 0; }
                     y: j * root.settings-picker-opt-h - pickbox.offset;
                     height: root.settings-picker-opt-h;
                     border-radius: 10px;
@@ -1153,6 +1349,7 @@ export component AppWindow inherits Window {
         width: 424px;
         height: 480px;
         for k[i] in root.search-keys: Rectangle {
+            Hit { what: "searchkey"; a: i; b: 0; }
             x: mod(i, root.search-kb-cols) * 72px;
             y: floor(i / root.search-kb-cols) * 64px;
             width: 64px;
@@ -1188,6 +1385,7 @@ export component AppWindow inherits Window {
         content-y: -root.search-scroll;
         animate content-y { duration: 160ms; easing: ease-out; }
         for card in root.search-results: CardView {
+            Hit { what: "search"; a: card.pos; b: 0; }
             x: 8px + mod(card.pos, root.search-res-cols) * (Theme.poster-w + Theme.gap);
             y: 8px + floor(card.pos / root.search-res-cols) * (Theme.poster-h + Theme.label-h + 24px);
             card: card;
@@ -1205,6 +1403,7 @@ export component AppWindow inherits Window {
         content-y: -root.grid-scroll;
         animate content-y { duration: 160ms; easing: ease-out; }
         for card in root.grid-items: CardView {
+            Hit { what: "grid"; a: card.pos; b: 0; }
             x: Theme.margin + mod(card.pos, root.grid-cols) * (root.grid-poster-w + Theme.gap + 8px);
             y: 8px + floor(card.pos / root.grid-cols) * (root.grid-poster-w * 1.5 + Theme.label-h + 24px);
             poster-w: root.grid-poster-w;
@@ -1221,6 +1420,7 @@ export component AppWindow inherits Window {
         content-y: -root.grid-scroll;
         animate content-y { duration: 160ms; easing: ease-out; }
         for card in root.grid-items: ListRow {
+            Hit { what: "grid"; a: card.pos; b: 0; }
             x: Theme.margin - 10px;
             y: 4px + card.pos * (196px * Theme.scale + 10px);
             width: root.width - 2 * Theme.margin + 20px - (root.grid-letters.length > 0 ? 56px * Theme.scale : 0px);
@@ -1530,6 +1730,7 @@ export component AppWindow inherits Window {
                 spacing: 14px;
                 alignment: start;
                 for opt[oi] in root.detail-options: Rectangle {
+                    Hit { what: "detail"; a: oi; b: 0; }
                     property <bool> lit: root.detail-zone == 0 && oi == root.detail-focus;
                     min-width: max(140px, label.preferred-width + 48px);
                     border-radius: 27px;
@@ -1555,6 +1756,7 @@ export component AppWindow inherits Window {
                 font-weight: 700;
             }
             for card[ci] in root.detail-cast: CardView {
+                Hit { what: "cast"; a: ci; b: 0; }
                 x: Theme.margin + (ci - max(0, root.detail-cast-col - 3)) * (cast-w + Theme.gap);
                 y: rows-y + 44px;
                 poster-w: cast-w;
@@ -1572,6 +1774,7 @@ export component AppWindow inherits Window {
                 font-weight: 700;
             }
             for card[ci] in root.detail-similar: CardView {
+                Hit { what: "similar"; a: ci; b: 0; }
                 x: Theme.margin + (ci - max(0, root.detail-sim-col - 3)) * (root.home-poster-w + Theme.gap);
                 y: sim-y + 44px;
                 poster-w: root.home-poster-w;
@@ -1610,6 +1813,7 @@ export component AppWindow inherits Window {
             content-y: -max(0, root.season-focus - 8) * 52px;
             animate content-y { duration: 160ms; easing: ease-out; }
             for season[si] in root.seasons: Rectangle {
+                Hit { what: "season"; a: si; b: 0; }
                 y: si * 52px;
                 height: 46px;
                 border-radius: 8px;
@@ -1664,6 +1868,7 @@ export component AppWindow inherits Window {
             content-y: -root.ep-scroll;
             animate content-y { duration: 160ms; easing: ease-out; }
             for ep in root.episodes: EpisodeRow {
+                Hit { what: "episode"; a: ep.pos; b: 0; }
                 y: 6px + ep.pos * (150px * Theme.scale + 8px);
                 width: parent.width;
                 card: ep;
@@ -1731,6 +1936,7 @@ export component AppWindow inherits Window {
                 height: parent.height - self.y - 20px;
             }
             for opt[oi] in root.chooser-options: Rectangle {
+                Hit { what: "chooser"; a: oi; b: 0; }
                 x: 372px;
                 y: 24px + oi * (root.chooser-opt-h + 8px);
                 width: parent.width - 396px;
@@ -1839,6 +2045,7 @@ export component AppWindow inherits Window {
             font-weight: 700;
         }
         for pr[i] in root.profiles: Rectangle {
+            Hit { what: "profile"; a: i; b: 0; }
             property <length> slot: 190px * Theme.scale;
             property <length> d: 140px * Theme.scale;
             x: (parent.width - root.profiles.length * self.slot) / 2 + i * self.slot;

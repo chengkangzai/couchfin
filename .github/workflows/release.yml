@@ -28,12 +28,20 @@ jobs:
           cargo build --release --locked
           name=couchfin-${GITHUB_REF_NAME}-linux-${{ matrix.arch }}
           mkdir "$name"
-          cp target/release/couchfin README.md LICENSE-MIT LICENSE-APACHE "$name/"
+          cp target/release/couchfin target/release/couchfin-remote README.md LICENSE-MIT LICENSE-APACHE "$name/"
           cp -r contrib "$name/"
           tar czf "$name.tar.gz" "$name"
+      # the .deb: couchfin, couchfin-remote (enabled), the app menu entry and icon; built on
+      # bookworm, so it installs on Raspberry Pi OS / Debian 12 / Ubuntu 22.04 and newer
+      - run: |
+          . "$HOME/.cargo/env"
+          cargo install cargo-deb --locked
+          cargo deb --no-build -o .
       - uses: softprops/action-gh-release@v2
         with:
-          files: couchfin-*.tar.gz
+          files: |
+            couchfin-*.tar.gz
+            couchfin_*.deb
           generate_release_notes: true
           # 0.x versions and tags like v1.0.0-beta.1 are beta: mark them as pre-releases
           prerelease: ${{ startsWith(github.ref_name, 'v0.') || contains(github.ref_name, '-') }}

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Couchfin
+GenericName=Jellyfin client
+Comment=Watch your Jellyfin library from the couch
+Exec=couchfin
+Icon=couchfin
+Terminal=false
+Categories=AudioVideo;Video;Player;TV;
+Keywords=jellyfin;media;tv;video;
+StartupWMClass=couchfin

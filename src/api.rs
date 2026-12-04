@@ -589,6 +589,22 @@ impl Jellyfin {
         h
     }
 
+    /// Checks there is a Jellyfin server at the configured address; returns its name.
+    pub async fn server_name(&self) -> Result<String> {
+        let r = self
+            .http
+            .get(format!("{}/System/Info/Public", self.server()))
+            .timeout(std::time::Duration::from_secs(8))
+            .send()
+            .await
+            .context("no answer")?;
+        if !r.status().is_success() {
+            anyhow::bail!("not a Jellyfin server (HTTP {})", r.status().as_u16());
+        }
+        let v: Value = r.json().await.context("not a Jellyfin server")?;
+        Ok(s(&v, "ServerName"))
+    }
+
     pub async fn get(&self, path: &str, q: &[(&str, &str)]) -> Result<Value> {
         let r = self
             .http

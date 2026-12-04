@@ -1,6 +1,6 @@
 [package]
 name = "couchfin"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 rust-version = "1.88"
 default-run = "couchfin"
@@ -10,6 +10,30 @@ repository = "https://github.com/chengkangzai/couchfin"
 readme = "README.md"
 keywords = ["jellyfin", "media-player", "raspberry-pi", "tv", "mpv"]
 categories = ["multimedia::video", "gui"]
+
+# `cargo deb` (cargo-deb) builds the .deb attached to each release.
+[package.metadata.deb]
+maintainer = "Couchfin contributors"
+copyright = "Couchfin contributors"
+license-file = ["LICENSE-MIT", "0"]
+section = "video"
+priority = "optional"
+# winit and the GL renderer open these at run time, so $auto misses them
+depends = "$auto, mpv, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libwayland-cursor0, libwayland-egl1, libegl1, libx11-6, libx11-xcb1, libxcursor1, libxrandr2, libxi6"
+recommends = "yt-dlp"
+extended-description = """\
+A fast, remote-first Jellyfin client for the TV, built for the Raspberry Pi and any Linux \
+box: Slint interface, mpv playback. Includes couchfin-remote, a small service that lets \
+Settings → Remote learn any remote's buttons."""
+assets = [
+    ["target/release/couchfin", "usr/bin/", "755"],
+    ["target/release/couchfin-remote", "usr/bin/", "755"],
+    ["contrib/couchfin.desktop", "usr/share/applications/", "644"],
+    ["assets/icon.svg", "usr/share/icons/hicolor/scalable/apps/couchfin.svg", "644"],
+    ["README.md", "usr/share/doc/couchfin/README.md", "644"],
+]
+maintainer-scripts = "contrib/debian/"
+systemd-units = { unit-name = "couchfin-remote", unit-scripts = "contrib", enable = true, start = true }
 
 [dependencies]
 slint = "1.19"

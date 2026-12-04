@@ -11,6 +11,7 @@ mod collate;
 mod imgcache;
 mod player;
 mod remote;
+mod signin;
 mod sound;
 
 use api::{Item, Jellyfin, Shelf as ApiShelf};
@@ -431,6 +432,9 @@ fn new_app(ui: &AppWindow, cfg: api::Config, fullscreen: bool) -> App {
         remote_timer: slint::Timer::default(),
         remote_map: vec![],
         saver_preview: false,
+        signin: None,
+        login_focus: 0,
+        wheel: (0.0, 0.0),
     }
 }
 
@@ -725,6 +729,12 @@ struct App {
     remote_map: Vec<remote::Button>,
     /// the screensaver was started from Settings to have a look: no hooks (the TV stays on)
     saver_preview: bool,
+    /// signing in with a password, or typing the server's address
+    signin: Option<signin::SignIn>,
+    /// the sign-in page's buttons: 0 = password, 1 = change server
+    login_focus: usize,
+    /// mouse wheel movement not yet turned into a ▲ ▼ step
+    wheel: (f32, f32),
 }
 
 /// The screensaver: backdrops of random titles, one after another.
@@ -1951,6 +1961,216 @@ impl App {
                 self.status("Press Back to cancel");
             }
         }
+    }
+
+    /// A mouse click: put the focus where the click was, then do what OK does there.
+    fn click(&mut self, what: &str, a: usize, b: usize) {
+        // a click while something else has the screen goes to that first, like a key would
+        if self.playing || self.wizard.is_some() || self.saver.is_some() {
+            self.key("ok");
+            return;
+        }
+        match (what, &mut self.page) {
+            ("login", _) => self.login_focus = a,
+            ("signinfield", _) | ("signinkey", _) | ("signinbtn", _) => {
+                let Some(s) = &mut self.signin else { return };
+                match what {
+                    "signinfield" => {
+                        s.focus = a;
+                        s.kb = None;
+                        self.render_signin();
+                        return;
+                    }
+                    "signinkey" => s.kb = Some(a),
+                    _ => {
+                        s.kb = None;
+                        s.focus = signin::BUTTON;
+                    }
+                }
+            }
+            ("profile", _) => self.picker = Some(a),
+            ("chooser", _) => {
+                let Some(c) = &mut self.chooser else { return };
+                c.focus = a;
+            }
+            ("header", _) => {
+                self.header_focus = Some(a);
+                self.ui.set_header_focus(a as i32);
+            }
+            ("shelf", Page::Home) => {
+                self.header_focus = None;
+                self.ui.set_header_focus(-1);
+                self.focus_row = a;
+                if let Some(c) = self.shelf_cols.get_mut(a) {
+                    *c = b;
+                }
+            }
+            ("setcat", Page::Settings { .. }) => {
+                self.page = Page::Settings { cat: a, focus: 0, pane: 0 };
+                self.render_settings();
+                return;
+            }
+            ("setrow", Page::Settings { cat, .. }) => self.page = Page::Settings { cat: *cat, focus: a, pane: 1 },
+            ("setpick", Page::Settings { .. }) => self.settings_pick = a,
+            ("searchkey", Page::Search { area, kb, .. }) => (*area, *kb) = (0, a),
+            ("search", Page::Search { area, res, .. }) => (*area, *res) = (1, a),
+            ("grid", Page::Grid { focus, zone, .. }) => (*focus, *zone) = (a, Zone::Items),
+            ("detail", Page::Detail { zone, focus, .. }) => (*zone, *focus) = (0, a),
+            ("cast", Page::Detail { zone, cast, .. }) => (*zone, *cast) = (1, a),
+            ("similar", Page::Detail { zone, sim, .. }) => (*zone, *sim) = (2, a),
+            ("season", Page::Series { season, pane, .. }) => (*season, *pane) = (a, 0),
+            ("episode", Page::Series { ep, pane, .. }) => (*ep, *pane) = (a, 1),
+            _ => return,
+        }
+        self.key("ok");
+    }
+
+    /// The mouse wheel (or a touchpad): every notch is a ▲ ▼ (◀ ▶ sideways).
+    fn wheel(&mut self, dx: f32, dy: f32) {
+        const NOTCH: f32 = 40.0;
+        self.wheel.0 += dx;
+        self.wheel.1 += dy;
+        while self.wheel.1.abs() >= NOTCH {
+            let up = self.wheel.1 > 0.0;
+            self.wheel.1 -= NOTCH.copysign(self.wheel.1);
+            self.key(if up { "up" } else { "down" });
+        }
+        while self.wheel.0.abs() >= NOTCH {
+            let left = self.wheel.0 > 0.0;
+            self.wheel.0 -= NOTCH.copysign(self.wheel.0);
+            self.key(if left { "left" } else { "right" });
+        }
+    }
+
+    /// The sign-in form: a password sign-in, or (server_only) a new server address.
+    fn open_signin(&mut self, server_only: bool) {
+        self.signin = Some(signin::SignIn::new(&self.api.cfg.server, server_only));
+        self.render_signin();
+    }
+
+    fn signin_key(&mut self, k: &str) -> bool {
+        let Some(s) = &mut self.signin else { return false };
+        match s.press(k) {
+            signin::Step::Typing => self.render_signin(),
+            signin::Step::Cancel => {
+                self.signin = None;
+                self.ui.set_signin_open(false);
+            }
+            signin::Step::Submit => self.submit_signin(),
+        }
+        true
+    }
+
+    fn submit_signin(&mut self) {
+        let Some(s) = &mut self.signin else { return };
+        s.busy = true;
+        s.error.clear();
+        let (url, server_only) = (s.server_url(), s.server_only);
+        let (user, pass) = (s.fields[signin::USER].trim().to_string(), s.fields[signin::PASSWORD].clone());
+        let mut cfg = self.api.cfg.clone();
+        let new_server = cfg.server != url;
+        cfg.server = url;
+        cfg.token.clear();
+        // someone else is still signed in here: this sign-in is its own device (see Account)
+        if !new_server && (self.login_return.is_some() || !cfg.accounts.is_empty()) {
+            cfg.device_id = cfg.new_device_id();
+        }
+        self.render_signin();
+        spawn(
+            async move {
+                let mut api = Jellyfin::new(cfg);
+                let name =
+                    api.server_name().await.map_err(|e| format!("Can't reach a Jellyfin server there: {e:#}"))?;
+                if !server_only {
+                    api.login_password(&user, &pass).await.map_err(|e| {
+                        let e = format!("{e:#}");
+                        if e.contains("401") { "Wrong user name or password".to_string() } else { e }
+                    })?;
+                }
+                Ok::<_, String>((api.cfg, name))
+            },
+            move |app, r| match r {
+                Err(e) => {
+                    if let Some(s) = &mut app.signin {
+                        s.busy = false;
+                        s.error = e;
+                    }
+                    app.render_signin();
+                }
+                Ok((cfg, name)) => {
+                    let c = &mut app.api.cfg;
+                    if c.server != cfg.server {
+                        // the accounts kept here belong to the old server
+                        c.accounts.clear();
+                        c.server = cfg.server;
+                    }
+                    app.signin = None;
+                    app.ui.set_signin_open(false);
+                    if server_only {
+                        c.token.clear();
+                        app.save_cfg();
+                        app.status(format!("Connected to {name}"));
+                        quick_connect(app);
+                        return;
+                    }
+                    let c = &mut app.api.cfg;
+                    c.token = cfg.token;
+                    c.user_id = cfg.user_id;
+                    c.user_name = cfg.user_name;
+                    c.device_id = cfg.device_id;
+                    c.remember_account();
+                    app.save_cfg();
+                    app.login_gen += 1; // the Quick Connect code on screen is no longer wanted
+                    LOGIN_GEN.store(app.login_gen, std::sync::atomic::Ordering::Relaxed);
+                    app.login_return = None;
+                    app.refresh_profile_chip();
+                    app.go_home();
+                }
+            },
+        );
+    }
+
+    fn render_signin(&mut self) {
+        let Some(s) = &self.signin else {
+            self.ui.set_signin_open(false);
+            return;
+        };
+        let shown = |i: usize| -> SharedString {
+            if i == signin::PASSWORD {
+                "•".repeat(s.fields[i].chars().count()).into()
+            } else {
+                s.fields[i].clone().into()
+            }
+        };
+        let fields: Vec<SharedString> = (0..3).map(shown).collect();
+        self.ui.set_signin_fields(ModelRc::from(Rc::new(VecModel::from(fields))));
+        let keys: Vec<SharedString> = (0..4 * signin::COLS + signin::WIDE.len())
+            .map(|i| {
+                match s.key_at(i).as_str() {
+                    "shift" => "⇧ Shift".to_string(),
+                    "symbols" => {
+                        if s.symbols {
+                            "ABC".into()
+                        } else {
+                            "#+=".into()
+                        }
+                    }
+                    "space" => "Space".into(),
+                    "del" => "⌫".into(),
+                    "done" => "Done".into(),
+                    c => c.to_string(),
+                }
+                .into()
+            })
+            .collect();
+        self.ui.set_signin_keys(ModelRc::from(Rc::new(VecModel::from(keys))));
+        self.ui.set_signin_server_only(s.server_only);
+        self.ui.set_signin_focus(s.focus as i32);
+        self.ui.set_signin_kb(s.kb.map_or(-1, |k| k as i32));
+        self.ui.set_signin_upper(s.upper);
+        self.ui.set_signin_error(s.error.clone().into());
+        self.ui.set_signin_busy(s.busy);
+        self.ui.set_signin_open(true);
     }
 
     /// Settings → Remote → Set up remote.
@@ -3765,6 +3985,12 @@ impl App {
         if self.playing {
             return true;
         }
+        // F11 (on a PC): full screen or a window
+        if k == "char:\u{f70e}" {
+            self.fullscreen = !self.fullscreen;
+            self.ui.window().set_fullscreen(self.fullscreen);
+            return true;
+        }
         // the remote wizard: Couchfin's own keys drive its intro and Back-twice-to-leave; the
         // buttons themselves come from the helper
         if let Some(w) = &mut self.wizard {
@@ -3781,13 +4007,25 @@ impl App {
         }
         self.arm_saver();
         if self.ui.get_page() == "login" {
-            if k == "back"
-                && let Some(a) = self.login_return.take()
-            {
-                self.login_gen += 1; // stop waiting for that code
-                LOGIN_GEN.store(self.login_gen, std::sync::atomic::Ordering::Relaxed);
-                self.api.cfg.use_account(&a);
-                self.go_home();
+            if self.signin.is_some() {
+                return self.signin_key(k);
+            }
+            match k {
+                "back" => {
+                    if let Some(a) = self.login_return.take() {
+                        self.login_gen += 1; // stop waiting for that code
+                        LOGIN_GEN.store(self.login_gen, std::sync::atomic::Ordering::Relaxed);
+                        self.api.cfg.use_account(&a);
+                        self.go_home();
+                    }
+                }
+                // changing the server only makes sense before anyone is signed in here
+                "left" | "right" if self.login_return.is_none() => {
+                    self.login_focus = usize::from(k == "right");
+                    self.ui.set_login_focus(self.login_focus as i32);
+                }
+                "ok" => self.open_signin(self.login_focus == 1),
+                _ => {}
             }
             return true;
         }
@@ -3874,12 +4112,13 @@ fn start(ui_weak: slint::Weak<AppWindow>) {
                 slint::Timer::single_shot(Duration::ZERO, move || start(ui_weak));
             }
             None => {
-                app.ui.set_loading_text(
-                    "No Jellyfin server found on this network.\nStart Couchfin with --server http://your-server:8096"
-                        .into(),
-                );
-                let w = ui_weak.clone();
-                slint::Timer::single_shot(Duration::from_secs(10), move || start(w));
+                // nothing answered on the network: ask for the address
+                app.ui.set_page("login".into());
+                app.ui.set_login_code("".into());
+                app.ui.set_login_note("No Jellyfin server answered on this network.".into());
+                app.ui.set_login_can_change_server(true);
+                app.open_signin(true);
+                let _ = ui_weak;
             }
         });
         return;
@@ -3908,6 +4147,8 @@ fn quick_connect(app: &mut App) {
     app.ui.set_page("login".into());
     app.ui.set_server(app.api.cfg.server.clone().into());
     app.ui.set_login_code("".into());
+    app.ui.set_login_note("".into());
+    app.ui.set_login_can_change_server(app.login_return.is_none());
     app.login_gen += 1;
     let gen_now = app.login_gen;
     LOGIN_GEN.store(gen_now, std::sync::atomic::Ordering::Relaxed);
@@ -3957,9 +4198,13 @@ fn quick_connect(app: &mut App) {
                 app.refresh_profile_chip();
                 app.go_home();
             }
+            Err(e) if format!("{e}") == "code expired" => quick_connect(app),
             Err(e) => {
-                app.status(format!("Login: {e:#}"));
-                quick_connect(app);
+                // e.g. Quick Connect is switched off on the server: offer a password instead
+                eprintln!("[login] quick connect: {e:#}");
+                app.ui.set_login_note(format!("Quick Connect isn't available here ({e:#}).").into());
+                app.login_focus = 0;
+                app.ui.set_login_focus(0);
             }
         },
     );
@@ -4090,6 +4335,22 @@ fn main() -> anyhow::Result<()> {
         ui.window().set_fullscreen(true);
     }
     let log_keys = std::env::var_os("COUCHFIN_LOG_KEYS").is_some();
+    ui.global::<Mouse>().on_click(|what, a, b| {
+        let (a, b) = (a.max(0) as usize, b.max(0) as usize);
+        let what = what.to_string();
+        // after this event: the click may open a page, which must not happen mid-callback
+        slint::Timer::single_shot(Duration::ZERO, move || with_app(|app| app.click(&what, a, b)));
+    });
+    ui.global::<Mouse>().on_back(|| {
+        slint::Timer::single_shot(Duration::ZERO, || {
+            with_app(|app| {
+                app.key("back");
+            })
+        });
+    });
+    ui.global::<Mouse>().on_wheel(|dx, dy| {
+        slint::Timer::single_shot(Duration::ZERO, move || with_app(|app| app.wheel(dx, dy)));
+    });
     ui.on_key(move |k| {
         if log_keys {
             // what each remote button arrives as (for Settings → Remote and bug reports)
@@ -4514,6 +4775,113 @@ mod tests {
             let (x, y) = clock_spot(step);
             assert!((0.08..=0.92).contains(&x) && (0.08..=0.92).contains(&y), "{step}: {x} {y}");
         }
+    }
+
+    #[test]
+    fn the_sign_in_page_offers_a_password_and_another_server() {
+        let mut c = cfg(false);
+        c.token.clear();
+        let mut a = app(c);
+        quick_connect(&mut a);
+        assert_eq!(a.ui.get_page(), "login");
+        a.key("ok");
+        assert!(a.ui.get_signin_open() && !a.ui.get_signin_server_only());
+        // typed on a real keyboard
+        for k in ["char:c", "char:k"] {
+            a.key(k);
+        }
+        assert_eq!(a.ui.get_signin_fields().row_data(1).unwrap(), "ck");
+        a.key("back");
+        assert!(!a.ui.get_signin_open() && a.signin.is_none());
+        a.key("right");
+        a.key("ok");
+        assert!(a.ui.get_signin_server_only());
+    }
+
+    #[test]
+    fn adding_a_user_cannot_change_the_server() {
+        let mut a = app(cfg(false));
+        a.login_return = a.api.cfg.accounts.first().cloned();
+        quick_connect(&mut a);
+        assert!(!a.ui.get_login_can_change_server());
+        a.key("right");
+        a.key("ok");
+        assert!(!a.ui.get_signin_server_only(), "still the password form");
+    }
+
+    #[test]
+    fn a_click_does_what_ok_does_there() {
+        let mut a = app(cfg(false));
+        a.page = Page::Settings { cat: 0, focus: 0, pane: 0 };
+        a.render_settings();
+        a.click("setcat", 2, 0); // Sound
+        assert!(matches!(a.page, Page::Settings { cat: 2, pane: 0, .. }));
+        let before = a.api.cfg.sounds;
+        a.click("setrow", 0, 0); // Interface sounds: a switch
+        assert_eq!(a.api.cfg.sounds, !before);
+        assert!(matches!(a.page, Page::Settings { cat: 2, focus: 0, pane: 1 }));
+        a.click("nothing-here", 0, 0);
+        assert!(matches!(a.page, Page::Settings { cat: 2, .. }), "an unknown target does nothing");
+    }
+
+    #[test]
+    fn the_wheel_moves_like_the_arrows() {
+        let mut a = app(cfg(false));
+        a.page = Page::Settings { cat: 0, focus: 0, pane: 0 };
+        a.render_settings();
+        a.wheel(0.0, -25.0);
+        assert!(matches!(a.page, Page::Settings { cat: 0, .. }), "less than a notch: nothing yet");
+        a.wheel(0.0, -55.0); // 80 in all: two notches down
+        assert!(matches!(a.page, Page::Settings { cat: 2, .. }));
+        a.wheel(0.0, 40.0);
+        assert!(matches!(a.page, Page::Settings { cat: 1, .. }));
+    }
+
+    #[test]
+    fn clicking_the_sign_in_keyboard_types() {
+        let mut c = cfg(false);
+        c.token.clear();
+        let mut a = app(c);
+        quick_connect(&mut a);
+        a.click("login", 0, 0);
+        assert!(a.signin.is_some());
+        a.click("signinkey", signin::COLS + 2, 0); // "e"
+        assert_eq!(a.signin.as_ref().unwrap().fields[signin::USER], "e");
+        a.click("signinfield", signin::PASSWORD, 0);
+        assert_eq!(a.signin.as_ref().unwrap().focus, signin::PASSWORD);
+    }
+
+    #[test]
+    fn a_real_mouse_click_reaches_the_click_handler() {
+        use slint::platform::{PointerEventButton, WindowEvent};
+        let mut a = app(cfg(false));
+        a.ui.window().set_size(slint::PhysicalSize::new(1280, 720));
+        a.page = Page::Settings { cat: 0, focus: 0, pane: 0 };
+        a.render_settings();
+        let got: Rc<RefCell<Vec<(String, i32, i32)>>> = Default::default();
+        let g = got.clone();
+        a.ui.global::<Mouse>().on_click(move |w, x, y| g.borrow_mut().push((w.to_string(), x, y)));
+        let backs = Rc::new(std::cell::Cell::new(0));
+        let b2 = backs.clone();
+        a.ui.global::<Mouse>().on_back(move || b2.set(b2.get() + 1));
+        let at = |x: f32, y: f32, button, a: &App| {
+            let position = slint::LogicalPosition::new(x, y);
+            a.ui.window().dispatch_event(WindowEvent::PointerPressed { position, button });
+            a.ui.window().dispatch_event(WindowEvent::PointerReleased { position, button });
+        };
+        // the categories on the left: Playback, Remote, Sound, Display… 60 px apart from y≈116
+        at(200.0, 296.0, PointerEventButton::Left, &a);
+        assert_eq!(got.borrow().as_slice(), [("setcat".to_string(), 3, 0)]);
+        at(640.0, 700.0, PointerEventButton::Right, &a);
+        assert_eq!(backs.get(), 1, "right-click is Back");
+    }
+
+    #[test]
+    fn f11_switches_between_a_window_and_full_screen() {
+        let mut a = app(cfg(false));
+        let was = a.fullscreen;
+        assert!(a.key("char:\u{f70e}"));
+        assert_eq!(a.fullscreen, !was);
     }
 
     #[test]

@@ -1,0 +1,3 @@
+Debian packaging extras for cargo-deb (see [package.metadata.deb] in Cargo.toml).
+cargo-deb writes the scripts that enable and start couchfin-remote; custom postinst/prerm
+scripts placed here are merged with them.

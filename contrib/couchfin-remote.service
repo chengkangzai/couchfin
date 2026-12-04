@@ -9,7 +9,8 @@ Description=Couchfin remote button helper
 After=systemd-udevd.service
 
 [Service]
-ExecStart=/usr/local/bin/couchfin-remote
+# a bare name: systemd finds it in /usr/local/bin (built by hand) or /usr/bin (the .deb)
+ExecStart=couchfin-remote
 Group=input
 RuntimeDirectory=couchfin-remote
 RuntimeDirectoryMode=0750

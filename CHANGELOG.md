@@ -6,6 +6,16 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Video sound** modes in Settings → Sound and on the control bar's new Sound button:
+  **Night mode** evens out the volume (quiet speech comes up, explosions and music come
+  down) and **Clear voices** lifts the dialogue (the centre channel of surround tracks, the
+  middle of stereo ones) over music and effects. Switching on the bar changes the sound at
+  once without stopping the video, and the choice is kept for the next one. Light enough for
+  a Raspberry Pi 4 (mpv audio filters: `dynaudnorm`, plus a dialogue-first downmix and
+  presence lift for Clear voices)
+
 ## [0.5.0] - 2026-12-04
 
 ### Added

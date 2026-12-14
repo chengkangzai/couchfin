@@ -535,6 +535,7 @@ enum SettingId {
     Size,
     Sounds,
     Volume,
+    SoundMode,
     SignOut,
     Info,
     RemoteSetup,
@@ -1750,6 +1751,12 @@ impl App {
                 ),
             ],
             2 => vec![
+                (
+                    SettingId::SoundMode,
+                    "Video sound",
+                    player::sound_label(&c.sound_mode).into(),
+                    "Night mode evens out the volume: quiet speech comes up, explosions and music come down. Clear voices lifts the dialogue over music and effects. Also on the control bar while watching.",
+                ),
                 (SettingId::Sounds, "Interface sounds", on(c.sounds), "Soft clicks when you move, select and go back."),
                 (SettingId::Volume, "Sound volume", vol.into(), "How loud the interface sounds are."),
             ],
@@ -1848,7 +1855,9 @@ impl App {
                 let (id, d) = rows.get(focus).map_or((None, ""), |r| (Some(r.0), r.3));
                 let how = match id {
                     Some(SettingId::Sounds) => "  OK switches it on or off.",
-                    Some(SettingId::Key(_) | SettingId::Size | SettingId::Volume) => "  Press OK to change.",
+                    Some(SettingId::Key(_) | SettingId::Size | SettingId::Volume | SettingId::SoundMode) => {
+                        "  Press OK to change."
+                    }
                     _ => "",
                 };
                 format!("{d}{how}")
@@ -1929,6 +1938,10 @@ impl App {
             SettingId::Screensaver => (
                 SAVER_MINS.iter().map(|m| m.0.to_string()).collect(),
                 SAVER_MINS.iter().position(|m| m.1 == c.screensaver_min).unwrap_or(0),
+            ),
+            SettingId::SoundMode => (
+                player::SOUND_MODES.iter().map(|m| m.1.to_string()).collect(),
+                player::SOUND_MODES.iter().position(|m| m.0 == c.sound_mode).unwrap_or(0),
             ),
             SettingId::Conversion => (
                 CONVERSIONS.iter().map(|m| m.1.to_string()).collect(),
@@ -2669,6 +2682,7 @@ impl App {
             }
             SettingId::Volume => cfg.sound_volume = VOLUMES[i.min(VOLUMES.len() - 1)].1,
             SettingId::Size => cfg.ui_scale = SIZES[i.min(SIZES.len() - 1)].1,
+            SettingId::SoundMode => cfg.sound_mode = player::SOUND_MODES[i.min(player::SOUND_MODES.len() - 1)].0.into(),
             SettingId::Conversion => cfg.server_conversion = CONVERSIONS[i.min(CONVERSIONS.len() - 1)].0.into(),
             SettingId::Screensaver => cfg.screensaver_min = SAVER_MINS[i.min(SAVER_MINS.len() - 1)].1,
             SettingId::SaverStyle => cfg.screensaver_style = SAVER_STYLES[i.min(SAVER_STYLES.len() - 1)].0.into(),
@@ -3777,6 +3791,10 @@ impl App {
             self.api.cfg.sub_pos = pos;
             self.save_cfg();
         }
+        if let Some(mode) = out.sound_mode {
+            self.api.cfg.sound_mode = mode;
+            self.save_cfg();
+        }
         self.refresh_current();
         match next {
             Some(n) if out.next_requested => self.play(n, false),
@@ -4763,6 +4781,19 @@ mod tests {
     }
 
     #[test]
+    fn video_sound_mode_is_a_sound_setting_that_is_saved() {
+        let mut a = app(cfg(false));
+        let row = |a: &App| a.settings_rows(2).into_iter().find(|r| r.0 == SettingId::SoundMode).map(|r| r.2);
+        assert_eq!(row(&a).as_deref(), Some("Off"), "off unless chosen");
+        let (labels, cur) = a.setting_options(SettingId::SoundMode).unwrap();
+        assert_eq!(labels, ["Off", "Night mode", "Clear voices"]);
+        assert_eq!(cur, 0);
+        a.set_option(SettingId::SoundMode, 2);
+        assert_eq!(a.api.cfg.sound_mode, "voice");
+        assert_eq!(row(&a).as_deref(), Some("Clear voices"));
+    }
+
+    #[test]
     fn screensaver_style_is_a_display_setting() {
         let a = app(cfg(false));
         let ids: Vec<_> = a.settings_rows(3).iter().map(|r| r.0).collect();
@@ -4817,9 +4848,9 @@ mod tests {
         a.click("setcat", 2, 0); // Sound
         assert!(matches!(a.page, Page::Settings { cat: 2, pane: 0, .. }));
         let before = a.api.cfg.sounds;
-        a.click("setrow", 0, 0); // Interface sounds: a switch
+        a.click("setrow", 1, 0); // Interface sounds: a switch (under Video sound)
         assert_eq!(a.api.cfg.sounds, !before);
-        assert!(matches!(a.page, Page::Settings { cat: 2, focus: 0, pane: 1 }));
+        assert!(matches!(a.page, Page::Settings { cat: 2, focus: 1, pane: 1 }));
         a.click("nothing-here", 0, 0);
         assert!(matches!(a.page, Page::Settings { cat: 2, .. }), "an unknown target does nothing");
     }

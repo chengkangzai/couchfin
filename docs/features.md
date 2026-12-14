@@ -42,6 +42,10 @@
   they are, such as one with the [Intro Skipper](https://github.com/intro-skipper/intro-skipper) plugin
 - **Subtitle size, height and timing** from the control bar's **Aa** button; size and height
   are kept for the next video
+- **Night mode and Clear voices** (Settings → Sound → Video sound, or the control bar's
+  Sound button, which switches it without stopping the video): Night mode evens out the
+  volume so you don't ride the remote between whispers and explosions; Clear voices lifts the
+  dialogue over music and effects. Kept for the next video
 - **Two subtitles at once** (optional, Settings → Playback → Second subtitle): while watching,
   the subtitle menu (▲) lists every track with a **Bottom** and a **Top** column, so any track
   can go on either line — Simplified over Traditional Chinese, Japanese over English, two

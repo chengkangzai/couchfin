@@ -23,6 +23,10 @@ sign-in itself; you only edit the file to change track preferences:
   // Interface sounds (also in Settings → Sound)
   "sounds": true,
   "soundVolume": 0.3,
+  // How videos sound: "off", "night" (even volume: quiet speech up, loud bangs down) or
+  // "voice" (dialogue lifted over music and effects). Settings → Sound → Video sound, or the
+  // control bar's Sound button while watching (that choice is kept for the next video).
+  "soundMode": "off",
   // Optional "Apps" row on the home screen, for kiosk setups. Each command runs with sh -c.
   // "icon" is a PNG, JPEG or SVG file, or an installed icon name. Without it, Couchfin looks
   // for ~/.config/couchfin/icons/<name>.svg/.png, then the system icon named after the app

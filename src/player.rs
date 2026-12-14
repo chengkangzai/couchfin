@@ -149,6 +149,35 @@ pub fn input_conf(keys: &PlayerKeys) -> String {
     conf
 }
 
+/// How a video can sound: (config value, label, mpv audio filter). Each filter is cheap enough
+/// for a Raspberry Pi 4 and works on stereo and surround alike.
+/// - night: `dynaudnorm` evens out loudness over ~0.2 s frames, so whispers come up and
+///   explosions come down (small window: little delay when it's switched on mid-video).
+/// - voice: downmixes to stereo with the centre channel (where films put dialogue) lifted and
+///   the surrounds lowered, narrows stereo music, cuts rumble, adds a presence lift around
+///   2.5 kHz, then evens out loudness a little.
+pub const SOUND_MODES: [(&str, &str, &str); 3] = [
+    ("off", "Off", ""),
+    ("night", "Night mode", "lavfi=[dynaudnorm=f=200:g=5:m=8:p=0.9]"),
+    (
+        "voice",
+        "Clear voices",
+        "lavfi=[aresample=out_chlayout=stereo:clev=1.6:slev=0.5:lfe_mix_level=0.25,stereotools=slev=0.6,\
+highpass=f=90,equalizer=f=2500:t=q:w=1.2:g=4,dynaudnorm=f=200:g=5:m=6:p=0.9]",
+    ),
+];
+/// mpv's label for the sound filter, so it can be swapped while a video plays.
+const SOUND_LABEL: &str = "cfsound";
+
+/// The mpv audio filter for a sound mode; None for Off and for anything unknown.
+pub fn sound_filter(mode: &str) -> Option<&'static str> {
+    SOUND_MODES.iter().find(|m| m.0 == mode && !m.2.is_empty()).map(|m| m.2)
+}
+
+pub fn sound_label(mode: &str) -> &'static str {
+    SOUND_MODES.iter().find(|m| m.0 == mode).map_or(SOUND_MODES[0].1, |m| m.1)
+}
+
 #[derive(Default)]
 pub struct Outcome {
     pub ended: bool,
@@ -156,6 +185,8 @@ pub struct Outcome {
     pub next_requested: bool,
     /// Subtitle size and height chosen in the control bar, to keep for the next video.
     pub sub_style: Option<(f32, i32)>,
+    /// The sound mode chosen in the control bar, to keep for the next video.
+    pub sound_mode: Option<String>,
     /// The subtitle the viewer switched to while watching, if they did.
     pub sub_pick: Option<SubPick>,
     /// The same for the second (top) subtitle.
@@ -346,6 +377,7 @@ fn mpv_args(
     dir: &std::path::Path,
     keys: &PlayerKeys,
     sub_style: (f32, i32),
+    sound_mode: &str,
 ) -> Result<Vec<String>> {
     let mut a: Vec<String> = vec![
         "--fullscreen".into(),
@@ -384,6 +416,9 @@ fn mpv_args(
     if (scale - 1.0).abs() > 0.01 || pos != 100 {
         // styled (ASS) subtitles only follow size and height with this; their other styling stays
         a.push("--sub-ass-override=scale".into());
+    }
+    if let Some(f) = sound_filter(sound_mode) {
+        a.push(format!("--af=@{SOUND_LABEL}:{f}"));
     }
     if p.web {
         // H.264 up to 1080p: decoded in hardware on the Pi, and on nearly anything else
@@ -451,7 +486,14 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
     // mpv prints its messages on stdout and stderr: both go to the log
     let log = fresh_log(&log_dir(), "mpv.log")?;
     let mut child = Command::new("mpv")
-        .args(mpv_args(&p, start, &dir, &api.cfg.player_keys, (api.cfg.sub_scale, api.cfg.sub_pos))?)
+        .args(mpv_args(
+            &p,
+            start,
+            &dir,
+            &api.cfg.player_keys,
+            (api.cfg.sub_scale, api.cfg.sub_pos),
+            &api.cfg.sound_mode,
+        )?)
         .stdin(std::process::Stdio::null())
         .stdout(log.try_clone()?)
         .stderr(log)
@@ -475,6 +517,7 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
     let mut ended = false;
     let mut next_requested = false;
     let mut sub_style = None;
+    let mut sound_mode = None;
     let mut sub = PickWatch::default();
     let mut top = PickWatch::default();
     let mut autoplay_cancelled = false;
@@ -579,6 +622,9 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
                             let _ = thumb_req.send(Some(n));
                         }
                     }
+                    ["couchfin-sound-mode", mode] if SOUND_MODES.iter().any(|m| m.0 == *mode) => {
+                        sound_mode = Some(mode.to_string());
+                    }
                     ["couchfin-sub-style", scale, pos] => {
                         if let (Ok(sc), Ok(ps)) = (scale.parse::<f32>(), pos.parse::<i32>()) {
                             sub_style = Some((sc, ps));
@@ -608,6 +654,13 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
                 // the subtitle picker shows a Top column only with the second subtitle on
                 let dual = if p.second_sub { "1" } else { "0" };
                 ipc.cmd(json!(["script-message-to", "couchfin", "set-dual", dual])).await;
+                // the control bar's Sound button: every mode, and the one playing now
+                let modes: Vec<Value> =
+                    SOUND_MODES.iter().map(|m| json!({ "id": m.0, "label": m.1, "filter": m.2 })).collect();
+                let cur = sound_mode.as_deref().unwrap_or(&api.cfg.sound_mode);
+                let cur = if sound_filter(cur).is_some() { cur } else { "off" };
+                ipc.cmd(json!(["script-message-to", "couchfin", "set-sound", cur, Value::Array(modes).to_string()]))
+                    .await;
                 if !p.segments.is_empty() {
                     let segs = serde_json::to_string(&p.segments).unwrap_or_default();
                     ipc.cmd(json!(["script-message-to", "couchfin", "set-segments", segs])).await;
@@ -697,7 +750,15 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
         eprintln!("[player] the server is slow to note the stop; carrying on");
     }
     let (sub_pick, top_pick) = (sub.pick, if p.second_sub { top.pick } else { None });
-    Ok(Outcome { ended: ended && !next_requested, next_requested, sub_style, sub_pick, top_pick, autoplay_cancelled })
+    Ok(Outcome {
+        ended: ended && !next_requested,
+        next_requested,
+        sub_style,
+        sound_mode,
+        sub_pick,
+        top_pick,
+        autoplay_cancelled,
+    })
 }
 
 /// Writes seek preview picture `n` as raw BGRA (what mpv's overlay-add reads) and returns the
@@ -941,10 +1002,41 @@ mod tests {
     }
 
     #[test]
+    fn sound_modes_put_a_named_filter_on_the_audio() {
+        let dir = scratch("sound");
+        let af = |mode: &str| {
+            let a = mpv_args(&playback("h264", 1080), 0.0, &dir, &PlayerKeys::default(), (1.0, 100), mode).unwrap();
+            a.into_iter().filter(|x| x.starts_with("--af=")).collect::<Vec<_>>()
+        };
+        assert!(af("off").is_empty(), "Off leaves the sound alone");
+        assert!(af("bogus").is_empty(), "an unknown mode (an older or newer config) is Off");
+        let night = af("night");
+        assert_eq!(night.len(), 1);
+        // labelled, so the control bar can swap it while the video plays
+        assert!(night[0].starts_with("--af=@cfsound:lavfi=["), "{night:?}");
+        assert!(night[0].contains("dynaudnorm"), "{night:?}");
+        let voice = af("voice");
+        assert!(voice[0].contains("clev="), "lifts the centre (dialogue) channel: {voice:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn every_sound_mode_has_a_label_and_off_comes_first() {
+        assert_eq!(SOUND_MODES[0].0, "off");
+        assert!(SOUND_MODES[0].2.is_empty());
+        for m in &SOUND_MODES[1..] {
+            assert!(!m.1.is_empty() && !m.2.is_empty(), "{}", m.0);
+            assert_eq!(sound_filter(m.0), Some(m.2));
+        }
+        assert_eq!(sound_label("voice"), "Clear voices");
+        assert_eq!(sound_label("nope"), "Off");
+    }
+
+    #[test]
     fn mpv_keeps_its_warnings_in_the_log() {
         // a video that stops on its own must leave a reason behind
         let dir = scratch("args");
-        let a = mpv_args(&playback("h264", 1080), 0.0, &dir, &PlayerKeys::default(), (1.0, 100)).unwrap();
+        let a = mpv_args(&playback("h264", 1080), 0.0, &dir, &PlayerKeys::default(), (1.0, 100), "off").unwrap();
         assert!(!a.iter().any(|x| x == "--really-quiet"), "{a:?}");
         assert!(a.iter().any(|x| x == "--msg-level=all=warn"), "{a:?}");
         let _ = std::fs::remove_dir_all(&dir);

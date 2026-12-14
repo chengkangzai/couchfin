@@ -44,6 +44,10 @@ pub struct Config {
     /// Interface sound volume, 0.0–1.0.
     #[serde(default = "default_sound_volume", rename = "soundVolume")]
     pub sound_volume: f32,
+    /// How videos sound (Settings → Sound, or the control bar): "off", "night" (even volume:
+    /// quiet speech up, loud bangs down) or "voice" (dialogue lifted over music and effects).
+    #[serde(default = "off", rename = "soundMode")]
+    pub sound_mode: String,
     /// What each remote button does during playback.
     #[serde(default, rename = "playerKeys")]
     pub player_keys: PlayerKeys,
@@ -108,6 +112,9 @@ fn one() -> f32 {
     1.0
 }
 
+fn off() -> String {
+    "off".into()
+}
 fn ten() -> u32 {
     10
 }

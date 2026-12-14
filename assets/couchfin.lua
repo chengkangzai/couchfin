@@ -9,11 +9,13 @@
 --   couchfin-no-autoplay                Cancel on the Up next card: no autoplay this time
 --   couchfin-thumb <n>                  wants seek preview picture n
 --   couchfin-sub-style <scale> <pos>    subtitle size and height were changed
+--   couchfin-sound-mode <id>            the Sound button switched the video's sound mode
 -- and tells it things with `script-message-to couchfin`:
 --   set-next <label>                    the next episode
 --   set-upnext <on> <autoplay> <secs>   the Up next card during the credits (1/0, 1/0, s)
 --   set-segments <json>                 [{kind, start, end}] parts that can be skipped
 --   set-trickplay <json>                {count, interval}: seek preview pictures exist
+--   set-sound <id> <json>               the sound mode now, and every [{id, label, filter}]
 --   thumb <n> <file> <w> <h>            preview picture n is ready (raw BGRA)
 
 local mp = require "mp"
@@ -42,6 +44,8 @@ local scrub_presses = 0   -- presses in a row, so holding Left/Right speeds up
 local last_scrub = 0
 local sub_row = 1
 local dual = false        -- Settings → Playback → Second subtitle
+local sound_modes = {}    -- [{id, label, filter}] from Couchfin; the first is Off
+local sound_now = 1       -- index into sound_modes
 local pick = { list = {}, row = 1, col = 1, first = 1 } -- the picker: "no" then track ids
 local trick = nil         -- {count, interval}
 local want_thumb = nil    -- the preview picture the cursor wants
@@ -95,6 +99,10 @@ local function buttons()
         { id = "substyle", label = "Subtitle size & timing", icon = "substyle" },
         { id = "audio", label = "Audio", icon = "audio" },
     }
+    if #sound_modes > 1 then
+        b[#b + 1] = { id = "sound", label = "Sound: " .. sound_modes[sound_now].label, icon = "sound",
+                      on = sound_now > 1 }
+    end
     if next_label then b[#b + 1] = { id = "next", label = "Next episode", icon = "next" } end
     b[#b + 1] = { id = "stop", label = "Stop", icon = "stop" }
     return b
@@ -165,6 +173,15 @@ function ICONS.audio(a, x, y, r, c, _)
     for _, b in ipairs(bars) do
         local bx, h = x + b[1] * r, b[2] * r
         poly(a, c, { bx, y - h, bx + 0.13 * r, y - h, bx + 0.13 * r, y + h, bx, y + h })
+    end
+end
+
+function ICONS.sound(a, x, y, r, c, _)
+    -- a waveform whose peaks are evened out; a dot underneath while a mode is on
+    local hs = { 0.3, 0.55, 0.42, 0.55, 0.3 }
+    for i, h in ipairs(hs) do
+        local bx = x + (i - 3) * 0.3 * r - 0.07 * r
+        poly(a, c, { bx, y - h * r, bx + 0.14 * r, y - h * r, bx + 0.14 * r, y + h * r, bx, y + h * r })
     end
 end
 
@@ -317,6 +334,7 @@ local function render()
         if not on_line then
             box(a, x, cy - d / 2, x + d, cy + d / 2, d / 2, focused and ACCENT or "FFFFFF", focused and "00" or "D0")
             ICONS[b.icon](a, cx, cy, d * 0.34, focused and "FFFFFF" or TEXT, bg)
+            if b.on then box(a, cx - 6, cy + d / 2 - 16, cx + 6, cy + d / 2 - 4, 6, focused and "FFFFFF" or ACCENT, "00") end
             if focused then text(a, cx, cy + d / 2 + 30, 5, 28, TEXT, b.label, true) end
         end
         x = x + d
@@ -742,6 +760,13 @@ local function press()
         close(true)
         mp.command("script-binding select/select-aid")
         return
+    elseif id == "sound" then
+        -- next mode: swap the labelled filter in place (the video keeps playing)
+        sound_now = sound_now % #sound_modes + 1
+        local m = sound_modes[sound_now]
+        mp.commandv("af", "remove", "@cfsound")
+        if m.filter ~= "" then mp.commandv("af", "add", "@cfsound:" .. m.filter) end
+        mp.commandv("script-message", "couchfin-sound-mode", m.id)
     elseif id == "next" then
         close(true)
         mp.commandv("script-message", "couchfin-next")
@@ -843,6 +868,16 @@ open = function()
 end
 
 mp.add_key_binding(nil, "subtitles", function() subtitles_menu() end)
+
+mp.register_script_message("set-sound", function(cur, json)
+    local list = require("mp.utils").parse_json(json or "")
+    if type(list) ~= "table" then return end
+    sound_modes, sound_now = list, 1
+    for i, m in ipairs(list) do
+        if m.id == cur then sound_now = i end
+    end
+    render()
+end)
 
 mp.register_script_message("set-dual", function(on)
     dual = (on == "1")

@@ -48,6 +48,10 @@ pub struct Config {
     /// quiet speech up, loud bangs down) or "voice" (dialogue lifted over music and effects).
     #[serde(default = "off", rename = "soundMode")]
     pub sound_mode: String,
+    /// Extra loudness for videos in dB, 0 (off) to +20, like Kodi's volume amplification
+    /// (Settings → Sound, or the control bar). A limiter keeps loud scenes from clipping.
+    #[serde(default, rename = "soundBoost")]
+    pub sound_boost: i32,
     /// What each remote button does during playback.
     #[serde(default, rename = "playerKeys")]
     pub player_keys: PlayerKeys,

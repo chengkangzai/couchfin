@@ -27,6 +27,10 @@ sign-in itself; you only edit the file to change track preferences:
   // "voice" (dialogue lifted over music and effects). Settings → Sound → Video sound, or the
   // control bar's Sound button while watching (that choice is kept for the next video).
   "soundMode": "off",
+  // Extra loudness for videos in dB, 0 (off) to 20, like Kodi's volume amplification; a
+  // limiter keeps loud scenes from crackling. Settings → Sound → Volume boost, or the
+  // control bar's Sound panel in 1 dB steps (kept for the next video).
+  "soundBoost": 0,
   // Optional "Apps" row on the home screen, for kiosk setups. Each command runs with sh -c.
   // "icon" is a PNG, JPEG or SVG file, or an installed icon name. Without it, Couchfin looks
   // for ~/.config/couchfin/icons/<name>.svg/.png, then the system icon named after the app

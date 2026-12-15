@@ -536,6 +536,7 @@ enum SettingId {
     Sounds,
     Volume,
     SoundMode,
+    Boost,
     SignOut,
     Info,
     RemoteSetup,
@@ -1733,12 +1734,6 @@ impl App {
                         "Learning buttons needs the couchfin-remote helper running on this device (see the README)."
                     },
                 ),
-                (
-                    SettingId::RemoteReset,
-                    "Forget learned buttons",
-                    String::new(),
-                    "Press OK to put every remote back the way it came.",
-                ),
                 (SettingId::Key(0), "Up during a video", player::action_label(&k.up).into(), key_desc),
                 (SettingId::Key(1), "Down during a video", player::action_label(&k.down).into(), key_desc),
                 (SettingId::Key(2), "Left during a video", player::action_label(&k.left).into(), key_desc),
@@ -1749,6 +1744,12 @@ impl App {
                     player::action_label(&k.ok).into(),
                     "\"Show controls\" opens a bar with play/pause, seek, subtitles, audio and next episode.",
                 ),
+                (
+                    SettingId::RemoteReset,
+                    "Forget learned buttons",
+                    if self.remote_map.is_empty() { "Nothing learned".into() } else { String::new() },
+                    "Puts every remote back the way it came: every button learned in Set up remote is forgotten. Asks before it does.",
+                ),
             ],
             2 => vec![
                 (
@@ -1756,6 +1757,12 @@ impl App {
                     "Video sound",
                     player::sound_label(&c.sound_mode).into(),
                     "Night mode evens out the volume: quiet speech comes up, explosions and music come down. Clear voices lifts the dialogue over music and effects. Also on the control bar while watching.",
+                ),
+                (
+                    SettingId::Boost,
+                    "Volume boost",
+                    player::boost_label(c.sound_boost),
+                    "Makes videos louder, like Kodi's volume amplification, for quiet speakers or quietly mixed videos. Loud scenes are kept from crackling. Also under the control bar's Sound button, in 1 dB steps.",
                 ),
                 (SettingId::Sounds, "Interface sounds", on(c.sounds), "Soft clicks when you move, select and go back."),
                 (SettingId::Volume, "Sound volume", vol.into(), "How loud the interface sounds are."),
@@ -1855,9 +1862,13 @@ impl App {
                 let (id, d) = rows.get(focus).map_or((None, ""), |r| (Some(r.0), r.3));
                 let how = match id {
                     Some(SettingId::Sounds) => "  OK switches it on or off.",
-                    Some(SettingId::Key(_) | SettingId::Size | SettingId::Volume | SettingId::SoundMode) => {
-                        "  Press OK to change."
-                    }
+                    Some(
+                        SettingId::Key(_)
+                        | SettingId::Size
+                        | SettingId::Volume
+                        | SettingId::SoundMode
+                        | SettingId::Boost,
+                    ) => "  Press OK to change.",
                     _ => "",
                 };
                 format!("{d}{how}")
@@ -1866,7 +1877,15 @@ impl App {
         self.ui.set_settings_desc(desc.into());
         self.ui.set_settings(ModelRc::from(Rc::new(VecModel::from(
             rows.iter()
-                .map(|(id, l, v, _)| SettingRow {
+                .scan(0, |shift, (id, l, v, _)| {
+                    // a heading of its own above a row that undoes things, pushing it down
+                    let heading = if *id == SettingId::RemoteReset { "Reset" } else { "" };
+                    *shift += i32::from(!heading.is_empty());
+                    Some((*shift, heading, id, l, v))
+                })
+                .map(|(shift, heading, id, l, v)| SettingRow {
+                    heading: heading.into(),
+                    shift,
                     label: (*l).into(),
                     value: v.clone().into(),
                     kind: match id {
@@ -1875,10 +1894,8 @@ impl App {
                         | SettingId::UpNext
                         | SettingId::Autoplay
                         | SettingId::SecondSub => "toggle",
-                        SettingId::SignOut
-                        | SettingId::RemoteSetup
-                        | SettingId::RemoteReset
-                        | SettingId::SaverPreview => "action",
+                        SettingId::RemoteReset => "danger",
+                        SettingId::SignOut | SettingId::RemoteSetup | SettingId::SaverPreview => "action",
                         SettingId::Info => "info",
                         _ => "choice",
                     }
@@ -1939,6 +1956,17 @@ impl App {
                 SAVER_MINS.iter().map(|m| m.0.to_string()).collect(),
                 SAVER_MINS.iter().position(|m| m.1 == c.screensaver_min).unwrap_or(0),
             ),
+            SettingId::RemoteReset => {
+                let n = self.remote_map.len();
+                (vec!["Keep them".into(), format!("Forget {n} learned button{}", if n == 1 { "" } else { "s" })], 0)
+            }
+            SettingId::Boost => {
+                let steps: Vec<i32> = (0..=player::BOOST_MAX).step_by(2).collect();
+                (
+                    steps.iter().map(|d| player::boost_label(*d)).collect(),
+                    steps.iter().enumerate().min_by_key(|(_, d)| (*d - c.sound_boost).abs()).map_or(0, |x| x.0),
+                )
+            }
             SettingId::SoundMode => (
                 player::SOUND_MODES.iter().map(|m| m.1.to_string()).collect(),
                 player::SOUND_MODES.iter().position(|m| m.0 == c.sound_mode).unwrap_or(0),
@@ -2583,6 +2611,14 @@ impl App {
                     }
                     return true;
                 }
+                "ok" if id == SettingId::RemoteReset => {
+                    self.page = Page::Settings { cat, focus, pane: 1 };
+                    if self.settings_pick == 1 {
+                        self.reset_remote();
+                    }
+                    self.render_settings();
+                    return true;
+                }
                 "ok" => {
                     self.set_option(id, self.settings_pick);
                     self.page = Page::Settings { cat, focus, pane: 1 };
@@ -2646,8 +2682,13 @@ impl App {
                     return true;
                 }
                 SettingId::RemoteReset => {
-                    self.reset_remote();
-                    return true;
+                    if self.remote_map.is_empty() {
+                        self.status("No buttons have been learned");
+                        return true;
+                    }
+                    // a question first, with "Keep them" highlighted
+                    self.settings_pick = 0;
+                    self.page = Page::Settings { cat, focus, pane: 2 };
                 }
                 SettingId::SaverPreview => {
                     self.saver_preview = true;
@@ -2682,6 +2723,7 @@ impl App {
             }
             SettingId::Volume => cfg.sound_volume = VOLUMES[i.min(VOLUMES.len() - 1)].1,
             SettingId::Size => cfg.ui_scale = SIZES[i.min(SIZES.len() - 1)].1,
+            SettingId::Boost => cfg.sound_boost = (i as i32 * 2).clamp(0, player::BOOST_MAX),
             SettingId::SoundMode => cfg.sound_mode = player::SOUND_MODES[i.min(player::SOUND_MODES.len() - 1)].0.into(),
             SettingId::Conversion => cfg.server_conversion = CONVERSIONS[i.min(CONVERSIONS.len() - 1)].0.into(),
             SettingId::Screensaver => cfg.screensaver_min = SAVER_MINS[i.min(SAVER_MINS.len() - 1)].1,
@@ -3795,6 +3837,10 @@ impl App {
             self.api.cfg.sound_mode = mode;
             self.save_cfg();
         }
+        if let Some(db) = out.sound_boost {
+            self.api.cfg.sound_boost = db;
+            self.save_cfg();
+        }
         self.refresh_current();
         match next {
             Some(n) if out.next_requested => self.play(n, false),
@@ -4794,6 +4840,56 @@ mod tests {
     }
 
     #[test]
+    fn volume_boost_is_a_sound_setting_in_db() {
+        let mut a = app(cfg(false));
+        let row = |a: &App| a.settings_rows(2).into_iter().find(|r| r.0 == SettingId::Boost).map(|r| r.2);
+        assert_eq!(row(&a).as_deref(), Some("Off"));
+        let (labels, cur) = a.setting_options(SettingId::Boost).unwrap();
+        assert_eq!(labels.first().map(String::as_str), Some("Off"));
+        assert_eq!(labels.last().map(String::as_str), Some("+20 dB"));
+        assert_eq!(cur, 0);
+        a.set_option(SettingId::Boost, 3);
+        assert_eq!(a.api.cfg.sound_boost, 6);
+        assert_eq!(row(&a).as_deref(), Some("+6 dB"));
+        a.api.cfg.sound_boost = 5; // set to an odd step from the control bar
+        assert_eq!(row(&a).as_deref(), Some("+5 dB"), "shown as it is");
+    }
+
+    #[test]
+    fn forgetting_learned_buttons_sits_apart_and_asks_first() {
+        let mut a = app(cfg(false));
+        a.remote_map =
+            vec![remote::Button { device: "remote".into(), from: "KEY_SELECT".into(), to: "KEY_ENTER".into() }];
+        let rows = a.settings_rows(1);
+        let last = rows.len() - 1;
+        assert!(rows[last].0 == SettingId::RemoteReset, "last, away from the everyday rows");
+        a.page = Page::Settings { cat: 1, focus: last, pane: 1 };
+        a.render_settings();
+        let shown = a.ui.get_settings().row_data(last).unwrap();
+        assert_eq!(shown.kind, "danger");
+        assert_eq!(shown.heading, "Reset", "under a heading of its own");
+        assert!(a.ui.get_settings().row_data(0).unwrap().heading.is_empty());
+        a.key("ok");
+        assert!(matches!(a.page, Page::Settings { pane: 2, .. }), "OK asks first");
+        let (opts, cur) = a.setting_options(SettingId::RemoteReset).unwrap();
+        assert_eq!(opts, ["Keep them", "Forget 1 learned button"]);
+        assert_eq!(cur, 0, "Keep them is the one already highlighted");
+        a.key("ok"); // Keep them
+        assert_eq!(a.remote_map.len(), 1, "nothing forgotten");
+        assert!(matches!(a.page, Page::Settings { cat: 1, pane: 1, .. }));
+    }
+
+    #[test]
+    fn with_nothing_learned_there_is_nothing_to_forget() {
+        let mut a = app(cfg(false));
+        let last = a.settings_rows(1).len() - 1;
+        a.page = Page::Settings { cat: 1, focus: last, pane: 1 };
+        a.render_settings();
+        a.key("ok");
+        assert!(matches!(a.page, Page::Settings { pane: 1, .. }), "no question to answer");
+    }
+
+    #[test]
     fn screensaver_style_is_a_display_setting() {
         let a = app(cfg(false));
         let ids: Vec<_> = a.settings_rows(3).iter().map(|r| r.0).collect();
@@ -4848,9 +4944,9 @@ mod tests {
         a.click("setcat", 2, 0); // Sound
         assert!(matches!(a.page, Page::Settings { cat: 2, pane: 0, .. }));
         let before = a.api.cfg.sounds;
-        a.click("setrow", 1, 0); // Interface sounds: a switch (under Video sound)
+        a.click("setrow", 2, 0); // Interface sounds: a switch (under Video sound and Volume boost)
         assert_eq!(a.api.cfg.sounds, !before);
-        assert!(matches!(a.page, Page::Settings { cat: 2, focus: 1, pane: 1 }));
+        assert!(matches!(a.page, Page::Settings { cat: 2, focus: 2, pane: 1 }));
         a.click("nothing-here", 0, 0);
         assert!(matches!(a.page, Page::Settings { cat: 2, .. }), "an unknown target does nothing");
     }

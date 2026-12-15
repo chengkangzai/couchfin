@@ -9,13 +9,16 @@
 --   couchfin-no-autoplay                Cancel on the Up next card: no autoplay this time
 --   couchfin-thumb <n>                  wants seek preview picture n
 --   couchfin-sub-style <scale> <pos>    subtitle size and height were changed
---   couchfin-sound-mode <id>            the Sound button switched the video's sound mode
+--   couchfin-sound-mode <id>            the Sound panel switched the video's sound mode
+--   couchfin-sound-boost <db>           the Sound panel changed the volume boost
 -- and tells it things with `script-message-to couchfin`:
 --   set-next <label>                    the next episode
 --   set-upnext <on> <autoplay> <secs>   the Up next card during the credits (1/0, 1/0, s)
 --   set-segments <json>                 [{kind, start, end}] parts that can be skipped
 --   set-trickplay <json>                {count, interval}: seek preview pictures exist
---   set-sound <id> <json>               the sound mode now, and every [{id, label, filter}]
+--   set-sound <id> <json> <db> <max> <boost filter>
+--                                       the sound mode now, every [{id, label, filter}], the
+--                                       volume boost now and its most, and its filter ({db})
 --   thumb <n> <file> <w> <h>            preview picture n is ready (raw BGRA)
 
 local mp = require "mp"
@@ -36,7 +39,8 @@ local is_open = false
 local focus = 2
 local next_label = nil
 local refresh_timer, hide_timer
--- "buttons", "timeline" (scrubbing), "subs" (subtitle size & timing panel) or "pick"
+-- "buttons", "timeline" (scrubbing), "subs" (subtitle size & timing panel), "sound"
+-- (sound mode & volume boost panel) or "pick"
 -- (the subtitle picker with Bottom and Top columns, when the second subtitle is on)
 local zone = "buttons"
 local scrub = 0           -- where the timeline cursor is (seconds)
@@ -46,6 +50,8 @@ local sub_row = 1
 local dual = false        -- Settings → Playback → Second subtitle
 local sound_modes = {}    -- [{id, label, filter}] from Couchfin; the first is Off
 local sound_now = 1       -- index into sound_modes
+local boost, boost_max, boost_filter = 0, 20, nil -- volume boost (dB) and its mpv filter
+local sound_row = 1
 local pick = { list = {}, row = 1, col = 1, first = 1 } -- the picker: "no" then track ids
 local trick = nil         -- {count, interval}
 local want_thumb = nil    -- the preview picture the cursor wants
@@ -100,8 +106,8 @@ local function buttons()
         { id = "audio", label = "Audio", icon = "audio" },
     }
     if #sound_modes > 1 then
-        b[#b + 1] = { id = "sound", label = "Sound: " .. sound_modes[sound_now].label, icon = "sound",
-                      on = sound_now > 1 }
+        b[#b + 1] = { id = "sound", label = "Sound & volume boost", icon = "sound",
+                      on = sound_now > 1 or boost > 0 }
     end
     if next_label then b[#b + 1] = { id = "next", label = "Next episode", icon = "next" } end
     b[#b + 1] = { id = "stop", label = "Stop", icon = "stop" }
@@ -232,6 +238,15 @@ local function request_thumb()
 end
 
 -- ---------------------------------------------------------------- drawing
+local SOUND_ROWS = {
+    { id = "mode", label = "Sound" },
+    { id = "boost", label = "Volume boost" },
+}
+local function sound_value(id)
+    if id == "mode" then return sound_modes[sound_now].label end
+    return boost > 0 and string.format("+%d dB", boost) or "Off"
+end
+
 local SUB_ROWS = {
     { id = "size", label = "Size" },
     { id = "pos", label = "Height" },
@@ -355,6 +370,23 @@ local function render()
                 "◀  " .. sub_value(r.id) .. "  ▶", sel)
         end
         text(a, px0 + pw / 2, py0 + 90 + #SUB_ROWS * rh + 34, 5, 24, DIM, "▲ ▼ choose    ◀ ▶ change    OK done", false)
+    end
+
+    -- sound mode & volume boost panel, above the bar on the right
+    if zone == "sound" then
+        local px0, py0, pw = W - 96 - 680, 240, 680
+        local rh = 92
+        box(a, px0, py0, px0 + pw, py0 + 90 + #SOUND_ROWS * rh, 22, "221B16", "08")
+        text(a, px0 + 36, py0 + 48, 4, 34, TEXT, "Sound", true)
+        for i, r in ipairs(SOUND_ROWS) do
+            local ry = py0 + 90 + (i - 1) * rh
+            local sel = (i == sound_row)
+            box(a, px0 + 18, ry, px0 + pw - 18, ry + rh - 12, 14, sel and ACCENT or "FFFFFF", sel and "00" or "E8")
+            text(a, px0 + 46, ry + (rh - 12) / 2, 4, 32, sel and "FFFFFF" or TEXT, r.label, sel)
+            text(a, px0 + pw - 46, ry + (rh - 12) / 2, 6, 32, sel and "FFFFFF" or TEXT,
+                "◀  " .. sound_value(r.id) .. "  ▶", sel)
+        end
+        text(a, px0 + pw / 2, py0 + 90 + #SOUND_ROWS * rh + 34, 5, 24, DIM, "▲ ▼ choose    ◀ ▶ change    OK done", false)
     end
 
     -- the subtitle picker: every track, with a Bottom and a Top column
@@ -653,6 +685,30 @@ local function change_sub(dir)
     render()
 end
 
+-- ◀ ▶ in the Sound panel: the labelled filters are swapped in place (the video keeps playing).
+-- The mode's filter always goes first (af pre) and the boost last, or Night mode would level
+-- the boost away.
+local function change_sound(dir)
+    if SOUND_ROWS[sound_row].id == "mode" then
+        sound_now = (sound_now - 1 + dir) % #sound_modes + 1
+        local m = sound_modes[sound_now]
+        mp.commandv("af", "remove", "@cfsound")
+        if m.filter ~= "" then mp.commandv("af", "pre", "@cfsound:" .. m.filter) end
+        mp.commandv("script-message", "couchfin-sound-mode", m.id)
+    else
+        local v = math.min(math.max(boost + dir, 0), boost_max)
+        if v == boost then return end
+        boost = v
+        mp.commandv("af", "remove", "@cfboost")
+        if boost > 0 and boost_filter then
+            mp.commandv("af", "add", "@cfboost:" .. boost_filter:gsub("{db}", tostring(boost)))
+        end
+        mp.commandv("script-message", "couchfin-sound-boost", tostring(boost))
+    end
+    sound("move")
+    render()
+end
+
 local function to_zone(z)
     if z == zone then return end
     zone = z
@@ -732,7 +788,7 @@ local function press()
         mp.commandv("seek", tostring(scrub), "absolute")
         to_zone("buttons")
         return
-    elseif zone == "subs" then
+    elseif zone == "subs" or zone == "sound" then
         sound("select")
         to_zone("buttons")
         return
@@ -761,12 +817,9 @@ local function press()
         mp.command("script-binding select/select-aid")
         return
     elseif id == "sound" then
-        -- next mode: swap the labelled filter in place (the video keeps playing)
-        sound_now = sound_now % #sound_modes + 1
-        local m = sound_modes[sound_now]
-        mp.commandv("af", "remove", "@cfsound")
-        if m.filter ~= "" then mp.commandv("af", "add", "@cfsound:" .. m.filter) end
-        mp.commandv("script-message", "couchfin-sound-mode", m.id)
+        sound_row = 1
+        to_zone("sound")
+        return
     elseif id == "next" then
         close(true)
         mp.commandv("script-message", "couchfin-next")
@@ -792,12 +845,14 @@ end
 local KEYS = {
     LEFT = function()
         if zone == "timeline" then scrub_by(-1) elseif zone == "subs" then change_sub(-1)
+        elseif zone == "sound" then change_sound(-1)
         elseif zone == "pick" then
             if pick.col ~= 1 then pick.col = 1; sound("move"); render() end
         else move(-1) end
     end,
     RIGHT = function()
         if zone == "timeline" then scrub_by(1) elseif zone == "subs" then change_sub(1)
+        elseif zone == "sound" then change_sound(1)
         elseif zone == "pick" then
             if pick.col ~= 2 then pick.col = 2; sound("move"); render() end
         else move(1) end
@@ -814,6 +869,10 @@ local KEYS = {
             sub_row = sub_row - 1
             sound("move")
             render()
+        elseif zone == "sound" and sound_row > 1 then
+            sound_row = sound_row - 1
+            sound("move")
+            render()
         end
     end,
     DOWN = function()
@@ -824,6 +883,12 @@ local KEYS = {
         elseif zone == "subs" then
             if sub_row < #SUB_ROWS then
                 sub_row = sub_row + 1
+                sound("move")
+                render()
+            end
+        elseif zone == "sound" then
+            if sound_row < #SOUND_ROWS then
+                sound_row = sound_row + 1
                 sound("move")
                 render()
             end
@@ -869,10 +934,11 @@ end
 
 mp.add_key_binding(nil, "subtitles", function() subtitles_menu() end)
 
-mp.register_script_message("set-sound", function(cur, json)
+mp.register_script_message("set-sound", function(cur, json, db, most, filter)
     local list = require("mp.utils").parse_json(json or "")
     if type(list) ~= "table" then return end
     sound_modes, sound_now = list, 1
+    boost, boost_max, boost_filter = tonumber(db) or 0, tonumber(most) or 20, filter
     for i, m in ipairs(list) do
         if m.id == cur then sound_now = i end
     end

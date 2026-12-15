@@ -178,6 +178,32 @@ pub fn sound_label(mode: &str) -> &'static str {
     SOUND_MODES.iter().find(|m| m.0 == mode).map_or(SOUND_MODES[0].1, |m| m.1)
 }
 
+/// The loudest volume boost, in dB.
+pub const BOOST_MAX: i32 = 20;
+/// The volume boost filter; `{db}` is the gain. The limiter (no auto-levelling) catches peaks
+/// just under full scale, so a big boost makes loud scenes no louder, only quiet ones.
+const BOOST_FILTER: &str = "lavfi=[volume={db}dB,alimiter=limit=0.95:level=disabled:attack=5:release=50]";
+/// mpv's label for the boost filter. It always runs after the sound mode's (the control bar
+/// puts the mode in front with `af pre`), or Night mode would level the boost away.
+const BOOST_LABEL: &str = "cfboost";
+
+pub fn boost_label(db: i32) -> String {
+    if db <= 0 { "Off".into() } else { format!("+{db} dB") }
+}
+
+/// mpv's audio filter list for a sound mode and a boost; None when both are off.
+fn sound_af(mode: &str, boost: i32) -> Option<String> {
+    let mut list = vec![];
+    if let Some(f) = sound_filter(mode) {
+        list.push(format!("@{SOUND_LABEL}:{f}"));
+    }
+    if boost > 0 {
+        let db = boost.min(BOOST_MAX).to_string();
+        list.push(format!("@{BOOST_LABEL}:{}", BOOST_FILTER.replace("{db}", &db)));
+    }
+    (!list.is_empty()).then(|| list.join(","))
+}
+
 #[derive(Default)]
 pub struct Outcome {
     pub ended: bool,
@@ -187,6 +213,8 @@ pub struct Outcome {
     pub sub_style: Option<(f32, i32)>,
     /// The sound mode chosen in the control bar, to keep for the next video.
     pub sound_mode: Option<String>,
+    /// The volume boost (dB) chosen in the control bar.
+    pub sound_boost: Option<i32>,
     /// The subtitle the viewer switched to while watching, if they did.
     pub sub_pick: Option<SubPick>,
     /// The same for the second (top) subtitle.
@@ -377,7 +405,7 @@ fn mpv_args(
     dir: &std::path::Path,
     keys: &PlayerKeys,
     sub_style: (f32, i32),
-    sound_mode: &str,
+    sound: (&str, i32),
 ) -> Result<Vec<String>> {
     let mut a: Vec<String> = vec![
         "--fullscreen".into(),
@@ -417,8 +445,8 @@ fn mpv_args(
         // styled (ASS) subtitles only follow size and height with this; their other styling stays
         a.push("--sub-ass-override=scale".into());
     }
-    if let Some(f) = sound_filter(sound_mode) {
-        a.push(format!("--af=@{SOUND_LABEL}:{f}"));
+    if let Some(af) = sound_af(sound.0, sound.1) {
+        a.push(format!("--af={af}"));
     }
     if p.web {
         // H.264 up to 1080p: decoded in hardware on the Pi, and on nearly anything else
@@ -492,7 +520,7 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
             &dir,
             &api.cfg.player_keys,
             (api.cfg.sub_scale, api.cfg.sub_pos),
-            &api.cfg.sound_mode,
+            (&api.cfg.sound_mode, api.cfg.sound_boost),
         )?)
         .stdin(std::process::Stdio::null())
         .stdout(log.try_clone()?)
@@ -518,6 +546,7 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
     let mut next_requested = false;
     let mut sub_style = None;
     let mut sound_mode = None;
+    let mut sound_boost = None;
     let mut sub = PickWatch::default();
     let mut top = PickWatch::default();
     let mut autoplay_cancelled = false;
@@ -625,6 +654,11 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
                     ["couchfin-sound-mode", mode] if SOUND_MODES.iter().any(|m| m.0 == *mode) => {
                         sound_mode = Some(mode.to_string());
                     }
+                    ["couchfin-sound-boost", db] => {
+                        if let Ok(db) = db.parse::<i32>() {
+                            sound_boost = Some(db.clamp(0, BOOST_MAX));
+                        }
+                    }
                     ["couchfin-sub-style", scale, pos] => {
                         if let (Ok(sc), Ok(ps)) = (scale.parse::<f32>(), pos.parse::<i32>()) {
                             sub_style = Some((sc, ps));
@@ -659,8 +693,17 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
                     SOUND_MODES.iter().map(|m| json!({ "id": m.0, "label": m.1, "filter": m.2 })).collect();
                 let cur = sound_mode.as_deref().unwrap_or(&api.cfg.sound_mode);
                 let cur = if sound_filter(cur).is_some() { cur } else { "off" };
-                ipc.cmd(json!(["script-message-to", "couchfin", "set-sound", cur, Value::Array(modes).to_string()]))
-                    .await;
+                ipc.cmd(json!([
+                    "script-message-to",
+                    "couchfin",
+                    "set-sound",
+                    cur,
+                    Value::Array(modes).to_string(),
+                    sound_boost.unwrap_or(api.cfg.sound_boost).clamp(0, BOOST_MAX).to_string(),
+                    BOOST_MAX.to_string(),
+                    BOOST_FILTER
+                ]))
+                .await;
                 if !p.segments.is_empty() {
                     let segs = serde_json::to_string(&p.segments).unwrap_or_default();
                     ipc.cmd(json!(["script-message-to", "couchfin", "set-segments", segs])).await;
@@ -755,6 +798,7 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
         next_requested,
         sub_style,
         sound_mode,
+        sound_boost,
         sub_pick,
         top_pick,
         autoplay_cancelled,
@@ -1005,7 +1049,8 @@ mod tests {
     fn sound_modes_put_a_named_filter_on_the_audio() {
         let dir = scratch("sound");
         let af = |mode: &str| {
-            let a = mpv_args(&playback("h264", 1080), 0.0, &dir, &PlayerKeys::default(), (1.0, 100), mode).unwrap();
+            let a =
+                mpv_args(&playback("h264", 1080), 0.0, &dir, &PlayerKeys::default(), (1.0, 100), (mode, 0)).unwrap();
             a.into_iter().filter(|x| x.starts_with("--af=")).collect::<Vec<_>>()
         };
         assert!(af("off").is_empty(), "Off leaves the sound alone");
@@ -1018,6 +1063,34 @@ mod tests {
         let voice = af("voice");
         assert!(voice[0].contains("clev="), "lifts the centre (dialogue) channel: {voice:?}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_volume_boost_comes_after_the_mode_and_is_limited() {
+        let dir = scratch("boost");
+        let af = |mode: &str, db: i32| {
+            let a =
+                mpv_args(&playback("h264", 1080), 0.0, &dir, &PlayerKeys::default(), (1.0, 100), (mode, db)).unwrap();
+            a.into_iter().filter(|x| x.starts_with("--af")).collect::<Vec<_>>()
+        };
+        assert!(af("off", 0).is_empty());
+        let only = af("off", 6);
+        assert_eq!(only.len(), 1, "one --af: a second one would replace the first: {only:?}");
+        assert!(only[0].starts_with("--af=@cfboost:lavfi=[volume=6dB,alimiter="), "{only:?}");
+        let both = af("night", 6);
+        assert_eq!(both.len(), 1);
+        // the boost after the leveller, or the leveller would take it straight back out
+        let (m, b) = (both[0].find("@cfsound").unwrap(), both[0].find("@cfboost").unwrap());
+        assert!(m < b, "{both:?}");
+        assert!(af("off", 99)[0].contains("volume=20dB"), "capped at +20 dB");
+        assert!(af("off", -5).is_empty(), "no cut: the volume keys are for that");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn boost_labels_read_like_kodi() {
+        assert_eq!(boost_label(0), "Off");
+        assert_eq!(boost_label(7), "+7 dB");
     }
 
     #[test]
@@ -1036,7 +1109,7 @@ mod tests {
     fn mpv_keeps_its_warnings_in_the_log() {
         // a video that stops on its own must leave a reason behind
         let dir = scratch("args");
-        let a = mpv_args(&playback("h264", 1080), 0.0, &dir, &PlayerKeys::default(), (1.0, 100), "off").unwrap();
+        let a = mpv_args(&playback("h264", 1080), 0.0, &dir, &PlayerKeys::default(), (1.0, 100), ("off", 0)).unwrap();
         assert!(!a.iter().any(|x| x == "--really-quiet"), "{a:?}");
         assert!(a.iter().any(|x| x == "--msg-level=all=warn"), "{a:?}");
         let _ = std::fs::remove_dir_all(&dir);

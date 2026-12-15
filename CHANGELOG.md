@@ -15,6 +15,17 @@ All notable changes are listed here. The format follows
   once without stopping the video, and the choice is kept for the next one. Light enough for
   a Raspberry Pi 4 (mpv audio filters: `dynaudnorm`, plus a dialogue-first downmix and
   presence lift for Clear voices)
+- **Volume boost** up to +20 dB, like Kodi's volume amplification, for quiet speakers or
+  quietly mixed videos: Settings → Sound, or the control bar's Sound panel (◀ ▶ in 1 dB
+  steps while the video plays). A limiter keeps loud scenes from crackling
+
+### Changed
+
+- The control bar's Sound button opens a small panel (Sound and Volume boost, like the
+  subtitle **Aa** panel) instead of cycling the modes on each press
+- Settings → Remote: **Forget learned buttons** moved to the bottom under its own **Reset**
+  heading, in red, and asks first (**Keep them** is highlighted). With nothing learned it
+  says so and does nothing
 
 ## [0.5.0] - 2026-12-04
 

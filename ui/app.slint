@@ -26,9 +26,11 @@ export struct RemoteRow {
 }
 
 export struct SettingRow {
+    heading: string,   // a section title drawn above this row ("" = none)
+    shift: int,        // section titles at or above this row: pushes it down
     label: string,
     value: string,
-    kind: string,      // choice (OK opens a list) | toggle (OK flips) | action | info
+    kind: string,      // choice (OK opens a list) | toggle (OK flips) | action | danger | info
 }
 
 export struct Profile {
@@ -1208,15 +1210,23 @@ export component AppWindow inherits Window {
         for row[i] in root.settings: Rectangle {
             Hit { what: "setrow"; a: i; b: 0; }
             property <bool> hot: root.settings-pane >= 1 && i == root.settings-focus;
-            y: i * 62px * Theme.scale;
+            y: (i * 62px + row.shift * 64px) * Theme.scale;
             width: parent.width;
             height: 54px * Theme.scale;
             border-radius: 8px;
-            background: hot ? Theme.accent : Theme.tile;
+            background: hot ? (row.kind == "danger" ? #da3633 : Theme.accent) : Theme.tile;
+            if row.heading != "": Text {
+                x: 4px;
+                y: -40px * Theme.scale;
+                text: row.heading;
+                color: Theme.dim;
+                font-size: 16px * Theme.scale;
+                font-weight: 700;
+            }
             Text {
                 x: 20px;
                 text: row.label;
-                color: hot ? #ffffff : Theme.text;
+                color: hot ? #ffffff : (row.kind == "danger" ? #f85149 : Theme.text);
                 font-size: 19px * Theme.scale;
                 vertical-alignment: center;
             }

@@ -6,26 +6,27 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-15
+
 ### Added
 
-- **Video sound** modes in Settings → Sound and on the control bar's new Sound button:
+- **Video sound** in Settings → Sound and in the control bar's new **Sound** panel:
   **Night mode** evens out the volume (quiet speech comes up, explosions and music come
   down) and **Clear voices** lifts the dialogue (the centre channel of surround tracks, the
-  middle of stereo ones) over music and effects. Switching on the bar changes the sound at
-  once without stopping the video, and the choice is kept for the next one. Light enough for
-  a Raspberry Pi 4 (mpv audio filters: `dynaudnorm`, plus a dialogue-first downmix and
-  presence lift for Clear voices)
+  middle of stereo ones) over music and effects. Light enough for a Raspberry Pi 4 (mpv
+  audio filters: `dynaudnorm`, plus a dialogue-first downmix and presence lift for Clear
+  voices)
 - **Volume boost** up to +20 dB, like Kodi's volume amplification, for quiet speakers or
-  quietly mixed videos: Settings → Sound, or the control bar's Sound panel (◀ ▶ in 1 dB
-  steps while the video plays). A limiter keeps loud scenes from crackling
+  quietly mixed videos: Settings → Sound, or the Sound panel in 1 dB steps. A limiter keeps
+  loud scenes from crackling
+- The Sound panel (OK on the wave icon, like the subtitle **Aa** panel) changes both while
+  the video plays, and the choices are kept for the next video
 
 ### Changed
 
-- The control bar's Sound button opens a small panel (Sound and Volume boost, like the
-  subtitle **Aa** panel) instead of cycling the modes on each press
 - Settings → Remote: **Forget learned buttons** moved to the bottom under its own **Reset**
-  heading, in red, and asks first (**Keep them** is highlighted). With nothing learned it
-  says so and does nothing
+  heading, in red, and asks first (**Keep them** is highlighted). It used to forget every
+  learned button at once on OK. With nothing learned it says so and does nothing
 
 ## [0.5.0] - 2026-12-04
 
@@ -218,7 +219,8 @@ First public release.
 - Server discovery on the local network, Quick Connect, and `--user` password sign-in
 - Progress reporting to Jellyfin
 
-[Unreleased]: https://github.com/chengkangzai/couchfin/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/chengkangzai/couchfin/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/chengkangzai/couchfin/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/chengkangzai/couchfin/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/chengkangzai/couchfin/releases/tag/v0.4.0
 [0.3.0]: https://github.com/chengkangzai/couchfin/releases/tag/v0.3.0

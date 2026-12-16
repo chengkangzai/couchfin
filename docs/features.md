@@ -42,6 +42,9 @@
   they are, such as one with the [Intro Skipper](https://github.com/intro-skipper/intro-skipper) plugin
 - **Subtitle size, height and timing** from the control bar's **Aa** button; size and height
   are kept for the next video
+- **Control from your phone**: Couchfin appears as a player in the official Jellyfin apps.
+  Cast a title to the TV, then pause, seek, skip, stop and change the volume from the phone;
+  use the app's remote arrows in the menus, or type a search on the phone's keyboard
 - **Night mode, Clear voices and Volume boost** (Settings → Sound, or the control bar's
   Sound panel, which changes them without stopping the video): Night mode evens out the
   volume so you don't ride the remote between whispers and explosions; Clear voices lifts the

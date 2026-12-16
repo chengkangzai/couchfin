@@ -47,6 +47,8 @@ gethostname = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 rodio = { version = "0.23", default-features = false, features = ["playback"] }
 deunicode = "1.6.2"
+tokio-tungstenite = { version = "0.28", default-features = false, features = ["connect", "rustls-tls-native-roots"] }
+futures-util = { version = "0.3.34", default-features = false, features = ["sink"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # couchfin-remote (the remote button helper)

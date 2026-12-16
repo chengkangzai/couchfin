@@ -588,6 +588,11 @@ impl Jellyfin {
         self.cfg.server.trim_end_matches('/')
     }
 
+    /// The `Authorization` header every request carries (with the token once signed in).
+    pub fn auth_header(&self) -> String {
+        self.auth()
+    }
+
     fn auth(&self) -> String {
         let host = gethostname::gethostname().to_string_lossy().to_string();
         let mut h = format!(
@@ -1400,7 +1405,9 @@ impl Jellyfin {
         Ok(r.bytes().await?.to_vec())
     }
 
-    pub async fn report(&self, kind: &str, p: &Playback, pos_sec: f64, paused: bool) {
+    /// Tells the server where playback is; `vol` = (volume 0–100, muted), which a phone
+    /// controlling this TV shows.
+    pub async fn report(&self, kind: &str, p: &Playback, pos_sec: f64, paused: bool, vol: (i64, bool)) {
         if p.web {
             return;
         }
@@ -1414,6 +1421,7 @@ impl Jellyfin {
             "PositionTicks": (pos_sec * TICKS) as i64, "IsPaused": paused,
             "PlayMethod": if p.play_session_id.is_empty() { "DirectPlay" } else { "Transcode" },
             "PlaySessionId": p.play_session_id, "CanSeek": true,
+            "VolumeLevel": vol.0.clamp(0, 100), "IsMuted": vol.1,
         });
         if let Err(e) = self.post(path, body).await {
             eprintln!("report {kind}: {e:#}"); // best effort: never break playback over it

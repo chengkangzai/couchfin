@@ -204,6 +204,42 @@ fn sound_af(mode: &str, boost: i32) -> Option<String> {
     (!list.is_empty()).then(|| list.join(","))
 }
 
+/// A command from a Jellyfin app → the mpv command doing it, during a video. Menu keys are
+/// pressed in mpv as the remote's would be, so OK opens the control bar and the arrows drive it.
+fn cast_to_mpv(c: &crate::cast::Cmd, has_next: bool) -> Option<Value> {
+    use crate::cast::Cmd;
+    Some(match c {
+        Cmd::Pause => json!(["set_property", "pause", true]),
+        Cmd::Unpause => json!(["set_property", "pause", false]),
+        Cmd::PlayPause => json!(["cycle", "pause"]),
+        Cmd::Stop => json!(["quit"]),
+        Cmd::Seek(t) => json!(["seek", t, "absolute"]),
+        Cmd::Rewind => json!(["seek", -10, "relative"]),
+        Cmd::FastForward => json!(["seek", 30, "relative"]),
+        Cmd::Previous => json!(["seek", 0, "absolute"]),
+        Cmd::Next if has_next => json!(["quit"]),
+        Cmd::Volume(v) => json!(["set_property", "volume", v]),
+        Cmd::VolumeUp => json!(["add", "volume", 5]),
+        Cmd::VolumeDown => json!(["add", "volume", -5]),
+        Cmd::Mute(Some(m)) => json!(["set_property", "mute", m]),
+        Cmd::Mute(None) => json!(["cycle", "mute"]),
+        Cmd::Message(m) => json!(["show-text", m, 5000]),
+        Cmd::Key(k) => json!([
+            "keypress",
+            match *k {
+                "up" => "UP",
+                "down" => "DOWN",
+                "left" => "LEFT",
+                "right" => "RIGHT",
+                "ok" => "ENTER",
+                "back" => "ESC",
+                _ => return None,
+            }
+        ]),
+        _ => return None,
+    })
+}
+
 #[derive(Default)]
 pub struct Outcome {
     pub ended: bool,
@@ -507,7 +543,14 @@ impl Ipc {
     }
 }
 
-pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, sound: SoundHook) -> Result<Outcome> {
+pub async fn play(
+    api: Jellyfin,
+    p: Playback,
+    start: f64,
+    next: Option<String>,
+    sound: SoundHook,
+    mut ctl: tokio::sync::mpsc::UnboundedReceiver<crate::cast::Cmd>,
+) -> Result<Outcome> {
     let dir = run_dir()?;
     let sock = dir.join("mpv.sock");
     let _ = std::fs::remove_file(&sock);
@@ -558,6 +601,8 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
         ipc.cmd(json!(["observe_property", 2, "pause"])).await;
         ipc.cmd(json!(["observe_property", 3, "sid"])).await;
         ipc.cmd(json!(["observe_property", 4, "secondary-sid"])).await;
+        ipc.cmd(json!(["observe_property", 5, "volume"])).await;
+        ipc.cmd(json!(["observe_property", 6, "mute"])).await;
         ipc.cmd(json!(["loadfile", p.url, "replace"])).await;
         // External subs get readable titles (the URL would otherwise show, api key and all).
         // They can only be added once the file is loaded, and the track pick must wait until
@@ -570,6 +615,8 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
         let mut file_done = false;
         let mut sub_tracks: Vec<Value> = vec![];
         let mut paused = false;
+        // what the controlling phone shows: volume (0–100) and mute
+        let mut vol = (100i64, false);
         let mut started = false;
         let mut chose = false;
         let mut last_report = Instant::now();
@@ -610,6 +657,15 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
                 },
                 Some(msg) = thumb_done.recv() => {
                     ipc.cmd(msg).await;
+                    continue;
+                }
+                Some(c) = ctl.recv() => {
+                    if matches!(c, crate::cast::Cmd::Next) && next.is_some() {
+                        next_requested = true;
+                    }
+                    if let Some(cmd) = cast_to_mpv(&c, next.is_some()) {
+                        ipc.cmd(cmd).await;
+                    }
                     continue;
                 }
             };
@@ -740,11 +796,11 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
                             started = true;
                             // never wait for the server while the video plays
                             let (api2, p2) = (api.clone(), p.clone());
-                            tokio::spawn(async move { api2.report("start", &p2, pos, false).await });
+                            tokio::spawn(async move { api2.report("start", &p2, pos, false, vol).await });
                         } else if last_report.elapsed() > Duration::from_secs(10) {
                             last_report = Instant::now();
                             let (api2, p2) = (api.clone(), p.clone());
-                            tokio::spawn(async move { api2.report("progress", &p2, pos, paused).await });
+                            tokio::spawn(async move { api2.report("progress", &p2, pos, paused, vol).await });
                         }
                     }
                 }
@@ -757,11 +813,24 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
                         eprintln!("[player] {what} changed to {pick:?} at {pos:.1}s");
                     }
                 }
+                (Some("property-change"), Some(name @ ("volume" | "mute"))) => {
+                    if name == "volume" {
+                        vol.0 = ev["data"].as_f64().map_or(vol.0, |v| v.round() as i64);
+                    } else {
+                        vol.1 = ev["data"].as_bool().unwrap_or(false);
+                    }
+                    // the phone's slider follows at once
+                    if started && last_report.elapsed() > Duration::from_millis(300) {
+                        last_report = Instant::now();
+                        let (api2, p2) = (api.clone(), p.clone());
+                        tokio::spawn(async move { api2.report("progress", &p2, pos, paused, vol).await });
+                    }
+                }
                 (Some("property-change"), Some("pause")) => {
                     paused = ev["data"].as_bool().unwrap_or(false);
                     if started {
                         let (api2, p2) = (api.clone(), p.clone());
-                        tokio::spawn(async move { api2.report("progress", &p2, pos, paused).await });
+                        tokio::spawn(async move { api2.report("progress", &p2, pos, paused, vol).await });
                     }
                 }
                 _ => {}
@@ -788,7 +857,7 @@ pub async fn play(api: Jellyfin, p: Playback, start: f64, next: Option<String>, 
     // The stop report saves where you are: give it a moment, but a slow server must not keep
     // the screen black (it finishes in the background).
     let (api2, p2) = (api.clone(), p.clone());
-    let stop = tokio::spawn(async move { api2.report("stop", &p2, report_pos, false).await });
+    let stop = tokio::spawn(async move { api2.report("stop", &p2, report_pos, false, (100, false)).await });
     if tokio::time::timeout(Duration::from_secs(3), stop).await.is_err() {
         eprintln!("[player] the server is slow to note the stop; carrying on");
     }
@@ -1045,6 +1114,24 @@ mod tests {
         assert!(play.contains("cycle pause"), "{play}");
     }
 
+    fn no_ctl() -> tokio::sync::mpsc::UnboundedReceiver<crate::cast::Cmd> {
+        tokio::sync::mpsc::unbounded_channel().1
+    }
+
+    #[test]
+    fn phone_commands_become_mpv_commands() {
+        use crate::cast::Cmd;
+        assert_eq!(cast_to_mpv(&Cmd::PlayPause, false), Some(json!(["cycle", "pause"])));
+        assert_eq!(cast_to_mpv(&Cmd::Seek(61.5), false), Some(json!(["seek", 61.5, "absolute"])));
+        assert_eq!(cast_to_mpv(&Cmd::Volume(40), false), Some(json!(["set_property", "volume", 40])));
+        assert_eq!(cast_to_mpv(&Cmd::Mute(None), false), Some(json!(["cycle", "mute"])));
+        assert_eq!(cast_to_mpv(&Cmd::Key("ok"), false), Some(json!(["keypress", "ENTER"])));
+        assert_eq!(cast_to_mpv(&Cmd::Key("back"), false), Some(json!(["keypress", "ESC"])));
+        assert_eq!(cast_to_mpv(&Cmd::Next, false), None, "no next episode: keep watching");
+        assert_eq!(cast_to_mpv(&Cmd::Next, true), Some(json!(["quit"])));
+        assert_eq!(cast_to_mpv(&Cmd::Text("x".into()), false), None);
+    }
+
     #[test]
     fn sound_modes_put_a_named_filter_on_the_audio() {
         let dir = scratch("sound");
@@ -1227,7 +1314,7 @@ mod tests {
         let quiet: SoundHook = std::sync::Arc::new(|_: &str| {});
 
         // episode 1: English is picked by default; the viewer switches to track 2
-        let run = tokio::spawn(play(api.clone(), p.clone(), 0.0, None, quiet.clone()));
+        let run = tokio::spawn(play(api.clone(), p.clone(), 0.0, None, quiet.clone(), no_ctl()));
         tokio::time::sleep(Duration::from_secs(3)).await;
         mpv_cmd(&sock, json!(["set_property", "sid", 2])).await;
         tokio::time::sleep(Duration::from_millis(500)).await;
@@ -1247,12 +1334,12 @@ mod tests {
             .status()
             .unwrap();
         assert!(ok.success());
-        let out = play(api.clone(), short, 0.0, None, quiet.clone()).await.unwrap();
+        let out = play(api.clone(), short, 0.0, None, quiet.clone(), no_ctl()).await.unwrap();
         assert_eq!(out.sub_pick, None, "end of file is not a choice");
 
         // episode 2: starts on the remembered subtitle, and nothing new to remember
         p.remembered_sub = Some(pick);
-        let run = tokio::spawn(play(api.clone(), p.clone(), 0.0, None, quiet));
+        let run = tokio::spawn(play(api.clone(), p.clone(), 0.0, None, quiet, no_ctl()));
         tokio::time::sleep(Duration::from_secs(3)).await;
         let sid = mpv_cmd(&sock, json!(["get_property", "sid"])).await;
         mpv_cmd(&sock, json!(["quit"])).await;
@@ -1271,7 +1358,7 @@ mod tests {
         let mut p = Playback::web(String::new(), "/nonexistent/couchfin-missing.mkv".into());
         p.web = false;
         let quiet: SoundHook = std::sync::Arc::new(|_: &str| {});
-        play(api, p, 0.0, None, quiet).await.unwrap();
+        play(api, p, 0.0, None, quiet, no_ctl()).await.unwrap();
         let log = std::fs::read_to_string(log_dir().join("mpv.log")).unwrap();
         assert!(log.contains("couchfin-missing.mkv"), "mpv.log: {log:?}");
     }
@@ -1324,7 +1411,7 @@ mod tests {
             async move { mpv_cmd(&sock, json!(["get_property", name])).await["data"].clone() }
         };
 
-        let run = tokio::spawn(play(api.clone(), p.clone(), 0.0, None, quiet.clone()));
+        let run = tokio::spawn(play(api.clone(), p.clone(), 0.0, None, quiet.clone(), no_ctl()));
         tokio::time::sleep(Duration::from_secs(3)).await;
         // the picker opens on the bottom line's track (English, row 2 after Off)
         keys(&["UP", "RIGHT", "DOWN", "ENTER"]).await; // 简体中文 on top
@@ -1344,7 +1431,7 @@ mod tests {
         // the next episode starts with the same pair
         p.remembered_sub = Some(SubPick { label: "简体中文".into(), lang: "chi".into(), ..Default::default() });
         p.remembered_top = out.top_pick;
-        let run = tokio::spawn(play(api.clone(), p.clone(), 0.0, None, quiet.clone()));
+        let run = tokio::spawn(play(api.clone(), p.clone(), 0.0, None, quiet.clone(), no_ctl()));
         tokio::time::sleep(Duration::from_secs(3)).await;
         let pair = (prop("sid").await, prop("secondary-sid").await);
         mpv_cmd(&sock, json!(["quit"])).await;
@@ -1353,7 +1440,7 @@ mod tests {
 
         // with the second subtitle off, nothing goes on top
         p.second_sub = false;
-        let run = tokio::spawn(play(api.clone(), p, 0.0, None, quiet));
+        let run = tokio::spawn(play(api.clone(), p, 0.0, None, quiet, no_ctl()));
         tokio::time::sleep(Duration::from_secs(3)).await;
         let top = prop("secondary-sid").await;
         mpv_cmd(&sock, json!(["quit"])).await;
@@ -1388,14 +1475,14 @@ mod tests {
 
         // the card appears at 3 s and counts down 10 s: the next episode is asked for at ~13 s
         let t0 = Instant::now();
-        let out = play(api.clone(), p.clone(), 0.0, next.clone(), quiet.clone()).await.unwrap();
+        let out = play(api.clone(), p.clone(), 0.0, next.clone(), quiet.clone(), no_ctl()).await.unwrap();
         assert!(out.next_requested, "autoplay from the card");
         assert!(t0.elapsed() < Duration::from_secs(18), "before the video's end: {:?}", t0.elapsed());
         assert!(!out.autoplay_cancelled);
 
         // Back on the card: the video plays to its end, and autoplay is off for this time
         let sock = run_dir().unwrap().join("mpv.sock");
-        let run = tokio::spawn(play(api.clone(), p.clone(), 0.0, next, quiet));
+        let run = tokio::spawn(play(api.clone(), p.clone(), 0.0, next, quiet, no_ctl()));
         tokio::time::sleep(Duration::from_secs(6)).await;
         mpv_cmd(&sock, json!(["keypress", "BS"])).await;
         let out = run.await.unwrap().unwrap();
@@ -1435,7 +1522,7 @@ mod tests {
         p.web = false;
         let quiet: SoundHook = std::sync::Arc::new(|_: &str| {});
         let t0 = Instant::now();
-        play(api, p, 0.0, None, quiet).await.unwrap();
+        play(api, p, 0.0, None, quiet, no_ctl()).await.unwrap();
         assert!(t0.elapsed() < Duration::from_secs(9), "back after {:?}", t0.elapsed());
         let _ = std::fs::remove_dir_all(&dir);
     }

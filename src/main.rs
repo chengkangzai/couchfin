@@ -7,6 +7,7 @@
 #![allow(clippy::needless_range_loop)] // windowed models index parallel collections by position
 
 mod api;
+mod cast;
 mod collate;
 mod imgcache;
 mod player;
@@ -405,6 +406,11 @@ fn new_app(ui: &AppWindow, cfg: api::Config, fullscreen: bool) -> App {
         inflight: HashMap::new(),
         chooser: None,
         playing: false,
+        cast_task: None,
+        cast_for: String::new(),
+        player_ctl: None,
+        cast_next: None,
+        start_at: None,
         fullscreen,
         search_model,
         search_seq: 0,
@@ -689,6 +695,16 @@ struct App {
     inflight: HashMap<String, Vec<(u64, ImgSlot, usize)>>,
     chooser: Option<Chooser>,
     playing: bool,
+    /// Jellyfin remote control (the phone apps): the socket task, and whom it runs for
+    /// (server, user, device, token) so it restarts only when that changes.
+    cast_task: Option<tokio::task::AbortHandle>,
+    cast_for: String,
+    /// Commands from the phone for the video playing now.
+    player_ctl: Option<tokio::sync::mpsc::UnboundedSender<cast::Cmd>>,
+    /// A title the phone asked for while another video played: plays when that one stops.
+    cast_next: Option<(Vec<String>, usize, Option<f64>)>,
+    /// Where the next `play` starts, when the phone said (seconds).
+    start_at: Option<f64>,
     fullscreen: bool,
     search_model: Rc<VecModel<Card>>,
     search_seq: u64,             // bumps on every query change; stale results are dropped
@@ -980,6 +996,7 @@ impl App {
 
     // ---------------------------------------------------------------- home
     fn load_home(&mut self) {
+        self.ensure_cast();
         let (api, nav) = (self.api.clone(), self.nav_gen);
         spawn(async move { api.home().await }, move |app, r| match r {
             _ if app.nav_gen != nav || !matches!(app.page, Page::Home) || app.ui.get_page() == "login" => {} // you've moved on
@@ -2664,6 +2681,7 @@ impl App {
                     return true;
                 }
                 SettingId::SignOut => {
+                    self.stop_cast();
                     let cfg = &mut self.api.cfg;
                     let me = cfg.user_id.clone();
                     cfg.accounts.retain(|a| a.user_id != me);
@@ -3769,6 +3787,9 @@ impl App {
         let remembered = self.api.cfg.series_subs.get(&series_id).cloned();
         let remembered_top = self.api.cfg.series_top_subs.get(&series_id).cloned();
         let sid2 = series_id.clone();
+        let start_at = self.start_at.take();
+        let (ctl_tx, ctl_rx) = tokio::sync::mpsc::unbounded_channel();
+        self.player_ctl = Some(ctl_tx);
         let sound: player::SoundHook = std::sync::Arc::new(|name: &str| {
             if let Some(sfx) = sound::Sfx::from_name(name) {
                 let _ = slint::invoke_from_event_loop(move || with_app(|a| a.sounds.play(sfx)));
@@ -3790,8 +3811,8 @@ impl App {
                 let next = next.ok().flatten();
                 let label =
                     next.as_ref().map(|n| if n.subtitle.is_empty() { n.title.clone() } else { n.subtitle.clone() });
-                let start = if resume { p.resume_sec } else { 0.0 };
-                let out = player::play(api.clone(), p.clone(), start, label, sound).await;
+                let start = start_at.unwrap_or(if resume { p.resume_sec } else { 0.0 });
+                let out = player::play(api.clone(), p.clone(), start, label, sound, ctl_rx).await;
                 api.stop_conversion(&p).await;
                 let out = out?;
                 let next = if out.ended || out.next_requested { next } else { None };
@@ -3799,6 +3820,7 @@ impl App {
             },
             move |app, r| {
                 app.playing = false;
+                app.player_ctl = None;
                 let _ = app.ui.show();
                 if app.fullscreen {
                     app.ui.window().set_fullscreen(true);
@@ -3824,10 +3846,123 @@ impl App {
         );
     }
 
+    /// Starts Jellyfin remote control for whoever is signed in (again only when that changed).
+    fn ensure_cast(&mut self) {
+        let c = &self.api.cfg;
+        if c.token.is_empty() {
+            return self.stop_cast();
+        }
+        let who = format!("{}|{}|{}|{}", c.server, c.user_id, c.device_id, c.token);
+        if who == self.cast_for && self.cast_task.is_some() {
+            return;
+        }
+        self.stop_cast();
+        let Some(rt) = RT.get() else { return }; // tests: no runtime, no socket
+        let task = rt.spawn(cast::run(self.api.clone(), |c| {
+            let _ = slint::invoke_from_event_loop(move || with_app(|a| a.cast_cmd(c)));
+        }));
+        self.cast_task = Some(task.abort_handle());
+        self.cast_for = who;
+    }
+
+    fn stop_cast(&mut self) {
+        if let Some(t) = self.cast_task.take() {
+            t.abort();
+        }
+        self.cast_for.clear();
+    }
+
+    /// A command from a Jellyfin app. During a video it goes to the player (keys too, so the
+    /// control bar works from the phone); otherwise it acts like the remote, except on the
+    /// sign-in, PIN, profile and remote-setup screens, which stay with whoever is at the TV.
+    fn cast_cmd(&mut self, c: cast::Cmd) {
+        use cast::Cmd;
+        if self.playing {
+            let to_player = match c {
+                Cmd::Play { ids, index, start } => {
+                    self.cast_next = Some((ids, index, start));
+                    Some(Cmd::Stop)
+                }
+                Cmd::Key("home") => Some(Cmd::Stop),
+                Cmd::Text(_) | Cmd::Search | Cmd::Show(_) => None,
+                other => Some(other),
+            };
+            if let (Some(c), Some(tx)) = (to_player, &self.player_ctl) {
+                let _ = tx.send(c);
+            }
+            return;
+        }
+        if self.ui.get_page() == "login" || self.pin.is_some() || self.picker.is_some() || self.wizard.is_some() {
+            return;
+        }
+        match c {
+            Cmd::Key(k) => {
+                if self.key(k) {
+                    let sfx = match k {
+                        "ok" => sound::Sfx::Select,
+                        "back" | "home" => sound::Sfx::Back,
+                        _ => sound::Sfx::Move,
+                    };
+                    self.sounds.play(sfx);
+                }
+            }
+            Cmd::Text(t) => {
+                if self.saver.is_some() {
+                    self.stop_saver();
+                }
+                if !matches!(self.page, Page::Search { .. }) {
+                    self.open_search(String::new());
+                }
+                self.search_edit(|q| *q = t);
+            }
+            Cmd::Search => {
+                if !matches!(self.page, Page::Search { .. }) {
+                    self.open_search(String::new());
+                }
+            }
+            Cmd::Message(m) => self.status(m),
+            Cmd::Show(id) => {
+                let api = self.api.clone();
+                spawn(async move { api.get_item(&id).await }, |app, r| match r {
+                    Ok(it) => app.open(it),
+                    Err(e) => app.status(format!("Couldn't open that: {e:#}")),
+                });
+            }
+            Cmd::Play { ids, index, start } => self.cast_play(ids, index, start),
+            _ => {} // pause, volume… with nothing playing
+        }
+    }
+
+    /// Plays what a phone asked for: a video at once (from `start`, or the beginning), anything
+    /// else (a show, a season, a collection) opens its page to pick from.
+    fn cast_play(&mut self, ids: Vec<String>, index: usize, start: Option<f64>) {
+        let Some(id) = ids.get(index).cloned() else { return };
+        let api = self.api.clone();
+        spawn(async move { api.get_item(&id).await }, move |app, r| match r {
+            Ok(it) if matches!(it.kind.as_str(), "Movie" | "Episode" | "Video" | "MusicVideo" | "Trailer") => {
+                if app.saver.is_some() {
+                    app.stop_saver();
+                }
+                app.start_at = start;
+                app.play(it, false);
+            }
+            Ok(it) => app.open(it),
+            Err(e) => app.status(format!("Couldn't play that: {e:#}")),
+        });
+    }
+
     /// After a video: keep the subtitle style, refresh the page, and offer (or start) the next
     /// episode: at once after "Play now", after a countdown if autoplay is on and wasn't
     /// cancelled, otherwise just offered.
     fn after_playback(&mut self, out: player::Outcome, next: Option<Item>) {
+        self.player_ctl = None;
+        // the phone asked for another title while this one played: that, not the next episode
+        let next = if let Some((ids, index, start)) = self.cast_next.take() {
+            self.cast_play(ids, index, start);
+            None
+        } else {
+            next
+        };
         if let Some((scale, pos)) = out.sub_style {
             self.api.cfg.sub_scale = scale;
             self.api.cfg.sub_pos = pos;
@@ -3860,16 +3995,22 @@ impl App {
         self.status(format!("Starting {title}…"));
         let api = self.api.clone();
         let sound: player::SoundHook = std::sync::Arc::new(|_: &str| {});
-        spawn(async move { player::play(api, api::Playback::web(title, url), 0.0, None, sound).await }, |app, r| {
-            app.playing = false;
-            let _ = app.ui.show();
-            if app.fullscreen {
-                app.ui.window().set_fullscreen(true);
-            }
-            if let Err(e) = r {
-                app.status(format!("Couldn't play the trailer: {e:#}"));
-            }
-        });
+        let (ctl_tx, ctl_rx) = tokio::sync::mpsc::unbounded_channel();
+        self.player_ctl = Some(ctl_tx);
+        spawn(
+            async move { player::play(api, api::Playback::web(title, url), 0.0, None, sound, ctl_rx).await },
+            |app, r| {
+                app.player_ctl = None;
+                app.playing = false;
+                let _ = app.ui.show();
+                if app.fullscreen {
+                    app.ui.window().set_fullscreen(true);
+                }
+                if let Err(e) = r {
+                    app.status(format!("Couldn't play the trailer: {e:#}"));
+                }
+            },
+        );
     }
 
     /// After playback: reload progress for whatever page we're on.
@@ -4887,6 +5028,62 @@ mod tests {
         a.render_settings();
         a.key("ok");
         assert!(matches!(a.page, Page::Settings { pane: 1, .. }), "no question to answer");
+    }
+
+    #[test]
+    fn a_phone_moves_around_the_menus_like_the_remote() {
+        let mut a = app(cfg(false));
+        a.page = Page::Settings { cat: 0, focus: 0, pane: 1 };
+        a.render_settings();
+        a.cast_cmd(cast::Cmd::Key("down"));
+        assert!(matches!(a.page, Page::Settings { focus: 1, .. }));
+    }
+
+    #[test]
+    fn text_typed_on_the_phone_searches_for_it() {
+        let mut a = app(cfg(false));
+        a.cast_cmd(cast::Cmd::Text("bleach".into()));
+        assert!(matches!(&a.page, Page::Search { query, .. } if query == "bleach"));
+        a.cast_cmd(cast::Cmd::Text("blue lock".into()));
+        assert!(matches!(&a.page, Page::Search { query, .. } if query == "blue lock"), "replaces, doesn't append");
+    }
+
+    #[test]
+    fn the_phone_cant_drive_the_sign_in_screen() {
+        let mut a = app(cfg(false));
+        a.ui.set_page("login".into());
+        a.cast_cmd(cast::Cmd::Text("x".into()));
+        assert!(!matches!(a.page, Page::Search { .. }));
+    }
+
+    #[test]
+    fn during_a_video_commands_go_to_the_player() {
+        let mut a = app(cfg(false));
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        a.playing = true;
+        a.player_ctl = Some(tx);
+        a.cast_cmd(cast::Cmd::Pause);
+        a.cast_cmd(cast::Cmd::Key("ok"));
+        assert_eq!(rx.try_recv().ok(), Some(cast::Cmd::Pause));
+        assert_eq!(rx.try_recv().ok(), Some(cast::Cmd::Key("ok")), "the control bar opens, as with the remote");
+        a.cast_cmd(cast::Cmd::Text("ignored".into()));
+        assert!(rx.try_recv().is_err(), "no search over a video");
+    }
+
+    #[test]
+    fn playing_something_else_from_the_phone_stops_this_video_first() {
+        let mut a = app(cfg(false));
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        a.playing = true;
+        a.player_ctl = Some(tx);
+        a.cast_cmd(cast::Cmd::Play { ids: vec!["m1".into()], index: 0, start: Some(30.0) });
+        assert_eq!(rx.try_recv().ok(), Some(cast::Cmd::Stop));
+        assert!(a.cast_next.is_some());
+        // the video ends: the asked-for title comes next, not the next episode's card
+        a.playing = false;
+        a.after_playback(outcome(true, false), Some(Item { id: "ep2".into(), ..Default::default() }));
+        assert!(a.cast_next.is_none());
+        assert!(a.chooser.is_none(), "no Up next / chooser for the old show");
     }
 
     #[test]

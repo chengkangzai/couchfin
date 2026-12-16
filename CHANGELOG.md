@@ -6,6 +6,15 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Control Couchfin from the Jellyfin apps.** Couchfin now shows up as a player in the
+  official Jellyfin apps (phone, tablet, web): pick it with the cast button to play a title on
+  the TV (from where you choose), then pause, seek, skip, stop and change the volume from the
+  phone. In the menus the app's arrows, OK, Back and Home move around Couchfin like the remote,
+  and text typed on the phone opens Search with it. Messages sent from the Jellyfin dashboard
+  appear on the TV. The sign-in, PIN and profile screens stay with whoever is at the TV
+
 ## [0.6.0] - 2026-12-15
 
 ### Added

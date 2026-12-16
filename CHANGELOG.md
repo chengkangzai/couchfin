@@ -14,6 +14,8 @@ All notable changes are listed here. The format follows
   phone. In the menus the app's arrows, OK, Back and Home move around Couchfin like the remote,
   and text typed on the phone opens Search with it. Messages sent from the Jellyfin dashboard
   appear on the TV. The sign-in, PIN and profile screens stay with whoever is at the TV
+- [Troubleshooting and FAQ](docs/troubleshooting.md), and README screenshots of the player,
+  Sound panel, subtitle picker, movie page and Settings
 
 ### Changed
 

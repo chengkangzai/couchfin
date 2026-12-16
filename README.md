@@ -11,12 +11,9 @@
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 [![Made with Slint](https://img.shields.io/badge/UI-Slint-2379F4.svg)](https://slint.dev)
 
-<img src="docs/img/home.png" alt="Home screen" width="49%"> <img src="docs/img/search.png" alt="Search with the on-screen keyboard" width="49%">
-<img src="docs/img/signin.png" alt="Signing in with the remote" width="49%"> <img src="docs/img/night-clock.png" alt="Night clock screensaver" width="49%">
+<img src="docs/img/home.png" alt="Home screen with Continue Watching and Next Up" width="49%"> <img src="docs/img/player.png" alt="The control bar during a video" width="49%">
 
-<sub>Screenshots: the public [Jellyfin demo server](https://demo.jellyfin.org/stable).</sub>
-
-[Install](#install) · [Features](docs/features.md) · [Remote setup](#remotes) · [Raspberry Pi guide](docs/raspberry-pi.md) · [Configuration](docs/configuration.md)
+[Install](#install) · [Tour](#a-quick-tour) · [Features](docs/features.md) · [Remote setup](#remotes) · [Raspberry Pi guide](docs/raspberry-pi.md) · [Configuration](docs/configuration.md) · [Troubleshooting](docs/troubleshooting.md)
 
 </div>
 
@@ -39,10 +36,31 @@ Most Jellyfin TV clients are web apps, and on a small ARM board they crawl. Couc
 | **Browse** | Continue Watching, Next Up, favourites, libraries in Grid, List or Netflix-style Showcase, A–Z that understands Chinese, Korean and Japanese titles, search that finds 咱们裸熊 from "zmlx" |
 | **Watch** | Resume anywhere, Skip intro / credits, Up next with autoplay, a control bar with seek previews, server conversion only when the device can't cope |
 | **Subtitles** | Switch while watching, two at once (any track on top or bottom), size / height / timing, and each show remembers its choice |
+| **Sound** | Night mode (even volume), Clear voices (dialogue over music and effects) and a volume boost up to +20 dB, changed live while watching |
 | **The couch** | Profiles with optional PINs, a screensaver (backdrops or a night clock), soft interface sounds, HDMI-CEC hooks for the TV |
-| **Remotes** | Teach it any remote's buttons with a drawn remote in Settings → Remote |
+| **Remotes** | Teach it any remote's buttons with a drawn remote in Settings → Remote, or use the Jellyfin app on your phone as the remote |
 
 Everything, in detail: [docs/features.md](docs/features.md).
+
+## A quick tour
+
+<table>
+<tr>
+<td width="50%"><img src="docs/img/movie.png" alt="Movie page"><br><b>Movie pages</b> with cast, similar titles and the trailer</td>
+<td width="50%"><img src="docs/img/search.png" alt="Search"><br><b>Search</b> with an on-screen keyboard made for arrows, or just type</td>
+</tr>
+<tr>
+<td><img src="docs/img/subtitles.png" alt="Subtitle picker with Bottom and Top columns"><br><b>Two subtitles at once</b>: put any track on the bottom or top line, with the video still in view</td>
+<td><img src="docs/img/sound.png" alt="Sound panel"><br><b>Sound panel</b>: Night mode, Clear voices and a volume boost, without stopping the video</td>
+</tr>
+<tr>
+<td><img src="docs/img/settings.png" alt="Settings"><br><b>Settings</b> in the style of Kodi; moving around never changes anything by accident</td>
+<td><img src="docs/img/night-clock.png" alt="Night clock screensaver"><br><b>Screensaver</b>: backdrops, or a dim night clock that drifts around a black screen</td>
+</tr>
+</table>
+
+<sub>Screenshots from the public [Jellyfin demo server](https://demo.jellyfin.org/stable). Video frames:
+[Caminandes](https://caminandes.com) © Blender Foundation, CC BY; the subtitles are made up for the picture.</sub>
 
 > **Beta.** Couchfin is in daily use on our TV, but it's young: 0.x releases are pre-releases,
 > and 1.0 will be the first feature-complete version.
@@ -84,6 +102,8 @@ Couchfin looks for a Jellyfin server on your network and shows a **Quick Connect
 it in Jellyfin on your phone (Profile → Quick Connect). Prefer a password, or is your server
 somewhere else? Choose **Sign in with a password** or **Change server** under the code.
 
+<img src="docs/img/signin.png" alt="Signing in with Quick Connect" width="60%">
+
 `couchfin --fullscreen` starts full screen (F11 switches); `couchfin --help` lists the rest.
 
 ## Using it
@@ -99,6 +119,11 @@ somewhere else? Choose **Sign in with a password** or **Change server** under th
 | Mouse | Click anything, right-click to go back, wheel to scroll | |
 
 What the arrows and OK do while a video plays can be changed in Settings → Remote.
+
+**From your phone:** Couchfin shows up as a player in the official Jellyfin apps (signed in to
+the same server). Tap the cast icon, pick Couchfin, and play anything on the TV; the phone
+then pauses, seeks, stops and changes the volume, and its remote arrows and keyboard work in
+the menus.
 
 <a id="remotes"></a>
 ### Remotes
@@ -128,6 +153,11 @@ sudo systemctl enable --now couchfin-remote
 [docs/raspberry-pi.md](docs/raspberry-pi.md) turns a Raspberry Pi 4 or 5 into a Couchfin TV
 box: a sway kiosk session, the GPU setting that triples UI speed, HDMI-CEC, and the right mpv
 video output for each codec.
+
+## Troubleshooting
+
+Server not found, stutter, no sound, buttons that do nothing, phone can't see the TV:
+[docs/troubleshooting.md](docs/troubleshooting.md) has the fixes and a short FAQ.
 
 ## How it works
 

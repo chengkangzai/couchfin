@@ -26,6 +26,8 @@ local assdraw = require "mp.assdraw"
 
 local W, H = 1920, 1080
 local HIDE_AFTER = 6
+-- the subtitle picker: tracks shown at once in its full-height panel (longer lists scroll)
+local PICK_ROWS = 11
 
 local ACCENT = "FFA658" -- #58a6ff in ASS (BGR)
 local TEXT = "F3EDE6"   -- #e6edf3
@@ -279,6 +281,56 @@ local function sub_value(id)
     end
 end
 
+-- The subtitle picker: a see-through panel over the right half of the picture, top to bottom,
+-- listing every track with a Bottom and a Top column. The control bar isn't drawn meanwhile, so
+-- the subtitles themselves stay in sight and change as you pick.
+local function draw_pick(a)
+    local px0 = W / 2
+    local rh = 70
+    local shown = math.min(#pick.list, PICK_ROWS)
+    local x0, x1 = px0 + 48, W - 72              -- the rows' left and right edges
+    local cb, ct = x1 - 230, x1 - 90             -- the two columns' centres
+    local sid = mp.get_property_number("sid")
+    local top = mp.get_property_number("secondary-sid")
+    -- dark at the right edge, lighter towards the middle of the screen
+    local fade = { "C8", "B4", "A0", "8C", "78" }
+    for i, alpha in ipairs(fade) do
+        box(a, px0 + (i - 1) * 16, 0, px0 + i * 16, H, 0, "17110D", alpha)
+    end
+    box(a, px0 + #fade * 16, 0, W, H, 0, "17110D", "70")
+    -- the header sits below the top subtitle line, which is centred at the very top
+    text(a, x0, 124, 4, 38, TEXT, "Subtitles", true)
+    if #pick.list > shown then
+        text(a, x0 + 190, 126, 4, 24, DIM, pick.row .. " / " .. #pick.list, false)
+    end
+    for c, label in ipairs({ "Bottom", "Top" }) do
+        local cx = (c == 1) and cb or ct
+        local here = (pick.col == c)
+        text(a, cx, 106, 5, 22, here and ACCENT or DIM, (c == 1) and "▁ line" or "▔ line", true)
+        text(a, cx, 140, 5, 28, here and TEXT or DIM, label, here)
+    end
+    local y0 = 186
+    for k = pick.first, math.min(pick.first + shown - 1, #pick.list) do
+        local id = pick.list[k]
+        local ry = y0 + (k - pick.first) * rh
+        local sel = (k == pick.row)
+        if sel then box(a, x0 - 18, ry, x1 + 18, ry + rh - 10, 14, "FFFFFF", "D8") end
+        local name = (id == "no") and "Off" or esc(track_name(id))
+        text(a, x0 + 10, ry + (rh - 10) / 2, 4, 30, TEXT, name, sel)
+        for c = 1, 2 do
+            local cx, cy = (c == 1) and cb or ct, ry + (rh - 10) / 2
+            local cur = (c == 1) and sid or top
+            local on = (id == "no" and cur == nil) or (id ~= "no" and cur == id)
+            local focused = sel and pick.col == c
+            if focused then box(a, cx - 26, cy - 26, cx + 26, cy + 26, 26, ACCENT, "00") end
+            box(a, cx - 18, cy - 18, cx + 18, cy + 18, 18, focused and "FFFFFF" or TEXT, focused and "00" or "60")
+            box(a, cx - 15, cy - 15, cx + 15, cy + 15, 15, focused and ACCENT or "221B16", "00")
+            if on then box(a, cx - 9, cy - 9, cx + 9, cy + 9, 9, focused and "FFFFFF" or ACCENT, "00") end
+        end
+    end
+    text(a, (px0 + W) / 2, H - 46, 5, 24, DIM, "▲ ▼ track    ◀ ▶ Bottom / Top    OK put it there    Back done", false)
+end
+
 local function render()
     if not is_open then
         overlay:remove()
@@ -286,6 +338,13 @@ local function render()
         return
     end
     local a = assdraw.ass_new()
+    if zone == "pick" then
+        hide_thumb()
+        draw_pick(a)
+        overlay.data = a.text
+        overlay:update()
+        return
+    end
     -- panel: a soft dark band across the bottom third
     -- fade from clear to dark over 120 px, then a solid-ish band to the bottom
     local steps = { "F0", "E0", "D0", "C0", "B0", "A0", "90", "80", "70", "60", "50", "48" }
@@ -389,45 +448,6 @@ local function render()
         text(a, px0 + pw / 2, py0 + 90 + #SOUND_ROWS * rh + 34, 5, 24, DIM, "▲ ▼ choose    ◀ ▶ change    OK done", false)
     end
 
-    -- the subtitle picker: every track, with a Bottom and a Top column
-    if zone == "pick" then
-        local pw, rh, shown = 900, 70, math.min(#pick.list, 8)
-        local px0, py0 = W - 96 - pw, 560 - 130 - shown * rh
-        local cb, ct = px0 + pw - 250, px0 + pw - 100 -- the two columns' centres
-        local sid = mp.get_property_number("sid")
-        local top = mp.get_property_number("secondary-sid")
-        box(a, px0, py0, px0 + pw, py0 + 110 + shown * rh + 20, 22, "221B16", "08")
-        text(a, px0 + 36, py0 + 52, 4, 34, TEXT, "Subtitles", true)
-        for c, label in ipairs({ "Bottom", "Top" }) do
-            local cx = (c == 1) and cb or ct
-            local here = (pick.col == c)
-            text(a, cx, py0 + 40, 5, 22, here and ACCENT or DIM, (c == 1) and "▁ line" or "▔ line", true)
-            text(a, cx, py0 + 72, 5, 28, here and TEXT or DIM, label, here)
-        end
-        for k = pick.first, math.min(pick.first + shown - 1, #pick.list) do
-            local id = pick.list[k]
-            local ry = py0 + 100 + (k - pick.first) * rh
-            local sel = (k == pick.row)
-            if sel then box(a, px0 + 18, ry, px0 + pw - 18, ry + rh - 10, 14, "FFFFFF", "E0") end
-            local name = (id == "no") and "Off" or esc(track_name(id))
-            text(a, px0 + 46, ry + (rh - 10) / 2, 4, 30, TEXT, name, sel)
-            for c = 1, 2 do
-                local cx, cy = (c == 1) and cb or ct, ry + (rh - 10) / 2
-                local cur = (c == 1) and sid or top
-                local on = (id == "no" and cur == nil) or (id ~= "no" and cur == id)
-                local focused = sel and pick.col == c
-                if focused then box(a, cx - 26, cy - 26, cx + 26, cy + 26, 26, ACCENT, "00") end
-                box(a, cx - 18, cy - 18, cx + 18, cy + 18, 18, focused and "FFFFFF" or TEXT, focused and "00" or "60")
-                box(a, cx - 15, cy - 15, cx + 15, cy + 15, 15, focused and ACCENT or "221B16", "00")
-                if on then box(a, cx - 9, cy - 9, cx + 9, cy + 9, 9, focused and "FFFFFF" or ACCENT, "00") end
-            end
-        end
-        if #pick.list > shown then
-            text(a, px0 + pw - 36, py0 + 52, 6, 22, DIM, pick.row .. " / " .. #pick.list, false)
-        end
-        text(a, px0 + pw / 2, py0 + 110 + shown * rh + 50, 5, 24, DIM,
-            "▲ ▼ track     ◀ ▶ Bottom / Top     OK put it there     Back done", false)
-    end
 
     overlay.data = a.text
     overlay:update()
@@ -744,7 +764,7 @@ local function pick_move(d)
     if r == pick.row then return end
     pick.row = r
     if r < pick.first then pick.first = r end
-    if r > pick.first + 7 then pick.first = r - 7 end
+    if r > pick.first + PICK_ROWS - 1 then pick.first = r - PICK_ROWS + 1 end
     sound("move")
     render()
 end

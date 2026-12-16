@@ -15,6 +15,18 @@ All notable changes are listed here. The format follows
   and text typed on the phone opens Search with it. Messages sent from the Jellyfin dashboard
   appear on the TV. The sign-in, PIN and profile screens stay with whoever is at the TV
 
+### Changed
+
+- The subtitle picker (Bottom / Top columns, with the second subtitle on) is now a
+  see-through panel over the right half of the picture, top to bottom, and the control bar
+  steps aside while it's open, so you can watch the subtitles change as you pick. It shows up
+  to 11 tracks and scrolls for more
+
+### Fixed
+
+- With many subtitle tracks the picker went off the top of the screen, hiding its title, the
+  Bottom / Top headings and the first tracks
+
 ## [0.6.0] - 2026-12-15
 
 ### Added

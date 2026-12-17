@@ -26,6 +26,8 @@ All notable changes are listed here. The format follows
 
 ### Fixed
 
+- The bottom subtitle line no longer sits on the control bar's buttons: it moves up while
+  the bar is open and goes back when it closes (your chosen height is kept)
 - With many subtitle tracks the picker went off the top of the screen, hiding its title, the
   Bottom / Top headings and the first tracks
 

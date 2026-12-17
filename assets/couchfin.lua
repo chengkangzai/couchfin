@@ -331,7 +331,28 @@ local function draw_pick(a)
     text(a, (px0 + W) / 2, H - 46, 5, 24, DIM, "▲ ▼ track    ◀ ▶ Bottom / Top    OK put it there    Back done", false)
 end
 
+-- While the control bar is up, the bottom subtitle line moves above it (it would sit on the
+-- buttons otherwise), and goes back when the bar closes. Not in the Aa panel, where you set
+-- that height and want to see where it really is, nor in the picker, which hides the bar.
+-- Only sub-pos changes, so the height you chose (and Couchfin saves) is untouched.
+local LIFTED_POS = 68 -- the subtitle's bottom edge, % of the screen: just above "Up next"
+local lifted_from = nil
+local function lift_subs()
+    local want = is_open and zone ~= "subs" and zone ~= "pick"
+    if want and not lifted_from then
+        local p = mp.get_property_number("sub-pos", 100)
+        if p > LIFTED_POS then
+            lifted_from = p
+            mp.set_property_number("sub-pos", LIFTED_POS)
+        end
+    elseif not want and lifted_from then
+        mp.set_property_number("sub-pos", lifted_from)
+        lifted_from = nil
+    end
+end
+
 local function render()
+    lift_subs()
     if not is_open then
         overlay:remove()
         hide_thumb()

@@ -1,0 +1,12 @@
+[Unit]
+Description=Send TV sound to a connected Bluetooth speaker
+After=bluetooth.service bluealsa.service
+Wants=bluetooth.service
+
+[Service]
+ExecStart=/usr/local/bin/tv-audio-follow
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

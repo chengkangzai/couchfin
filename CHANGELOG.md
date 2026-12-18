@@ -6,6 +6,14 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Bluetooth speakers and headphones** in Settings → Bluetooth: switch Bluetooth on, find
+  speakers in pairing mode, pair and connect, disconnect or forget them, all with the remote.
+  Couchfin talks to BlueZ, so it works on any Linux distribution; PipeWire then sends the
+  sound to the speaker by itself, and boxes with plain ALSA get `tv-audio-follow` and an ALSA
+  template with a limiter (contrib/raspberry-pi/bluetooth, [docs/bluetooth.md](docs/bluetooth.md))
+
 ## [0.7.0] - 2026-12-17
 
 ### Added

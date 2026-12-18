@@ -1,0 +1,43 @@
+#!/bin/bash
+# Sends the TV's sound to a connected Bluetooth speaker, and back to the built-in output when
+# it disconnects. For boxes with plain ALSA and bluez-alsa (no PipeWire, which does this by
+# itself). Every few seconds it asks BlueZ which speaker is connected and, when that changes,
+# rewrites /etc/asound.conf from a template; apps pick it up when they next open the sound
+# device (each new video).
+#
+# Couchfin's Settings → Bluetooth pairs and connects; this decides where the sound goes, so
+# it also works for YouTube, Kodi or anything else on the box.
+set -u
+TEMPLATE=${TEMPLATE:-/etc/tv-audio/asound.conf.in}
+OUT=${OUT:-/etc/asound.conf}
+LOCAL_PCM=${LOCAL_PCM:-sysdefault:CARD=Headphones}
+EVERY=${EVERY:-3}
+
+# the address of the first connected device that plays sound (A2DP sink), or nothing
+speaker() {
+    bluetoothctl devices Connected 2>/dev/null | while read -r _ mac _; do
+        if bluetoothctl info "$mac" 2>/dev/null | grep -q "UUID: Audio Sink"; then
+            echo "$mac"
+            break
+        fi
+    done
+}
+
+apply() {
+    local pcm=$LOCAL_PCM
+    [ -n "$1" ] && pcm="bluealsa:DEV=$1,PROFILE=a2dp"
+    sed "s|@OUTPUT@|$pcm|" "$TEMPLATE" >"$OUT.tmp" && mv "$OUT.tmp" "$OUT"
+    echo "sound goes to ${1:-the built-in output}"
+}
+
+[ "${1:-}" = "--once" ] && { apply "$(speaker)"; exit; }
+
+cur=$(speaker)
+apply "$cur"
+while sleep "$EVERY"; do
+    now=$(speaker)
+    if [ "$now" != "$cur" ]; then
+        apply "$now"
+        cur=$now
+    fi
+done

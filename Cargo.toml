@@ -49,6 +49,8 @@ rodio = { version = "0.23", default-features = false, features = ["playback"] }
 deunicode = "1.6.2"
 tokio-tungstenite = { version = "0.28", default-features = false, features = ["connect", "rustls-tls-native-roots"] }
 futures-util = { version = "0.3.34", default-features = false, features = ["sink"] }
+# Bluetooth speakers, through BlueZ on the system bus (pure Rust, no libdbus)
+zbus = { version = "5", default-features = false, features = ["tokio"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # couchfin-remote (the remote button helper)

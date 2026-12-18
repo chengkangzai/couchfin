@@ -1,0 +1,39 @@
+# TV audio chain: apps -> limiter (+6 dB, ceiling -1 dB) -> "Boost" volume (max 0 dB) -> output.
+# Written by tv-audio-follow from /etc/tv-audio/asound.conf.in: edit that, not /etc/asound.conf.
+# @OUTPUT@ becomes the built-in output, or bluealsa:DEV=<speaker>,PROFILE=a2dp while a
+# Bluetooth speaker is connected.
+# The limiter lets the volume keys go 6 dB louder than full scale without crackling: loud
+# peaks are squashed instead of clipped. Needs swh-plugins.
+pcm.!default {
+    type plug
+    slave.pcm "limited"
+}
+pcm.limited {
+    type ladspa
+    slave.pcm "limvol"
+    path "/usr/lib/ladspa"
+    plugins [ {
+        label fastLookaheadLimiter
+        policy none
+        input.bindings.0 "Input 1"
+        input.bindings.1 "Input 2"
+        output.bindings.0 "Output 1"
+        output.bindings.1 "Output 2"
+        input { controls [ 6 -1 0.3 ] }
+    } ]
+}
+pcm.limvol {
+    type plug
+    slave { pcm "boostvol"; format S16_LE; rate 48000; channels 2 }
+}
+pcm.boostvol {
+    type softvol
+    slave.pcm "tvout"
+    control { name "Boost"; card "Headphones" }
+    max_dB 0.0
+}
+pcm.tvout {
+    type plug
+    slave.pcm "@OUTPUT@"
+}
+ctl.!default { type hw; card "Headphones" }

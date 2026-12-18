@@ -36,7 +36,7 @@ Most Jellyfin TV clients are web apps, and on a small ARM board they crawl. Couc
 | **Browse** | Continue Watching, Next Up, favourites, libraries in Grid, List or Netflix-style Showcase, A–Z that understands Chinese, Korean and Japanese titles, search that finds 咱们裸熊 from "zmlx" |
 | **Watch** | Resume anywhere, Skip intro / credits, Up next with autoplay, a control bar with seek previews, server conversion only when the device can't cope |
 | **Subtitles** | Switch while watching, two at once (any track on top or bottom), size / height / timing, and each show remembers its choice |
-| **Sound** | Night mode (even volume), Clear voices (dialogue over music and effects) and a volume boost up to +20 dB, changed live while watching |
+| **Sound** | Night mode (even volume), Clear voices (dialogue over music and effects) and a volume boost up to +20 dB, changed live while watching; pair Bluetooth speakers and headphones in Settings |
 | **The couch** | Profiles with optional PINs, a screensaver (backdrops or a night clock), soft interface sounds, HDMI-CEC hooks for the TV |
 | **Remotes** | Teach it any remote's buttons with a drawn remote in Settings → Remote, or use the Jellyfin app on your phone as the remote |
 

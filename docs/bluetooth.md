@@ -1,0 +1,61 @@
+# Bluetooth speakers and headphones
+
+**Settings → Bluetooth** pairs and connects Bluetooth speakers and headphones with the remote:
+
+1. Switch **Bluetooth** on.
+2. Put the speaker in pairing mode (usually a long press on its Bluetooth button) and choose
+   **Find speakers**. It shows up in the list within a few seconds.
+3. Choose it, then **Pair and connect**. Next time it reconnects by itself when it's switched
+   on; choose it again to **Disconnect** or **Forget** it.
+
+Only things that play sound are listed (no phones or keyboards), and Couchfin only accepts a
+pairing it started itself, so nobody nearby can pair with the TV on their own.
+
+## Who does what
+
+Couchfin talks to **BlueZ**, the Bluetooth service of every Linux distribution, over D-Bus.
+That part is the same on Debian, Ubuntu, Fedora, Arch and Raspberry Pi OS.
+
+Where the sound goes once a speaker is connected is up to the system's audio setup, not
+Couchfin, so it works the same for every app on the box:
+
+- **PipeWire** (the default on current desktop distributions, Ubuntu 22.10+, Fedora,
+  Debian 12+ desktops): nothing to do. It moves the sound to a speaker as soon as it
+  connects, and back when it disconnects. Install `libspa-0.2-bluetooth` (Debian/Ubuntu) if
+  pairing works but there's no sound.
+- **Plain ALSA** (a minimal TV box such as the [Raspberry Pi setup](raspberry-pi.md)): install
+  [bluez-alsa](https://github.com/arkq/bluez-alsa) and the small `tv-audio-follow` helper
+  below.
+
+If **Pair and connect** says the device has no Bluetooth audio service, neither of these is
+installed.
+
+## Plain ALSA: bluez-alsa and tv-audio-follow
+
+```sh
+sudo apt install bluez bluez-alsa-utils swh-plugins
+sudo rfkill unblock bluetooth
+sudo mkdir -p /etc/tv-audio
+sudo cp contrib/raspberry-pi/bluetooth/asound.conf.in /etc/tv-audio/
+sudo install -m 755 contrib/raspberry-pi/bluetooth/tv-audio-follow /usr/local/bin/
+sudo cp contrib/raspberry-pi/bluetooth/tv-audio-follow.service /etc/systemd/system/
+sudo systemctl enable --now tv-audio-follow
+```
+
+`tv-audio-follow` checks every few seconds which speaker is connected and writes
+`/etc/asound.conf` from `/etc/tv-audio/asound.conf.in` (edit the template, not the result):
+sound goes to the speaker while it's connected, and to the built-in output otherwise. Apps
+pick the change up when they next open the sound device, which is the next video.
+
+The template also has a limiter: the volume keys can go 6 dB past full scale, and loud
+peaks are squashed instead of crackling. `LOCAL_PCM` in the service's environment sets the
+built-in output (default `sysdefault:CARD=Headphones`, the Raspberry Pi's 3.5 mm jack).
+
+## Good to know
+
+- Bluetooth sound arrives a fraction of a second late (often 0.1–0.2 s). mpv keeps the
+  picture in step on most speakers; if lips and voices drift, the speaker reports its delay
+  wrongly.
+- A speaker that's switched off while a video plays leaves that video silent; the next video
+  plays on the built-in output.
+- `bluetoothctl` does everything this page does, from a terminal.

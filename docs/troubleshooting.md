@@ -84,6 +84,11 @@ same Sound panel:
 
 Both change instantly while the video plays, and your choice is kept for the next video.
 
+**A Bluetooth speaker paired but plays nothing.** The system needs a Bluetooth audio
+service: PipeWire with `libspa-0.2-bluetooth`, or bluez-alsa with `tv-audio-follow`; see
+[bluetooth.md](bluetooth.md). If Couchfin says Bluetooth is switched off for the whole
+system, run `sudo rfkill unblock bluetooth`.
+
 **Interface clicks are annoying.** Settings → Sound → Interface sounds.
 
 ## Subtitles

@@ -104,6 +104,9 @@ mpv uses PulseAudio or PipeWire when they are running; otherwise ALSA. For HDMI 
 without a sound server, set `COUCHFIN_MPV_ARGS="--ao=alsa --audio-device=alsa/hdmi:CARD=vc4hdmi0"`
 (`mpv --audio-device=help` lists the names).
 
+For Bluetooth speakers, and a limiter so the volume keys never crackle, see
+[bluetooth.md](bluetooth.md#plain-alsa-bluez-alsa-and-tv-audio-follow).
+
 ## Troubleshooting
 
 - **The menus are slow**: check step 2 (`eglinfo` must say V3D).

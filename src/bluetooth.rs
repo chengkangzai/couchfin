@@ -1,0 +1,404 @@
+//! Bluetooth speakers and headphones, through BlueZ (the Linux Bluetooth service) over D-Bus.
+//!
+//! Couchfin only does what a couch needs: switch Bluetooth on, find speakers, pair, connect,
+//! disconnect and forget. Where the sound then goes is the operating system's job: PipeWire
+//! moves it to a connected speaker by itself; on a box with plain ALSA, a small helper does
+//! (see docs/bluetooth.md). BlueZ's D-Bus API is the same on every Linux distribution, so this
+//! page works wherever BlueZ runs. Elsewhere (macOS, no BlueZ, no adapter) it says why not.
+
+use anyhow::{Result, anyhow};
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tokio::sync::OnceCell;
+use zbus::Connection;
+use zbus::zvariant::{ObjectPath, OwnedValue, Value};
+
+/// The Bluetooth service UUID of a device that plays sound we send it (A2DP sink).
+pub const A2DP_SINK: &str = "0000110b-0000-1000-8000-00805f9b34fb";
+const BLUEZ: &str = "org.bluez";
+const AGENT_PATH: &str = "/couchfin/agent";
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Device {
+    pub path: String,
+    pub address: String,
+    pub name: String,
+    pub paired: bool,
+    pub connected: bool,
+    /// a speaker, headphones or other thing that plays sound
+    pub audio: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct State {
+    /// the adapter's D-Bus path; None when there is no Bluetooth here
+    pub adapter: Option<String>,
+    pub powered: bool,
+    pub discovering: bool,
+    /// audio devices only, connected first, then paired, then by name
+    pub devices: Vec<Device>,
+}
+
+/// Is this a device that plays sound we send it? Its services when it says (an A2DP sink),
+/// otherwise its kind: BlueZ's icon ("audio-card" for speakers, "audio-headphones"…) or,
+/// without one, the class bits. TVs share the speakers' "audio/video" class but are a
+/// "video-display", so they stay out.
+pub fn is_audio(uuids: &[String], icon: &str, class: u32) -> bool {
+    if uuids.iter().any(|u| u.eq_ignore_ascii_case(A2DP_SINK)) {
+        return true;
+    }
+    if !icon.is_empty() {
+        return icon.starts_with("audio-");
+    }
+    // audio/video major class; minor: headset, hands-free, loudspeaker, headphones,
+    // portable audio, car audio, hi-fi
+    (class >> 8) & 0x1f == 0x04 && matches!((class >> 2) & 0x3f, 1 | 2 | 5 | 6 | 7 | 8 | 10)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Action {
+    Connect,
+    Disconnect,
+    Forget,
+}
+
+/// What OK on a device offers, most likely first.
+pub fn actions(d: &Device) -> Vec<Action> {
+    if d.connected {
+        vec![Action::Disconnect, Action::Forget]
+    } else if d.paired {
+        vec![Action::Connect, Action::Forget]
+    } else {
+        vec![Action::Connect]
+    }
+}
+
+pub fn action_label(a: Action, d: &Device) -> &'static str {
+    match a {
+        Action::Connect if d.paired => "Connect",
+        Action::Connect => "Pair and connect",
+        Action::Disconnect => "Disconnect",
+        Action::Forget => "Forget this device",
+    }
+}
+
+pub fn status(d: &Device) -> &'static str {
+    if d.connected {
+        "Connected"
+    } else if d.paired {
+        "Paired"
+    } else {
+        "Found"
+    }
+}
+
+pub fn sort(devices: &mut [Device]) {
+    devices.sort_by(|a, b| {
+        (!a.connected, !a.paired, a.name.to_lowercase()).cmp(&(!b.connected, !b.paired, b.name.to_lowercase()))
+    });
+}
+
+/// BlueZ's error names in plain words. The second half says what to do about it.
+pub fn explain(e: &anyhow::Error) -> String {
+    let s = format!("{e:#}");
+    let has = |k: &str| s.contains(k);
+    if has("org.freedesktop.DBus.Error.ServiceUnknown") || has("org.bluez was not provided") {
+        "The Bluetooth service (BlueZ) isn't running on this device.".into()
+    } else if has("No Bluetooth adapter") {
+        "This device has no Bluetooth adapter.".into()
+    } else if has("Blocked") || has("rfkill") {
+        "Bluetooth is switched off for the whole system. Turn it on with: sudo rfkill unblock bluetooth".into()
+    } else if has("profile-unavailable") || has("NotAvailable") || has("Protocol not available") {
+        "Paired, but this device has no Bluetooth audio service to play through it. Install PipeWire, or bluez-alsa (see Couchfin's Bluetooth guide).".into()
+    } else if has("AuthenticationFailed") || has("AuthenticationRejected") || has("AuthenticationCanceled") {
+        "The speaker refused to pair. Put it in pairing mode and try again.".into()
+    } else if has("Page Timeout") || has("page-timeout") || has("host-down") || has("ConnectionAttemptFailed") {
+        "The speaker didn't answer. Check it's on and nearby, then try again.".into()
+    } else if has("AccessDenied") {
+        "Not allowed to use Bluetooth. Check the D-Bus policy for org.bluez.".into()
+    } else if has("No such file or directory") || has("Connection refused") || has("system bus") {
+        "Bluetooth isn't available here (no system D-Bus).".into()
+    } else {
+        format!("Bluetooth: {s}")
+    }
+}
+
+// ------------------------------------------------------------------------------------------
+// talking to BlueZ
+
+static CONN: OnceCell<Connection> = OnceCell::const_new();
+
+/// One system-bus connection for the app's lifetime: BlueZ ends a search, and forgets the
+/// pairing agent, when the client that started it goes away.
+async fn conn() -> Result<&'static Connection> {
+    CONN.get_or_try_init(|| async { Connection::system().await.map_err(|e| anyhow!("no system bus: {e}")) }).await
+}
+
+async fn call<B>(path: &str, iface: &str, method: &str, body: &B) -> Result<zbus::Message>
+where
+    B: serde::Serialize + zbus::zvariant::DynamicType,
+{
+    let c = conn().await?;
+    Ok(c.call_method(Some(BLUEZ), path, Some(iface), method, body).await?)
+}
+
+async fn set_prop(path: &str, iface: &str, name: &str, v: Value<'_>) -> Result<()> {
+    call(path, "org.freedesktop.DBus.Properties", "Set", &(iface, name, v)).await?;
+    Ok(())
+}
+
+type Props = HashMap<String, OwnedValue>;
+
+fn prop<T: TryFrom<OwnedValue>>(p: &Props, k: &str) -> Option<T> {
+    p.get(k).and_then(|v| v.try_clone().ok()).and_then(|v| T::try_from(v).ok())
+}
+
+/// The adapter and every audio device BlueZ knows: paired ones, and any found by a search.
+pub async fn state() -> Result<State> {
+    let msg = call("/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects", &()).await?;
+    let objs: HashMap<zbus::zvariant::OwnedObjectPath, HashMap<String, Props>> = msg.body().deserialize()?;
+    let mut st = State::default();
+    let mut paths: Vec<_> = objs.keys().map(|p| p.as_str().to_string()).collect();
+    paths.sort(); // hci0 before hci1
+    for path in &paths {
+        let ifaces = &objs[&zbus::zvariant::OwnedObjectPath::try_from(path.as_str())?];
+        if let Some(a) = ifaces.get("org.bluez.Adapter1")
+            && st.adapter.is_none()
+        {
+            st.adapter = Some(path.clone());
+            st.powered = prop(a, "Powered").unwrap_or(false);
+            st.discovering = prop(a, "Discovering").unwrap_or(false);
+        }
+    }
+    let Some(adapter) = st.adapter.clone() else { return Err(anyhow!("No Bluetooth adapter")) };
+    for path in &paths {
+        let ifaces = &objs[&zbus::zvariant::OwnedObjectPath::try_from(path.as_str())?];
+        let Some(d) = ifaces.get("org.bluez.Device1") else { continue };
+        if !path.starts_with(&format!("{adapter}/")) {
+            continue;
+        }
+        let uuids: Vec<String> = prop(d, "UUIDs").unwrap_or_default();
+        let icon: String = prop(d, "Icon").unwrap_or_default();
+        let class: u32 = prop(d, "Class").unwrap_or(0);
+        if !is_audio(&uuids, &icon, class) {
+            continue;
+        }
+        let address: String = prop(d, "Address").unwrap_or_default();
+        let name: String = prop(d, "Alias").or_else(|| prop(d, "Name")).unwrap_or_else(|| address.clone());
+        st.devices.push(Device {
+            path: path.clone(),
+            name,
+            address,
+            paired: prop(d, "Paired").unwrap_or(false),
+            connected: prop(d, "Connected").unwrap_or(false),
+            audio: true,
+        });
+    }
+    sort(&mut st.devices);
+    Ok(st)
+}
+
+pub async fn set_powered(adapter: &str, on: bool) -> Result<()> {
+    set_prop(adapter, "org.bluez.Adapter1", "Powered", Value::from(on)).await
+}
+
+/// Starts looking for speakers in pairing mode. BlueZ keeps searching until [`stop_search`]
+/// (or until Couchfin closes).
+pub async fn search(adapter: &str) -> Result<()> {
+    let mut filter: HashMap<&str, Value> = HashMap::new();
+    filter.insert("Transport", Value::from("bredr")); // speakers are classic Bluetooth
+    let _ = call(adapter, "org.bluez.Adapter1", "SetDiscoveryFilter", &(filter,)).await;
+    match call(adapter, "org.bluez.Adapter1", "StartDiscovery", &()).await {
+        Err(e) if format!("{e:#}").contains("InProgress") => Ok(()),
+        r => r.map(|_| ()),
+    }
+}
+
+pub async fn stop_search(adapter: &str) -> Result<()> {
+    match call(adapter, "org.bluez.Adapter1", "StopDiscovery", &()).await {
+        Err(e) if format!("{e:#}").contains("NotReady") || format!("{e:#}").contains("Failed") => Ok(()),
+        r => r.map(|_| ()),
+    }
+}
+
+/// Pairs (when needed), trusts (so it reconnects by itself) and connects.
+pub async fn connect(d: &Device) -> Result<()> {
+    if !d.paired {
+        ensure_agent().await?;
+        allow_pairing_for(Duration::from_secs(60));
+        let r = call(&d.path, "org.bluez.Device1", "Pair", &()).await;
+        allow_pairing_for(Duration::ZERO);
+        match r {
+            Err(e) if format!("{e:#}").contains("AlreadyExists") => {}
+            r => {
+                r?;
+            }
+        }
+    }
+    set_prop(&d.path, "org.bluez.Device1", "Trusted", Value::from(true)).await?;
+    call(&d.path, "org.bluez.Device1", "Connect", &()).await?;
+    Ok(())
+}
+
+pub async fn disconnect(d: &Device) -> Result<()> {
+    call(&d.path, "org.bluez.Device1", "Disconnect", &()).await?;
+    Ok(())
+}
+
+pub async fn forget(d: &Device) -> Result<()> {
+    let adapter = d.path.rsplit_once('/').map_or("", |p| p.0).to_string();
+    let path = ObjectPath::try_from(d.path.as_str())?;
+    call(&adapter, "org.bluez.Adapter1", "RemoveDevice", &(path,)).await?;
+    Ok(())
+}
+
+// ------------------------------------------------------------------------------------------
+// the pairing agent: speakers pair with "just works", but BlueZ still asks an agent to agree.
+// Ours agrees only while Couchfin itself is pairing (a minute at most), so a stranger's phone
+// can't pair with the TV by itself.
+
+static PAIRING_UNTIL: AtomicU64 = AtomicU64::new(0);
+
+fn now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+fn allow_pairing_for(d: Duration) {
+    PAIRING_UNTIL.store(if d.is_zero() { 0 } else { now() + d.as_secs() }, Ordering::SeqCst);
+}
+
+fn pairing_allowed() -> bool {
+    now() < PAIRING_UNTIL.load(Ordering::SeqCst)
+}
+
+#[derive(Debug, zbus::DBusError)]
+#[zbus(prefix = "org.bluez.Error")]
+enum AgentError {
+    #[zbus(error)]
+    ZBus(zbus::Error),
+    Rejected(String),
+}
+
+fn agree() -> Result<(), AgentError> {
+    if pairing_allowed() { Ok(()) } else { Err(AgentError::Rejected("not pairing now".into())) }
+}
+
+struct Agent;
+
+#[zbus::interface(name = "org.bluez.Agent1")]
+impl Agent {
+    fn release(&self) {}
+    fn request_pin_code(&self, _device: ObjectPath<'_>) -> Result<String, AgentError> {
+        agree().map(|_| "0000".into()) // what old speakers without a screen expect
+    }
+    fn display_pin_code(&self, _device: ObjectPath<'_>, _pin: &str) -> Result<(), AgentError> {
+        agree()
+    }
+    fn request_passkey(&self, _device: ObjectPath<'_>) -> Result<u32, AgentError> {
+        agree().map(|_| 0)
+    }
+    fn display_passkey(&self, _device: ObjectPath<'_>, _passkey: u32, _entered: u16) {}
+    fn request_confirmation(&self, _device: ObjectPath<'_>, _passkey: u32) -> Result<(), AgentError> {
+        agree()
+    }
+    fn request_authorization(&self, _device: ObjectPath<'_>) -> Result<(), AgentError> {
+        agree()
+    }
+    fn authorize_service(&self, _device: ObjectPath<'_>, _uuid: &str) -> Result<(), AgentError> {
+        agree()
+    }
+    fn cancel(&self) {}
+}
+
+static AGENT: OnceCell<()> = OnceCell::const_new();
+
+async fn ensure_agent() -> Result<()> {
+    AGENT
+        .get_or_try_init(|| async {
+            let c = conn().await?;
+            c.object_server().at(AGENT_PATH, Agent).await?;
+            let path = ObjectPath::try_from(AGENT_PATH)?;
+            match call("/org/bluez", "org.bluez.AgentManager1", "RegisterAgent", &(&path, "NoInputNoOutput")).await {
+                Err(e) if format!("{e:#}").contains("AlreadyExists") => {}
+                r => {
+                    r?;
+                }
+            }
+            // the default agent is the one asked about pairings nobody else started; ours
+            // refuses those, which is what we want
+            let _ = call("/org/bluez", "org.bluez.AgentManager1", "RequestDefaultAgent", &(&path,)).await;
+            Ok::<(), anyhow::Error>(())
+        })
+        .await?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dev(name: &str, paired: bool, connected: bool) -> Device {
+        Device { name: name.into(), paired, connected, audio: true, ..Default::default() }
+    }
+
+    #[test]
+    fn speakers_are_recognised_before_and_after_pairing() {
+        assert!(is_audio(&[A2DP_SINK.to_uppercase()], "", 0), "by service, once paired");
+        assert!(is_audio(&[], "audio-card", 0), "by icon, while searching");
+        assert!(is_audio(&[], "", 0x240404), "by class: audio/video, wearable headset");
+        assert!(is_audio(&[], "", 0x240414), "by class: loudspeaker");
+        assert!(!is_audio(&[], "video-display", 0x0c043c), "a TV is audio/video too, but not a speaker");
+        assert!(!is_audio(&[], "", 0x0c043c), "nor by class alone");
+        assert!(!is_audio(&[], "phone", 0x5a020c), "a phone is not a speaker");
+        assert!(!is_audio(&[], "input-keyboard", 0x2540), "nor a keyboard");
+    }
+
+    #[test]
+    fn ok_on_a_device_offers_what_makes_sense_now() {
+        let found = dev("JBL Go", false, false);
+        assert_eq!(actions(&found), vec![Action::Connect]);
+        assert_eq!(action_label(Action::Connect, &found), "Pair and connect");
+        let paired = dev("JBL Go", true, false);
+        assert_eq!(actions(&paired), vec![Action::Connect, Action::Forget]);
+        assert_eq!(action_label(Action::Connect, &paired), "Connect");
+        let on = dev("JBL Go", true, true);
+        assert_eq!(actions(&on), vec![Action::Disconnect, Action::Forget]);
+        assert_eq!(status(&on), "Connected");
+        assert_eq!(status(&paired), "Paired");
+        assert_eq!(status(&found), "Found");
+    }
+
+    #[test]
+    fn connected_speakers_come_first_then_paired_then_found() {
+        let mut v = vec![
+            dev("b found", false, false),
+            dev("z paired", true, false),
+            dev("a found", false, false),
+            dev("m on", true, true),
+        ];
+        sort(&mut v);
+        let names: Vec<_> = v.iter().map(|d| d.name.as_str()).collect();
+        assert_eq!(names, ["m on", "z paired", "a found", "b found"]);
+    }
+
+    #[test]
+    fn errors_say_what_to_do() {
+        let e = |s: &str| explain(&anyhow!("{s}"));
+        assert!(e("org.bluez.Error.Blocked: Operation not permitted").contains("rfkill unblock"));
+        assert!(e("org.bluez.Error.NotAvailable: br-connection-profile-unavailable").contains("PipeWire"));
+        assert!(e("org.freedesktop.DBus.Error.ServiceUnknown: The name org.bluez was not provided").contains("BlueZ"));
+        assert!(e("org.bluez.Error.Failed: Page Timeout").contains("didn't answer"));
+        assert!(e("No Bluetooth adapter").contains("no Bluetooth adapter"));
+    }
+
+    #[test]
+    fn the_agent_only_agrees_while_we_are_pairing() {
+        allow_pairing_for(Duration::ZERO);
+        assert!(agree().is_err(), "a pairing nobody here started is refused");
+        allow_pairing_for(Duration::from_secs(60));
+        assert!(agree().is_ok());
+        allow_pairing_for(Duration::ZERO);
+        assert!(agree().is_err());
+    }
+}

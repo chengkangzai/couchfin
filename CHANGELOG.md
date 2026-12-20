@@ -8,6 +8,9 @@ All notable changes are listed here. The format follows
 
 ### Added
 
+- **Which version?** A title with several versions (a 4K and a 1080p file, a director's cut)
+  asks which one to play, each named with its resolution, codec, HDR and size. Before, the
+  first one always played
 - **Audio delay**, for sound that doesn't match the lips (Bluetooth speakers play late): under
   the control bar's Sound button in 25 ms steps while watching, or Settings → Sound → Audio
   delay. Kept for each sound output separately, so the speaker's delay doesn't follow you

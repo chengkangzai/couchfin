@@ -26,6 +26,8 @@
   and the trailer (a trailer file on the server, or YouTube through
   [yt-dlp](https://github.com/yt-dlp/yt-dlp) when it is installed)
 - Resume or start over
+- **Which version?** for titles with more than one (a 4K and a 1080p file, a director's cut):
+  each is listed with its resolution, codec, HDR and size
 - Watch progress is reported to Jellyfin, so it stays in sync with your other devices
 - **Subtitles you can switch while the video plays**: press ↑ for a large on-screen menu
   (↓ for audio). External subtitle files get readable names (`中文`, `English · SDH`,

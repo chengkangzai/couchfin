@@ -474,6 +474,56 @@ pub struct Playback {
     pub audio_streams: Vec<(i64, String)>,
     /// Set when the server is converting the video (HLS); the session to stop afterwards.
     pub play_session_id: String,
+    /// Every version of the title (4K and 1080p files, a director's cut…), when there are more
+    /// than one; `media_source_id` is the one being played.
+    pub versions: Vec<Version>,
+}
+
+/// One version of a title: a Jellyfin media source.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Version {
+    pub id: String,
+    pub name: String,
+    /// "4K · HEVC · HDR · 58.1 GB"
+    pub detail: String,
+}
+
+/// The versions of a title, from its MediaSources (empty when there is only one).
+pub fn versions(item: &Value) -> Vec<Version> {
+    let all = item["MediaSources"].as_array().cloned().unwrap_or_default();
+    if all.len() < 2 {
+        return vec![];
+    }
+    all.iter()
+        .enumerate()
+        .map(|(n, ms)| {
+            let video = ms["MediaStreams"]
+                .as_array()
+                .and_then(|a| a.iter().find(|st| s(st, "Type") == "Video").cloned())
+                .unwrap_or_default();
+            let (w, h) = (i(&video, "Width").unwrap_or(0), i(&video, "Height").unwrap_or(0));
+            let res = match (w, h) {
+                (w, h) if w >= 3800 || h >= 2100 => "4K".to_string(),
+                (w, _) if w >= 1900 => "1080p".to_string(),
+                (w, _) if w >= 1260 => "720p".to_string(),
+                (_, h) if h > 0 => format!("{h}p"),
+                _ => String::new(),
+            };
+            let range = s(&video, "VideoRange");
+            let range = if range.is_empty() || range == "SDR" { String::new() } else { range };
+            let size = i(ms, "Size").map_or(String::new(), |b| format!("{:.1} GB", b as f64 / 1e9));
+            // Jellyfin names versions after the file: "Dune (2021)", "[1080p]"
+            let name = s(ms, "Name").trim().trim_start_matches('[').trim_end_matches(']').trim().to_string();
+            let name = if name.is_empty() { format!("Version {}", n + 1) } else { name };
+            let lower = name.to_lowercase();
+            let detail = [res, s(&video, "Codec").to_uppercase(), range, size]
+                .into_iter()
+                .filter(|x| !x.is_empty() && !lower.contains(&x.to_lowercase()))
+                .collect::<Vec<_>>()
+                .join(" · ");
+            Version { id: s(ms, "Id"), name, detail }
+        })
+        .collect()
 }
 
 /// A part of a video that can be skipped.
@@ -525,6 +575,7 @@ impl Playback {
             height: 1080,
             audio_streams: vec![],
             play_session_id: String::new(),
+            versions: vec![],
         }
     }
 }
@@ -1207,7 +1258,8 @@ impl Jellyfin {
     }
 
     // ---- playback -----------------------------------------------------------
-    pub async fn playback(&self, id: &str) -> Result<Playback> {
+    /// Everything needed to play `id`; `source` picks one of its versions (default: the first).
+    pub async fn playback(&self, id: &str, source: Option<&str>) -> Result<Playback> {
         let uid = self.cfg.user_id.clone();
         let p_item = format!("/Items/{id}");
         let q = [("userId", uid.as_str()), ("fields", "MediaSources,MediaStreams,Trickplay")];
@@ -1228,7 +1280,12 @@ impl Jellyfin {
             })
             .filter(|g| g.end - g.start >= 1.0 && g.kind != "Unknown")
             .collect();
-        let ms = it["MediaSources"].get(0).ok_or_else(|| anyhow!("no media source"))?;
+        let all = it["MediaSources"].as_array().cloned().unwrap_or_default();
+        let ms = source
+            .and_then(|src| all.iter().find(|m| s(m, "Id") == src))
+            .or(all.first())
+            .ok_or_else(|| anyhow!("no media source"))?;
+        let versions = versions(&it);
         let msid = s(ms, "Id");
         let container = {
             let c = s(ms, "Container");
@@ -1297,6 +1354,7 @@ impl Jellyfin {
             height,
             audio_streams,
             play_session_id: String::new(),
+            versions,
         })
     }
 
@@ -1562,6 +1620,32 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn versions_are_named_with_resolution_codec_range_and_size() {
+        let one = serde_json::json!({"MediaSources": [{"Id": "a"}]});
+        assert!(versions(&one).is_empty(), "one file: nothing to choose");
+        let two = serde_json::json!({"MediaSources": [
+            {"Id": "a", "Name": "Dune - 4K", "Size": 58_100_000_000i64, "MediaStreams": [
+                {"Type": "Audio"},
+                {"Type": "Video", "Width": 3840, "Height": 1600, "Codec": "hevc", "VideoRange": "HDR"}]},
+            {"Id": "b", "Size": 9_000_000_000i64, "MediaStreams": [
+                {"Type": "Video", "Width": 1920, "Height": 800, "Codec": "h264", "VideoRange": "SDR"}]}
+        ]});
+        let v = versions(&two);
+        assert_eq!(
+            v[0],
+            Version { id: "a".into(), name: "Dune - 4K".into(), detail: "HEVC · HDR · 58.1 GB".into() },
+            "the name already says 4K"
+        );
+        assert_eq!(v[1].name, "Version 2");
+        assert_eq!(v[1].detail, "1080p · H264 · 9.0 GB", "letterboxed 1920x800 is still 1080p");
+        let bracketed = serde_json::json!({"MediaSources": [{"Id": "a", "Name": "2012 (2009)"},
+            {"Id": "b", "Name": "[1080p]", "MediaStreams": [{"Type": "Video", "Width": 1920, "Codec": "h264"}]}]});
+        assert_eq!(versions(&bracketed)[1].name, "1080p");
+        assert_eq!(versions(&bracketed)[1].detail, "H264");
+    }
+
     fn it(id: &str, series: &str, last: &str) -> Item {
         Item { id: id.into(), series_id: series.into(), last_played: last.into(), ..Default::default() }
     }

@@ -449,6 +449,7 @@ fn new_app(ui: &AppWindow, cfg: api::Config, fullscreen: bool) -> App {
         update_installer: !cfg!(test) && update::installer_present(),
         update_running: None,
         update_timer: slint::Timer::default(),
+        play_source: None,
         fullscreen,
         search_model,
         search_seq: 0,
@@ -708,9 +709,21 @@ enum ChooserAction {
     RemoveContinue,
     RemoveHistory,
     Close,
+    /// Which version?: play this media source
+    Version {
+        id: String,
+        resume: bool,
+    },
     /// the power menu (Settings → About → Restart or turn off)
     Reboot,
     PowerOff,
+}
+
+/// How a play() ended: played (with what's next), or the title has versions to choose from.
+#[allow(clippy::large_enum_variant)] // one per play(), never stored
+enum Played {
+    Done(player::Outcome, Option<Item>),
+    Choose(Vec<api::Version>, Option<f64>),
 }
 
 /// Which row a title's menu was opened from: decides the "Remove from …" choices.
@@ -779,6 +792,8 @@ struct App {
     /// the service's progress while it runs
     update_running: Option<String>,
     update_timer: slint::Timer,
+    /// the version chosen in "Which version?", for the next play()
+    play_source: Option<String>,
     fullscreen: bool,
     search_model: Rc<VecModel<Card>>,
     search_seq: u64,             // bumps on every query change; stale results are dropped
@@ -3923,6 +3938,26 @@ impl App {
         self.chooser = Some(Chooser { item: it, from, options, focus: 0, countdown: None });
     }
 
+    /// "Which version?" for a title with several (4K and 1080p files, a director's cut…).
+    fn open_versions(&mut self, it: Item, resume: bool, versions: Vec<api::Version>) {
+        self.open_menu(it, From::default());
+        let options: Vec<(String, ChooserAction)> = versions
+            .into_iter()
+            .map(|v| {
+                let label = if v.detail.is_empty() { v.name } else { format!("{} · {}", v.name, v.detail) };
+                (label, ChooserAction::Version { id: v.id, resume })
+            })
+            .collect();
+        self.ui.set_chooser_overview("Which version?".into());
+        self.ui.set_chooser_options(ModelRc::from(Rc::new(VecModel::from(
+            options.iter().map(|(t, _)| SharedString::from(t.as_str())).collect::<Vec<_>>(),
+        ))));
+        if let Some(ch) = self.chooser.as_mut() {
+            ch.options = options;
+            ch.focus = 0;
+        }
+    }
+
     /// After an episode ends: show the next one and play it after a countdown.
     /// Any key stops the countdown and leaves the dialog open.
     fn open_next_episode(&mut self, it: Item) {
@@ -4002,6 +4037,10 @@ impl App {
                     ChooserAction::RemoveContinue => self.remove_from_continue(item),
                     ChooserAction::RemoveHistory => self.remove_from_history(item, from),
                     ChooserAction::Play { resume } => self.play(item, resume),
+                    ChooserAction::Version { id, resume } => {
+                        self.play_source = Some(id);
+                        self.play(item, resume);
+                    }
                     ChooserAction::OpenSeries(id) => {
                         let (api, nav) = (self.api.clone(), self.nav_gen);
                         spawn(async move { api.get_item(&id).await }, move |app, r| {
@@ -4471,6 +4510,8 @@ impl App {
         let remembered_top = self.api.cfg.series_top_subs.get(&series_id).cloned();
         let sid2 = series_id.clone();
         let start_at = self.start_at.take();
+        let source = self.play_source.take();
+        let it2 = it.clone();
         let (ctl_tx, ctl_rx) = tokio::sync::mpsc::unbounded_channel();
         self.player_ctl = Some(ctl_tx);
         let sound: player::SoundHook = std::sync::Arc::new(|name: &str| {
@@ -4480,8 +4521,12 @@ impl App {
         });
         spawn(
             async move {
-                let (p, next) = tokio::join!(api.playback(&id), api.next_episode(&id));
+                let (p, next) = tokio::join!(api.playback(&id, source.as_deref()), api.next_episode(&id));
                 let mut p = p?;
+                // several versions and none chosen yet: ask first
+                if source.is_none() && p.versions.len() > 1 {
+                    return Ok(Played::Choose(p.versions, start_at));
+                }
                 p.remembered_sub = remembered;
                 p.remembered_top = remembered_top;
                 if let Some(max) = player::conversion(&p, &api.cfg.server_conversion) {
@@ -4499,7 +4544,7 @@ impl App {
                 api.stop_conversion(&p).await;
                 let out = out?;
                 let next = if out.ended || out.next_requested { next } else { None };
-                Ok::<_, anyhow::Error>((out, next))
+                Ok::<_, anyhow::Error>(Played::Done(out, next))
             },
             move |app, r| {
                 app.playing = false;
@@ -4509,7 +4554,11 @@ impl App {
                     app.ui.window().set_fullscreen(true);
                 }
                 match r {
-                    Ok((out, next)) => {
+                    Ok(Played::Choose(versions, start_at)) => {
+                        app.start_at = start_at;
+                        app.open_versions(it2, resume, versions);
+                    }
+                    Ok(Played::Done(out, next)) => {
                         if !sid2.is_empty() && (out.sub_pick.is_some() || out.top_pick.is_some()) {
                             if let Some(pick) = out.sub_pick.clone() {
                                 eprintln!("[player] remembering subtitle {pick:?} for series {sid2}");
@@ -6257,6 +6306,24 @@ mod tests {
         assert_eq!(press_all(&mut p, "char:1 char:2 left delete"), PinStep::Typing);
         assert!(p.digits.is_empty());
         assert_eq!(p.press("back"), PinStep::Cancel);
+    }
+
+    #[test]
+    fn a_title_with_versions_asks_which_and_plays_that_one() {
+        let mut a = app(cfg(false));
+        let movie = Item { id: "m".into(), title: "Dune".into(), kind: "Movie".into(), ..Default::default() };
+        let vs = vec![
+            api::Version { id: "uhd".into(), name: "Dune - 4K".into(), detail: "4K · HEVC · 58.1 GB".into() },
+            api::Version { id: "hd".into(), name: "Dune - 1080p".into(), detail: "1080p · H264 · 9.0 GB".into() },
+        ];
+        a.open_versions(movie, true, vs);
+        assert_eq!(a.ui.get_chooser_overview(), "Which version?");
+        let labels: Vec<String> = a.chooser.as_ref().unwrap().options.iter().map(|o| o.0.clone()).collect();
+        assert_eq!(labels, ["Dune - 4K · 4K · HEVC · 58.1 GB", "Dune - 1080p · 1080p · H264 · 9.0 GB"]);
+        keys(&mut a, "down ok");
+        assert!(a.chooser.is_none());
+        assert!(a.playing, "plays straight away");
+        assert!(a.play_source.is_none(), "the choice went to that play()");
     }
 
     fn item(id: &str, fav: bool) -> Item {

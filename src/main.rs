@@ -4557,9 +4557,10 @@ impl App {
         ];
         self.ui.set_chooser_card(Card {
             title: tr("This TV box").into(),
-            subtitle:
-                "Restart it when something is stuck. After Turn off, unplug and plug in the power to start it again."
-                    .into(),
+            subtitle: tr(
+                "Restart it when something is stuck. After Turn off, unplug and plug in the power to start it again.",
+            )
+            .into(),
             ..Default::default()
         });
         self.ui.set_chooser_glyph("power".into());
@@ -4684,7 +4685,7 @@ impl App {
                     && s.state == "working"
                     && a.update_running.as_ref() != Some(&s.message)
                 {
-                    a.update_running = Some(s.message);
+                    a.update_running = Some(update_message(&s));
                     a.refresh_settings();
                 }
             })
@@ -4696,7 +4697,10 @@ impl App {
                 app.update_running = None;
                 match (update::read_status_since(&dir, since), r) {
                     (Some(s), _) if s.state == "done" => {
-                        app.status_for(format!("{}. Restarting…", s.message), 10);
+                        app.status_for(
+                            trf("Couchfin {version} is installed. Restarting…", &[("version", &s.version)]),
+                            10,
+                        );
                         slint::Timer::single_shot(Duration::from_secs(2), || with_app(|a| a.restart_self()));
                     }
                     (Some(s), _) if s.state == "current" => {
@@ -5340,6 +5344,21 @@ impl App {
     }
 }
 
+/// The update service's progress, in the interface's language. couchfin-update runs as root
+/// and writes English; the messages it writes are matched here.
+fn update_message(s: &update::Status) -> String {
+    let v = s.version.as_str();
+    if s.message == "Looking for a new version…" {
+        tr("Looking for a new version…").to_string()
+    } else if s.message == format!("Downloading {v}…") {
+        trf("Downloading {version}…", &[("version", v)])
+    } else if s.message == format!("Installing {v}…") {
+        trf("Installing {version}…", &[("version", v)])
+    } else {
+        s.message.clone()
+    }
+}
+
 // ---------------------------------------------------------------- login flow
 fn start(ui_weak: slint::Weak<AppWindow>) {
     let api = with_app_get(|a| a.api.clone());
@@ -5883,6 +5902,19 @@ mod tests {
         keys(&mut a, "ok"); // any key wakes the screensaver
         assert!(a.saver.is_none());
         assert_eq!(HOOKS_RUN.with(|h| h.borrow().clone()), ["tv-cec-power on", "tv-cec-power on"]);
+    }
+
+    #[test]
+    fn the_update_services_progress_is_translated() {
+        // couchfin-update writes these (src/bin/couchfin-update.rs); keep the two in step
+        let st = |m: &str, v: &str| update::Status { state: "working".into(), version: v.into(), message: m.into() };
+        i18n::set_language("ja");
+        assert_ne!(update_message(&st("Looking for a new version…", "")), "Looking for a new version…");
+        assert_ne!(update_message(&st("Downloading 0.9.0…", "0.9.0")), "Downloading 0.9.0…");
+        assert!(update_message(&st("Installing 0.9.0…", "0.9.0")).contains("0.9.0"));
+        assert_ne!(update_message(&st("Installing 0.9.0…", "0.9.0")), "Installing 0.9.0…");
+        assert_eq!(update_message(&st("apt failed", "0.9.0")), "apt failed", "anything else as it is");
+        i18n::set_language("en");
     }
 
     #[test]

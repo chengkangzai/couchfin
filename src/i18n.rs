@@ -209,6 +209,9 @@ pub fn all() -> serde_json::Value {
 }
 
 #[cfg(test)]
+mod audit;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

@@ -958,6 +958,7 @@ dependencies = [
  "gethostname",
  "i-slint-backend-testing",
  "image",
+ "regex",
  "reqwest",
  "rodio",
  "serde",

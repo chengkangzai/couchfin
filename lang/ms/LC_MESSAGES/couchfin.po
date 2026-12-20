@@ -698,7 +698,7 @@ msgstr "Pilih semasa menonton"
 msgid "With the second subtitle on: the line on top in a show's first episode."
 msgstr "Apabila sari kata kedua dihidupkan: baris di atas dalam episod pertama sesebuah rancangan."
 
-#: src/main.rs assets/couchfin.lua
+#: src/main.rs
 msgid "Audio"
 msgstr "Audio"
 
@@ -1115,6 +1115,10 @@ msgid "Turn off"
 msgstr "Matikan"
 
 #: src/main.rs
+msgid "Restart it when something is stuck. After Turn off, unplug and plug in the power to start it again."
+msgstr "Mula semula jika ada yang tersekat. Selepas Matikan, cabut palam kuasa dan pasang semula untuk menghidupkannya."
+
+#: src/main.rs
 msgid "{current} · {version} is out"
 msgstr "{current} · {version} sudah keluar"
 
@@ -1167,6 +1171,10 @@ msgid "Updating to {version}…"
 msgstr "Mengemas kini ke {version}…"
 
 #: src/main.rs
+msgid "Couchfin {version} is installed. Restarting…"
+msgstr "Couchfin {version} telah dipasang. Bermula semula…"
+
+#: src/main.rs
 msgid "Couldn't restart ({error}). Restart the box to use the new version."
 msgstr "Tidak dapat bermula semula ({error}). Mulakan semula kotak untuk menggunakan versi baharu."
 
@@ -1205,6 +1213,18 @@ msgstr "Tidak dapat memainkannya: {error}"
 #: src/main.rs
 msgid "Couldn't play the trailer: {error}"
 msgstr "Tidak dapat memainkan treler: {error}"
+
+#: src/main.rs
+msgid "Looking for a new version…"
+msgstr "Mencari versi baharu…"
+
+#: src/main.rs
+msgid "Downloading {version}…"
+msgstr "Memuat turun {version}…"
+
+#: src/main.rs
+msgid "Installing {version}…"
+msgstr "Memasang {version}…"
 
 #: src/main.rs
 msgid "Looking for Jellyfin servers on your network…"
@@ -1609,6 +1629,10 @@ msgstr "Jeda"
 #: assets/couchfin.lua
 msgid "Subtitle size, timing & download"
 msgstr "Saiz, masa & muat turun sari kata"
+
+#: assets/couchfin.lua
+msgid "Audio track"
+msgstr "Trek audio"
 
 #: assets/couchfin.lua
 msgid "Sound, boost & delay"

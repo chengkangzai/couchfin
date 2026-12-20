@@ -64,6 +64,7 @@ zbus = { version = "5", default-features = false, features = ["tokio"] }
 evdev = { version = "0.13", features = ["tokio"] }
 
 [dev-dependencies]
+regex = "1"
 i-slint-backend-testing = "=1.19.1"
 
 [build-dependencies]

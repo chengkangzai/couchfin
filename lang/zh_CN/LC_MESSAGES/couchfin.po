@@ -698,7 +698,7 @@ msgstr "观看时选择"
 msgid "With the second subtitle on: the line on top in a show's first episode."
 msgstr "开启第二字幕时：剧集第一集中显示在上方的字幕。"
 
-#: src/main.rs assets/couchfin.lua
+#: src/main.rs
 msgid "Audio"
 msgstr "音轨"
 
@@ -1115,6 +1115,10 @@ msgid "Turn off"
 msgstr "关机"
 
 #: src/main.rs
+msgid "Restart it when something is stuck. After Turn off, unplug and plug in the power to start it again."
+msgstr "卡住时可以重启。关机后，拔掉电源再插上即可重新开机。"
+
+#: src/main.rs
 msgid "{current} · {version} is out"
 msgstr "{current} · {version} 已发布"
 
@@ -1167,6 +1171,10 @@ msgid "Updating to {version}…"
 msgstr "正在更新到 {version}…"
 
 #: src/main.rs
+msgid "Couchfin {version} is installed. Restarting…"
+msgstr "Couchfin {version} 已安装，正在重启…"
+
+#: src/main.rs
 msgid "Couldn't restart ({error}). Restart the box to use the new version."
 msgstr "无法重启（{error}）。请重启电视盒以使用新版本。"
 
@@ -1205,6 +1213,18 @@ msgstr "无法播放：{error}"
 #: src/main.rs
 msgid "Couldn't play the trailer: {error}"
 msgstr "无法播放预告片：{error}"
+
+#: src/main.rs
+msgid "Looking for a new version…"
+msgstr "正在查找新版本…"
+
+#: src/main.rs
+msgid "Downloading {version}…"
+msgstr "正在下载 {version}…"
+
+#: src/main.rs
+msgid "Installing {version}…"
+msgstr "正在安装 {version}…"
 
 #: src/main.rs
 msgid "Looking for Jellyfin servers on your network…"
@@ -1609,6 +1629,10 @@ msgstr "暂停"
 #: assets/couchfin.lua
 msgid "Subtitle size, timing & download"
 msgstr "字幕大小、同步与下载"
+
+#: assets/couchfin.lua
+msgid "Audio track"
+msgstr "音轨"
 
 #: assets/couchfin.lua
 msgid "Sound, boost & delay"

@@ -81,6 +81,12 @@ Rust code (`tr()` / `trf()` in `src/i18n.rs`) and the player's control bar (`T()
   it updates every `.po` file (keeping existing translations) and CI checks that it was run.
   English kept in a table and translated later is marked `n_!("…")` in Rust and `N_("…")` in
   Lua so the script finds it.
+- **Two tests guard this** (`src/i18n/audit.rs`): every sentence must be translated in every
+  language, and no English sentence may reach the screen without `tr()`, `@tr()` or `T()`.
+  Text that is never shown or must stay English (a language's own name, a server key) goes in
+  the test's `ALLOWED` list with the reason.
+- **Japanese:** prefer kanji where a natural word exists (音声, 機器, 初期化, 入/切), and keep the
+  usual loanwords where it does not (リモコン, ボタン, ダウンロード).
 
 ### Guidelines
 

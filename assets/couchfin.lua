@@ -124,7 +124,7 @@ local function buttons()
         { id = "fwd", label = T("Forward 30 s"), icon = "forward" },
         { id = "subs", label = T("Subtitles"), icon = "subs", group = true },
         { id = "substyle", label = T("Subtitle size, timing & download"), icon = "substyle" },
-        { id = "audio", label = T("Audio"), icon = "audio" },
+        { id = "audio", label = T("Audio track"), icon = "audio" },
     }
     if #sound_modes > 1 then
         b[#b + 1] = { id = "sound", label = T("Sound, boost & delay"), icon = "sound",

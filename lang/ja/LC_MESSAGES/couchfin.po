@@ -44,23 +44,23 @@ msgstr "切断"
 
 #: src/bluetooth.rs
 msgid "Forget this device"
-msgstr "このデバイスを削除"
+msgstr "この機器を削除"
 
 #: src/bluetooth.rs
 msgid "The Bluetooth service (BlueZ) isn't running on this device."
-msgstr "このデバイスでは Bluetooth サービス (BlueZ) が動いていません。"
+msgstr "この機器では Bluetooth サービス (BlueZ) が動いていません。"
 
 #: src/bluetooth.rs
 msgid "This device has no Bluetooth adapter."
-msgstr "このデバイスには Bluetooth アダプターがありません。"
+msgstr "この機器には Bluetooth アダプターがありません。"
 
 #: src/bluetooth.rs
 msgid "Bluetooth is switched off for the whole system. Turn it on with: sudo rfkill unblock bluetooth"
-msgstr "Bluetooth がシステム全体でオフになっています。次のコマンドでオンにできます: sudo rfkill unblock bluetooth"
+msgstr "Bluetooth がシステム全体で無効になっています。次のコマンドで有効にできます: sudo rfkill unblock bluetooth"
 
 #: src/bluetooth.rs
 msgid "Paired, but this device has no Bluetooth audio service to play through it. Install PipeWire, or bluez-alsa (see Couchfin's Bluetooth guide)."
-msgstr "ペアリングはできましたが、このデバイスには音声を流す Bluetooth オーディオサービスがありません。PipeWire か bluez-alsa をインストールしてください (Couchfin の Bluetooth ガイドを参照)。"
+msgstr "ペアリングはできましたが、この機器には音声を流す Bluetooth オーディオサービスがありません。PipeWire か bluez-alsa をインストールしてください (Couchfin の Bluetooth ガイドを参照)。"
 
 #: src/bluetooth.rs
 msgid "The speaker refused to pair. Put it in pairing mode and try again."
@@ -88,7 +88,7 @@ msgstr "{n} ダウンロード"
 
 #: src/main.rs src/player.rs assets/couchfin.lua
 msgid "Off"
-msgstr "オフ"
+msgstr "切"
 
 #: src/main.rs
 msgid "After 5 minutes"
@@ -228,7 +228,7 @@ msgstr "グリッド"
 
 #: src/main.rs ui/app.slint
 msgid "List"
-msgstr "リスト"
+msgstr "一覧"
 
 #: src/main.rs ui/app.slint
 msgid "Showcase"
@@ -364,7 +364,7 @@ msgstr "リモコン"
 
 #: src/main.rs assets/couchfin.lua
 msgid "Sound"
-msgstr "サウンド"
+msgstr "音声"
 
 #: src/main.rs
 msgid "Bluetooth"
@@ -408,7 +408,7 @@ msgstr "音声出力"
 
 #: src/main.rs
 msgid "Sound goes to the speaker once it's connected, and back to this device's own output when it disconnects. Bluetooth sound runs a fraction of a second late."
-msgstr "接続するとスピーカーから音が出て、切断するとこのデバイスの出力に戻ります。Bluetooth の音はわずかに遅れて聞こえます。"
+msgstr "接続するとスピーカーから音が出て、切断するとこの機器の出力に戻ります。Bluetooth の音はわずかに遅れて聞こえます。"
 
 #: src/main.rs
 msgid "Not available"
@@ -424,7 +424,7 @@ msgstr "Bluetooth サービスに問い合わせています。"
 
 #: src/main.rs ui/app.slint
 msgid "On"
-msgstr "オン"
+msgstr "入"
 
 #: src/main.rs
 msgid "Play videos through Bluetooth speakers or headphones."
@@ -496,7 +496,7 @@ msgstr "サーバー変換"
 
 #: src/main.rs
 msgid "Automatic: the server converts only videos this device can't play smoothly by itself."
-msgstr "自動: このデバイスだけではスムーズに再生できない動画だけをサーバーが変換します。"
+msgstr "自動: この機器だけでは滑らかに再生できない動画だけをサーバーが変換します。"
 
 #: src/main.rs
 msgid "Match frame rate"
@@ -540,7 +540,7 @@ msgstr "リモコンの各ボタンを1回ずつ押してください。別の�
 
 #: src/main.rs
 msgid "Learning buttons needs the couchfin-remote helper running on this device (see the README)."
-msgstr "ボタンの学習には、このデバイスで couchfin-remote ヘルパーが動いている必要があります (README を参照)。"
+msgstr "ボタンの学習には、この機器で couchfin-remote 補助プログラムが動いている必要があります (README を参照)。"
 
 #: src/main.rs
 msgid "Up during a video"
@@ -564,7 +564,7 @@ msgstr "動画再生中の OK ボタン"
 
 #: src/main.rs
 msgid "\"Show controls\" opens a bar with play/pause, seek, subtitles, audio and next episode."
-msgstr "「操作バーを表示」は、再生/一時停止、シーク、字幕、音声、次のエピソードのバーを開きます。"
+msgstr "「操作バーを表示」は、再生/一時停止、早送り/巻き戻し、字幕、音声、次のエピソードのバーを開きます。"
 
 #: src/main.rs
 msgid "Forget learned buttons"
@@ -584,15 +584,15 @@ msgstr "動画の音"
 
 #: src/main.rs
 msgid "Night mode evens out the volume: quiet speech comes up, explosions and music come down. Clear voices lifts the dialogue over music and effects. Also on the control bar while watching."
-msgstr "ナイトモードは音量を均一にします。小さな話し声は大きく、爆発音や音楽は小さくなります。ボイス強調は音楽や効果音よりもセリフを聞き取りやすくします。視聴中の操作バーからも設定できます。"
+msgstr "夜間モードは音量を均一にします。小さな話し声は大きく、爆発音や音楽は小さくなります。声の強調は音楽や効果音よりも台詞を聞き取りやすくします。視聴中の操作バーからも設定できます。"
 
 #: src/main.rs assets/couchfin.lua
 msgid "Volume boost"
-msgstr "音量ブースト"
+msgstr "音量増幅"
 
 #: src/main.rs
 msgid "Makes videos louder, like Kodi's volume amplification, for quiet speakers or quietly mixed videos. Loud scenes are kept from crackling. Also under the control bar's Sound button, in 1 dB steps."
-msgstr "Kodi の音量増幅のように動画の音を大きくします。小さなスピーカーや音量の小さい動画向けです。大きな場面で音が割れないよう抑えます。操作バーの「サウンド」ボタンからも 1 dB 単位で調整できます。"
+msgstr "Kodi の音量増幅のように動画の音を大きくします。小さなスピーカーや音量の小さい動画向けです。大きな場面で音が割れないよう抑えます。操作バーの「音声」ボタンからも 1 dB 単位で調整できます。"
 
 #: src/main.rs assets/couchfin.lua
 msgid "Audio delay"
@@ -600,7 +600,7 @@ msgstr "音声の遅延"
 
 #: src/main.rs
 msgid "Moves the sound to match the picture. Bluetooth speakers play late, so choose Sound … earlier when lips move before you hear them. Kept for each speaker or output separately. Also under the control bar's Sound button, in 25 ms steps."
-msgstr "音を映像に合わせて前後させます。Bluetooth スピーカーは音が遅れるため、声より先に口が動くときは「音声を…早く」を選んでください。スピーカーや出力ごとに記憶します。操作バーの「サウンド」ボタンからも 25 ms 単位で調整できます。"
+msgstr "音を映像に合わせて前後させます。Bluetooth スピーカーは音が遅れるため、声より先に口が動くときは「音声を…早く」を選んでください。スピーカーや出力ごとに記憶します。操作バーの「音声」ボタンからも 25 ms 単位で調整できます。"
 
 #: src/main.rs
 msgid "Interface sounds"
@@ -620,7 +620,7 @@ msgstr "操作音の大きさです。"
 
 #: src/main.rs assets/couchfin.lua
 msgid "Size"
-msgstr "サイズ"
+msgstr "大きさ"
 
 #: src/main.rs
 msgid "How big text and posters are. Choose Large or Extra large for a small TV or a far-away couch."
@@ -664,7 +664,7 @@ msgstr "表示言語"
 
 #: src/main.rs
 msgid "The language of menus, settings and the player's buttons. Titles and descriptions come from your Jellyfin server."
-msgstr "メニュー、設定、プレーヤーのボタンの言語です。タイトルや説明は Jellyfin サーバーから取得されます。"
+msgstr "メニュー、設定、再生画面のボタンの言語です。タイトルや説明は Jellyfin サーバーから取得されます。"
 
 #: src/main.rs assets/couchfin.lua
 msgid "Subtitles"
@@ -696,9 +696,9 @@ msgstr "視聴中に選ぶ"
 
 #: src/main.rs
 msgid "With the second subtitle on: the line on top in a show's first episode."
-msgstr "第2字幕がオンのとき、番組の最初のエピソードで上に表示する字幕です。"
+msgstr "第2字幕が有効のとき、番組の最初のエピソードで上に表示する字幕です。"
 
-#: src/main.rs assets/couchfin.lua
+#: src/main.rs
 msgid "Audio"
 msgstr "音声"
 
@@ -748,11 +748,11 @@ msgstr "サインアウト"
 
 #: src/main.rs
 msgid "Press OK to sign this user out of this device and show a new Quick Connect code."
-msgstr "OK を押すと、このユーザーをこのデバイスからサインアウトし、新しい Quick Connect コードを表示します。"
+msgstr "OK を押すと、このユーザーをこの機器からサインアウトし、新しい Quick Connect コードを表示します。"
 
 #: src/main.rs
 msgid "Restart or turn off"
-msgstr "再起動 / 電源オフ"
+msgstr "再起動 / 電源を切る"
 
 #: src/main.rs
 msgid "Restart this TV box, or turn it off."
@@ -772,7 +772,7 @@ msgstr "無料のオープンソースです (MIT または Apache-2.0)。不具
 
 #: src/main.rs
 msgid "Choose a category with ▲ ▼, then press ▶ or OK."
-msgstr "▲ ▼ でカテゴリを選び、▶ か OK を押してください。"
+msgstr "▲ ▼ で項目を選び、▶ か OK を押してください。"
 
 #: src/main.rs
 msgid "▲ ▼ choose, OK to pick, Back to cancel."
@@ -780,7 +780,7 @@ msgstr "▲ ▼ で選択、OK で決定、戻るでキャンセル。"
 
 #: src/main.rs
 msgid "OK switches it on or off."
-msgstr "OK でオン/オフを切り替えます。"
+msgstr "OK で入/切を切り替えます。"
 
 #: src/main.rs
 msgid "Press OK to change."
@@ -788,15 +788,15 @@ msgstr "OK を押して変更します。"
 
 #: src/main.rs
 msgid "Reset"
-msgstr "リセット"
+msgstr "初期化"
 
 #: src/main.rs
 msgid "Add a device"
-msgstr "デバイスを追加"
+msgstr "機器を追加"
 
 #: src/main.rs
 msgid "My devices"
-msgstr "マイデバイス"
+msgstr "登録済みの機器"
 
 #: src/main.rs
 msgid "Add a user…"
@@ -828,19 +828,19 @@ msgstr "音声出力を変更できませんでした: {error}"
 
 #: src/main.rs
 msgid "Turning Bluetooth on…"
-msgstr "Bluetooth をオンにしています…"
+msgstr "Bluetooth を有効にしています…"
 
 #: src/main.rs
 msgid "Turning Bluetooth off…"
-msgstr "Bluetooth をオフにしています…"
+msgstr "Bluetooth を無効にしています…"
 
 #: src/main.rs
 msgid "Bluetooth is on"
-msgstr "Bluetooth はオンです"
+msgstr "Bluetooth は有効です"
 
 #: src/main.rs
 msgid "Bluetooth is off"
-msgstr "Bluetooth はオフです"
+msgstr "Bluetooth は無効です"
 
 #: src/main.rs
 msgid "Looking for speakers in pairing mode…"
@@ -920,7 +920,7 @@ msgstr "完了"
 
 #: src/main.rs
 msgid "Learning buttons needs the couchfin-remote helper (see the README)"
-msgstr "ボタンの学習には couchfin-remote ヘルパーが必要です (README を参照)"
+msgstr "ボタンの学習には couchfin-remote 補助プログラムが必要です (README を参照)"
 
 #: src/main.rs
 msgid "Remote setup closed: no button for a minute"
@@ -944,7 +944,7 @@ msgstr "リモコン設定: {error}"
 
 #: src/main.rs
 msgid "Remote setup: lost the couchfin-remote helper"
-msgstr "リモコン設定: couchfin-remote ヘルパーとの接続が切れました"
+msgstr "リモコン設定: couchfin-remote 補助プログラムとの接続が切れました"
 
 #: src/main.rs
 msgid "Teach Couchfin your remote"
@@ -960,7 +960,7 @@ msgstr "ボタン {number}/{total}"
 
 #: src/main.rs
 msgid "The couchfin-remote helper isn't running"
-msgstr "couchfin-remote ヘルパーが動いていません"
+msgstr "couchfin-remote 補助プログラムが動いていません"
 
 #: src/main.rs
 msgid "Every remote is back the way it came"
@@ -968,7 +968,7 @@ msgstr "すべてのリモコンを元の状態に戻しました"
 
 #: src/main.rs
 msgid "Couldn't reset the remote: {error}"
-msgstr "リモコンをリセットできませんでした: {error}"
+msgstr "リモコンを初期化できませんでした: {error}"
 
 #: src/main.rs
 msgid "Add profile"
@@ -1112,7 +1112,11 @@ msgstr "再起動"
 
 #: src/main.rs
 msgid "Turn off"
-msgstr "電源オフ"
+msgstr "電源を切る"
+
+#: src/main.rs
+msgid "Restart it when something is stuck. After Turn off, unplug and plug in the power to start it again."
+msgstr "動かなくなったときは再起動してください。電源を切った後は、電源を抜いて差し直すと起動します。"
 
 #: src/main.rs
 msgid "{current} · {version} is out"
@@ -1167,6 +1171,10 @@ msgid "Updating to {version}…"
 msgstr "{version} に更新中…"
 
 #: src/main.rs
+msgid "Couchfin {version} is installed. Restarting…"
+msgstr "Couchfin {version} をインストールしました。再起動中…"
+
+#: src/main.rs
 msgid "Couldn't restart ({error}). Restart the box to use the new version."
 msgstr "再起動できませんでした ({error})。新しいバージョンを使うには本体を再起動してください。"
 
@@ -1205,6 +1213,18 @@ msgstr "再生できませんでした: {error}"
 #: src/main.rs
 msgid "Couldn't play the trailer: {error}"
 msgstr "予告編を再生できませんでした: {error}"
+
+#: src/main.rs
+msgid "Looking for a new version…"
+msgstr "新しいバージョンを確認中…"
+
+#: src/main.rs
+msgid "Downloading {version}…"
+msgstr "{version} をダウンロード中…"
+
+#: src/main.rs
+msgid "Installing {version}…"
+msgstr "{version} をインストール中…"
 
 #: src/main.rs
 msgid "Looking for Jellyfin servers on your network…"
@@ -1304,11 +1324,11 @@ msgstr "前のチャプター"
 
 #: src/player.rs
 msgid "Night mode"
-msgstr "ナイトモード"
+msgstr "夜間モード"
 
 #: src/player.rs
 msgid "Clear voices"
-msgstr "ボイス強調"
+msgstr "声の強調"
 
 #: src/player.rs assets/couchfin.lua
 msgid "Sound {ms} ms earlier"
@@ -1472,7 +1492,7 @@ msgstr "下のキーで入力"
 
 #: ui/app.slint
 msgid "Clear"
-msgstr "クリア"
+msgstr "消去"
 
 #: ui/app.slint
 msgid "Sort: {}"
@@ -1608,11 +1628,15 @@ msgstr "一時停止"
 
 #: assets/couchfin.lua
 msgid "Subtitle size, timing & download"
-msgstr "字幕のサイズ・タイミング・ダウンロード"
+msgstr "字幕の大きさ・時間調整・ダウンロード"
+
+#: assets/couchfin.lua
+msgid "Audio track"
+msgstr "音声切替"
 
 #: assets/couchfin.lua
 msgid "Sound, boost & delay"
-msgstr "サウンド・ブースト・遅延"
+msgstr "音声・増幅・遅延"
 
 #: assets/couchfin.lua
 msgid "Next episode"
@@ -1624,7 +1648,7 @@ msgstr "高さ"
 
 #: assets/couchfin.lua
 msgid "Timing"
-msgstr "タイミング"
+msgstr "時間調整"
 
 #: assets/couchfin.lua
 msgid "Find subtitles online"
@@ -1672,7 +1696,7 @@ msgstr "次は: {title}"
 
 #: assets/couchfin.lua
 msgid "◀ ▶ move    OK jump here    ▼ back to the buttons"
-msgstr "◀ ▶ 移動    OK ここへジャンプ    ▼ ボタンに戻る"
+msgstr "◀ ▶ 移動    OK ここへ移動    ▼ ボタンに戻る"
 
 #: assets/couchfin.lua
 msgid "▲ ▼ choose    ◀ ▶ change    OK done"
@@ -1700,7 +1724,7 @@ msgstr "{name} をダウンロード中…"
 
 #: assets/couchfin.lua
 msgid "Added and switched on: {name}"
-msgstr "追加してオンにしました: {name}"
+msgstr "追加して有効にしました: {name}"
 
 #: assets/couchfin.lua
 msgid "OK done"

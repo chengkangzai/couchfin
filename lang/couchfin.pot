@@ -698,7 +698,7 @@ msgstr ""
 msgid "With the second subtitle on: the line on top in a show's first episode."
 msgstr ""
 
-#: src/main.rs assets/couchfin.lua
+#: src/main.rs
 msgid "Audio"
 msgstr ""
 
@@ -1115,6 +1115,10 @@ msgid "Turn off"
 msgstr ""
 
 #: src/main.rs
+msgid "Restart it when something is stuck. After Turn off, unplug and plug in the power to start it again."
+msgstr ""
+
+#: src/main.rs
 msgid "{current} · {version} is out"
 msgstr ""
 
@@ -1167,6 +1171,10 @@ msgid "Updating to {version}…"
 msgstr ""
 
 #: src/main.rs
+msgid "Couchfin {version} is installed. Restarting…"
+msgstr ""
+
+#: src/main.rs
 msgid "Couldn't restart ({error}). Restart the box to use the new version."
 msgstr ""
 
@@ -1204,6 +1212,18 @@ msgstr ""
 
 #: src/main.rs
 msgid "Couldn't play the trailer: {error}"
+msgstr ""
+
+#: src/main.rs
+msgid "Looking for a new version…"
+msgstr ""
+
+#: src/main.rs
+msgid "Downloading {version}…"
+msgstr ""
+
+#: src/main.rs
+msgid "Installing {version}…"
 msgstr ""
 
 #: src/main.rs
@@ -1608,6 +1628,10 @@ msgstr ""
 
 #: assets/couchfin.lua
 msgid "Subtitle size, timing & download"
+msgstr ""
+
+#: assets/couchfin.lua
+msgid "Audio track"
 msgstr ""
 
 #: assets/couchfin.lua

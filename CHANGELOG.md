@@ -44,6 +44,11 @@ All notable changes are listed here. The format follows
 ### Changed
 
 - **The Settings categories wrap around**: ▼ on About goes to Playback, ▲ on Playback to About.
+- **Japanese uses kanji where Japanese menus do**: 音声 (Sound), 機器 (device), 入/切 (On/Off),
+  初期化 (Reset), 夜間モード, 声の強調 and more, so the categories and their pages agree. The
+  player's track button is now "Audio track" (音声切替), apart from Sound.
+- **Tests check that every sentence is translated** in every language, and that no English
+  reaches the screen without going through the translations.
 
 ### Fixed
 
@@ -53,6 +58,8 @@ All notable changes are listed here. The format follows
   in the background at start-up.
 - **mpv's logo flashed up when a video opened** ("Drop files or URLs to play here"). The player
   window opens before the file loads; it is now black until the picture starts.
+- **Untranslated English** on the power menu ("Restart it when something is stuck…") and in
+  the update progress ("Downloading…", "Installing…", "… is installed").
 
 ## [0.8.0] - 2026-12-20
 

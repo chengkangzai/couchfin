@@ -19,11 +19,10 @@ All notable changes are listed here. The format follows
   or Automatic (a Bluetooth speaker while one is connected). A connected speaker also offers
   "Play the sound here". Shown on boxes with the `tv-audio-follow` helper, for every app on
   the box
-- **Power menu** ([#2](https://github.com/chengkangzai/couchfin/issues/2)): hold the remote's
-  power button for a second for Restart, Turn off and Settings; a short press still does what
-  it did before (the TV on or off over HDMI-CEC on a TV box). Settings → About has the same menu. During a video, the video stops first and keeps its place. Needs the
-  `couchfin-remote` helper for the button; the commands are the `reboot` and `poweroff` hooks
-  (default `systemctl reboot` and `systemctl poweroff`)
+- **Restart or turn off** the box from Settings → About
+  ([#2](https://github.com/chengkangzai/couchfin/issues/2)). The commands are the `reboot` and
+  `poweroff` hooks (default `systemctl reboot` and `systemctl poweroff`). The remote's power
+  button is left to the system (on a TV box, typically the TV on or off over HDMI-CEC)
 
 ## [0.7.0] - 2026-12-17
 

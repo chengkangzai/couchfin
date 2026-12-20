@@ -128,12 +128,6 @@ as may not restart the box. Either allow it with a polkit rule (for a TV box, se
 or set the `reboot` and `poweroff` hooks to commands that are allowed
 ([configuration](configuration.md)).
 
-**Holding the power button doesn't open the power menu.** The `couchfin-remote` helper must
-be running: `journalctl -u couchfin-remote` says "the power button opens Couchfin's power
-menu", and logs each press with how long it was held. A remote whose power button sits on a
-part that also moves a pointer can't be taken over: there a long press opens the menu, but
-the system also acts on the press.
-
 **Back does nothing.** Some remotes send a Back key that the UI toolkit drops. Set the
 remote up (above), or on a sway TV box use
 [`remote-back.xkb`](../contrib/raspberry-pi/remote-back.xkb), which turns Back into Escape.

@@ -434,7 +434,6 @@ fn new_app(ui: &AppWindow, cfg: api::Config, fullscreen: bool) -> App {
         bt_fetched: None,
         bt_search_until: None,
         bt_busy: None,
-        power_pending: false,
         audio_dir: if cfg!(test) { "/nonexistent/couchfin-audio".into() } else { output::dir() },
         outputs: None,
         fullscreen,
@@ -692,10 +691,9 @@ enum ChooserAction {
     RemoveContinue,
     RemoveHistory,
     Close,
-    /// the power menu (the remote's power button, or Settings → About → Power)
+    /// the power menu (Settings → About → Restart or turn off)
     Reboot,
     PowerOff,
-    Settings,
 }
 
 /// Which row a title's menu was opened from: decides the "Remove from …" choices.
@@ -751,8 +749,6 @@ struct App {
     bt_search_until: Option<Instant>,
     /// the device being paired, connected… (it can take 10–20 s)
     bt_busy: Option<String>,
-    /// the power button was pressed during a video: the power menu opens once it has stopped
-    power_pending: bool,
     /// where the tv-audio-follow helper keeps the sound outputs (see output.rs)
     audio_dir: std::path::PathBuf,
     /// what it offers, read each time Sound or Bluetooth settings are drawn; None = no helper
@@ -1992,12 +1988,7 @@ impl App {
                 rows
             }
             _ => vec![
-                (
-                    SettingId::Power,
-                    "Restart or turn off",
-                    String::new(),
-                    "Restart this TV box, or turn it off. Holding the remote's power button for a second opens the same menu (with the couchfin-remote helper); a short press does what it always did.",
-                ),
+                (SettingId::Power, "Restart or turn off", String::new(), "Restart this TV box, or turn it off."),
                 (
                     SettingId::Info,
                     "Version",
@@ -2673,7 +2664,6 @@ impl App {
                     self.close_remote(Some("Remote setup: lost the couchfin-remote helper".into()));
                 }
             }
-            remote::Msg::Power => self.power_button(),
         }
     }
 
@@ -3967,11 +3957,6 @@ impl App {
                     ChooserAction::Close => {}
                     ChooserAction::Reboot => self.power("reboot"),
                     ChooserAction::PowerOff => self.power("poweroff"),
-                    ChooserAction::Settings => {
-                        if !matches!(self.page, Page::Settings { .. }) {
-                            self.open_settings();
-                        }
-                    }
                 }
                 return true;
             }
@@ -4178,36 +4163,7 @@ impl App {
     }
 
     // ---------------------------------------------------------------- power
-    /// A long press of the remote's power button (the couchfin-remote helper tells short from
-    /// long, and passes short presses on to the system): the power menu. During
-    /// a video the video stops first (its place is saved), then the menu opens.
-    fn power_button(&mut self) {
-        if self.playing {
-            if let Some(tx) = &self.player_ctl {
-                self.power_pending = true;
-                let _ = tx.send(cast::Cmd::Stop);
-            }
-            return;
-        }
-        // whatever was in the way (screensaver, a title's menu) makes room for it
-        if self.saver.is_some() {
-            self.stop_saver();
-        }
-        // the sign-in screen, the PIN pad and remote setup keep the keys to themselves
-        if self.wizard.is_some() || self.pin.is_some() || self.ui.get_page() == "login" {
-            return;
-        }
-        self.arm_saver();
-        self.open_power_menu();
-    }
-
-    fn power_after_video(&mut self) {
-        if std::mem::take(&mut self.power_pending) {
-            slint::Timer::single_shot(Duration::from_millis(400), || with_app(|a| a.open_power_menu()));
-        }
-    }
-
-    /// Restart, turn off, or go to Settings. Close is first, so a stray press does nothing.
+    /// Restart or turn off. Close is first, so a stray press does nothing.
     fn open_power_menu(&mut self) {
         if self.chooser.is_some() {
             self.close_chooser();
@@ -4222,7 +4178,6 @@ impl App {
             ("Close".to_string(), ChooserAction::Close),
             ("Restart".to_string(), ChooserAction::Reboot),
             ("Turn off".to_string(), ChooserAction::PowerOff),
-            ("Settings".to_string(), ChooserAction::Settings),
         ];
         self.ui.set_chooser_card(Card {
             title: "This TV box".into(),
@@ -4332,7 +4287,6 @@ impl App {
             move |app, r| {
                 app.playing = false;
                 app.player_ctl = None;
-                app.power_after_video();
                 let _ = app.ui.show();
                 if app.fullscreen {
                     app.ui.window().set_fullscreen(true);
@@ -4514,7 +4468,6 @@ impl App {
             |app, r| {
                 app.player_ctl = None;
                 app.playing = false;
-                app.power_after_video();
                 let _ = app.ui.show();
                 if app.fullscreen {
                     app.ui.window().set_fullscreen(true);
@@ -5025,14 +4978,9 @@ fn main() -> anyhow::Result<()> {
     IMG_SEM.set(Arc::new(Semaphore::new(6))).ok();
     std::thread::spawn(imgcache::prune);
     // the remote helper (if installed) applies learned buttons while Couchfin runs
-    RT.get().unwrap().spawn(remote::hold(
-        |map| {
-            let _ = slint::invoke_from_event_loop(move || with_app(|a| a.remote_map = map));
-        },
-        || {
-            let _ = slint::invoke_from_event_loop(|| with_app(|a| a.power_button()));
-        },
-    ));
+    RT.get().unwrap().spawn(remote::hold(|map| {
+        let _ = slint::invoke_from_event_loop(move || with_app(|a| a.remote_map = map));
+    }));
 
     if let Some(user) = arg_value(&args, "--user") {
         if cfg.server.is_empty() {
@@ -5331,13 +5279,20 @@ mod tests {
         assert_eq!(HOOKS_RUN.with(|h| h.borrow().clone()), ["tv-cec-power on", "tv-cec-power on"]);
     }
 
+    fn open_power_menu_from_settings(a: &mut App) {
+        let about = App::CATS.len() - 1;
+        a.page = Page::Settings { cat: about, focus: 0, pane: 1 };
+        assert!(a.settings_rows(about)[0].0 == SettingId::Power);
+        a.key("ok");
+    }
+
     #[test]
-    fn the_power_button_opens_a_power_menu_that_starts_on_close() {
+    fn about_has_a_power_menu_that_starts_on_close() {
         let mut a = app(cfg(false));
-        a.remote_msg(remote::Msg::Power);
+        open_power_menu_from_settings(&mut a);
         let ch = a.chooser.as_ref().expect("power menu");
         let labels: Vec<&str> = ch.options.iter().map(|o| o.0.as_str()).collect();
-        assert_eq!(labels, ["Close", "Restart", "Turn off", "Settings"]);
+        assert_eq!(labels, ["Close", "Restart", "Turn off"]);
         assert_eq!(ch.focus, 0, "a stray press changes nothing");
         assert_eq!(a.ui.get_chooser_glyph(), "power");
         keys(&mut a, "ok");
@@ -5348,36 +5303,12 @@ mod tests {
     fn restart_and_turn_off_run_systemctl_or_the_configured_hook() {
         let mut a = app(cfg(false));
         HOOKS_RUN.with(|h| h.borrow_mut().clear());
-        a.remote_msg(remote::Msg::Power);
+        open_power_menu_from_settings(&mut a);
         keys(&mut a, "down ok");
         a.api.cfg.hooks.insert("poweroff".into(), "sudo -n poweroff".into());
-        a.remote_msg(remote::Msg::Power);
+        open_power_menu_from_settings(&mut a);
         keys(&mut a, "down down ok");
         assert_eq!(HOOKS_RUN.with(|h| h.borrow().clone()), ["systemctl reboot", "sudo -n poweroff"]);
-    }
-
-    #[test]
-    fn settings_from_the_power_menu_and_the_menu_from_settings() {
-        let mut a = app(cfg(false));
-        a.remote_msg(remote::Msg::Power);
-        keys(&mut a, "down down down ok");
-        assert!(matches!(a.page, Page::Settings { .. }));
-        let about = App::CATS.len() - 1;
-        a.page = Page::Settings { cat: about, focus: 0, pane: 1 };
-        assert!(a.settings_rows(about)[0].0 == SettingId::Power);
-        keys(&mut a, "ok");
-        assert!(a.chooser.is_some(), "About → Restart or turn off opens the same menu");
-    }
-
-    #[test]
-    fn the_power_button_during_a_video_waits_for_it_to_stop() {
-        let mut a = app(cfg(false));
-        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
-        a.playing = true;
-        a.player_ctl = Some(tx);
-        a.remote_msg(remote::Msg::Power);
-        assert!(matches!(rx.try_recv(), Ok(cast::Cmd::Stop)));
-        assert!(a.chooser.is_none() && a.power_pending);
     }
 
     #[test]

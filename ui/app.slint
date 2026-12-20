@@ -1219,7 +1219,8 @@ export component AppWindow inherits Window {
         clip: true;
         property <length> focus-y: root.settings.length == 0 ? 0px
             : (root.settings-focus * 62px + root.settings[root.settings-focus].shift * 64px) * Theme.scale;
-        property <length> scroll: max(0px, self.focus-y + 54px * Theme.scale + 24px - self.height);
+        // rows start 40px down (room for a heading); the focused row ends 12px above the bottom
+        property <length> scroll: max(0px, 40px + self.focus-y + 54px * Theme.scale + 12px - self.height);
         for row[i] in root.settings: Rectangle {
             Hit { what: "setrow"; a: i; b: 0; }
             property <bool> hot: root.settings-pane >= 1 && i == root.settings-focus;

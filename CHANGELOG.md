@@ -66,6 +66,8 @@ All notable changes are listed here. The format follows
   in the background at start-up.
 - **mpv's logo flashed up when a video opened** ("Drop files or URLs to play here"). The player
   window opens before the file loads; it is now black until the picture starts.
+- **The last Settings row was cut off** when the list scrolled (Settings → Remote → Forget
+  learned buttons): scrolling now leaves room for the whole row.
 - **Untranslated English** on the power menu ("Restart it when something is stuck…") and in
   the update progress ("Downloading…", "Installing…", "… is installed"), and the sound
   outputs' names ("Speakers (3.5 mm jack)", "TV over HDMI").

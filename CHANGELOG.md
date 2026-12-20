@@ -41,6 +41,13 @@ All notable changes are listed here. The format follows
   the screen start it. The `.deb` sets it all up; hand installs in `/usr/local/bin` need three
   commands (README). Releases now carry a `.sha256` for every file
 
+### Fixed
+
+- **The screen froze for about half a minute after the first key press** following a start. The
+  first interface sound opened the audio device on the interface thread, and on a Raspberry Pi
+  that takes ALSA around 35 seconds. Sounds now play on their own thread, which opens the device
+  in the background at start-up.
+
 ## [0.8.0] - 2026-12-20
 
 ### Added

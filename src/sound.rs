@@ -5,8 +5,13 @@
 use rodio::buffer::SamplesBuffer;
 use rodio::{DeviceSinkBuilder, MixerDeviceSink};
 use std::num::NonZero;
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
 
 const RATE: u32 = 48_000;
+
+/// A sound that waited longer than this for the audio device is dropped, not played late.
+const STALE: Duration = Duration::from_millis(150);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Sfx {
@@ -26,18 +31,29 @@ impl Sfx {
     }
 }
 
+enum Msg {
+    /// Open the device now, so the first key press does not wait for it.
+    Warm,
+    Play(Vec<f32>, Instant),
+}
+
+/// The sounds, played on their own thread. Opening the audio device can take half a minute
+/// on a Raspberry Pi (ALSA tries format after format through the plug and limiter chain), and
+/// on the interface thread that froze the whole screen after start-up until it finished.
 pub struct Sounds {
     enabled: bool,
     volume: f32,
-    sink: Option<MixerDeviceSink>,
-    failed: bool,
+    tx: Option<mpsc::Sender<Msg>>,
     buffers: [Vec<f32>; 3],
 }
 
 impl Sounds {
     pub fn new(enabled: bool, volume: f32) -> Self {
-        let mut s = Sounds { enabled, volume, sink: None, failed: false, buffers: Default::default() };
+        let mut s = Sounds { enabled, volume, tx: None, buffers: Default::default() };
         s.synth();
+        if s.on() {
+            s.send(Msg::Warm);
+        }
         s
     }
 
@@ -47,6 +63,13 @@ impl Sounds {
             self.volume = volume;
             self.synth();
         }
+        if self.on() {
+            self.send(Msg::Warm);
+        }
+    }
+
+    fn on(&self) -> bool {
+        self.enabled && self.volume > 0.0
     }
 
     fn synth(&mut self) {
@@ -59,24 +82,39 @@ impl Sounds {
     }
 
     pub fn play(&mut self, sfx: Sfx) {
-        if !self.enabled || self.failed || self.volume <= 0.0 {
-            return;
+        if self.on() {
+            self.send(Msg::Play(self.buffers[sfx as usize].clone(), Instant::now()));
         }
-        if self.sink.is_none() {
-            match DeviceSinkBuilder::open_default_sink() {
-                Ok(mut sink) => {
-                    sink.log_on_drop(false);
-                    self.sink = Some(sink);
-                }
-                Err(e) => {
-                    eprintln!("[sound] no audio device, interface sounds off: {e}");
-                    self.failed = true;
-                    return;
-                }
-            }
+    }
+
+    fn send(&mut self, msg: Msg) {
+        if cfg!(test) {
+            return; // no audio device in tests
         }
-        let data = self.buffers[sfx as usize].clone();
-        if let Some(sink) = &self.sink {
+        let tx = self.tx.get_or_insert_with(|| {
+            let (tx, rx) = mpsc::channel();
+            let _ = std::thread::Builder::new().name("couchfin-sound".into()).spawn(move || worker(rx));
+            tx
+        });
+        let _ = tx.send(msg);
+    }
+}
+
+fn worker(rx: mpsc::Receiver<Msg>) {
+    let sink: MixerDeviceSink = match DeviceSinkBuilder::open_default_sink() {
+        Ok(mut sink) => {
+            sink.log_on_drop(false);
+            sink
+        }
+        Err(e) => {
+            eprintln!("[sound] no audio device, interface sounds off: {e}");
+            return; // the channel closes; later sounds are dropped
+        }
+    };
+    for msg in rx {
+        if let Msg::Play(data, at) = msg
+            && at.elapsed() < STALE
+        {
             sink.mixer().add(SamplesBuffer::new(NonZero::new(1).unwrap(), NonZero::new(RATE).unwrap(), data));
         }
     }

@@ -87,6 +87,9 @@ Rust code (`tr()` / `trf()` in `src/i18n.rs`) and the player's control bar (`T()
   the test's `ALLOWED` list with the reason.
 - **Japanese:** prefer kanji where a natural word exists (音声, 機器, 初期化, 入/切), and keep the
   usual loanwords where it does not (リモコン, ボタン, ダウンロード).
+- **Malay:** use the word Malaysians say in TV and phone apps. Keep the everyday English for
+  tech words (remote, speaker, volume, delay, screensaver, headphone, TV box) and standard
+  Malay where apps use it (Tetapan, Sari kata, Langkau, Pelayan, Log masuk, Muat turun).
 
 ### Guidelines
 

@@ -64,11 +64,11 @@ msgstr "Sudah dipasangkan, tetapi peranti ini tiada perkhidmatan audio Bluetooth
 
 #: src/bluetooth.rs
 msgid "The speaker refused to pair. Put it in pairing mode and try again."
-msgstr "Pembesar suara menolak untuk dipasangkan. Letakkannya dalam mod berpasangan dan cuba lagi."
+msgstr "Speaker menolak untuk dipasangkan. Letakkannya dalam mod berpasangan dan cuba lagi."
 
 #: src/bluetooth.rs
 msgid "The speaker didn't answer. Check it's on and nearby, then try again."
-msgstr "Pembesar suara tidak menjawab. Pastikan ia hidup dan berdekatan, kemudian cuba lagi."
+msgstr "Speaker tidak menjawab. Pastikan ia hidup dan berdekatan, kemudian cuba lagi."
 
 #: src/bluetooth.rs
 msgid "Not allowed to use Bluetooth. Check the D-Bus policy for org.bluez."
@@ -364,7 +364,7 @@ msgstr "Main balik"
 
 #: src/main.rs
 msgid "Remote"
-msgstr "Alat kawalan jauh"
+msgstr "Remote"
 
 #: src/main.rs assets/couchfin.lua
 msgid "Sound"
@@ -392,7 +392,7 @@ msgstr "Perihal"
 
 #: src/main.rs
 msgid "Where the sound comes out: this box's speakers, the TV over HDMI, or a Bluetooth speaker. Automatic switches to a Bluetooth speaker when it connects and back when it goes. Takes effect from the next video, in every app."
-msgstr "Tempat bunyi keluar: pembesar suara kotak ini, TV melalui HDMI atau pembesar suara Bluetooth. Automatik bertukar ke pembesar suara Bluetooth apabila ia bersambung dan bertukar semula apabila ia terputus. Berkuat kuasa mulai video seterusnya, dalam setiap aplikasi."
+msgstr "Tempat bunyi keluar: speaker TV box ini, TV melalui HDMI atau speaker Bluetooth. Automatik bertukar ke speaker Bluetooth apabila ia bersambung dan bertukar semula apabila ia terputus. Berkuat kuasa mulai video seterusnya, dalam setiap aplikasi."
 
 #: src/main.rs
 msgid "{chosen} can't play right now, so sound goes to {current} until it can."
@@ -412,7 +412,7 @@ msgstr "Output bunyi"
 
 #: src/main.rs
 msgid "Sound goes to the speaker once it's connected, and back to this device's own output when it disconnects. Bluetooth sound runs a fraction of a second late."
-msgstr "Bunyi keluar melalui pembesar suara sebaik sahaja ia bersambung, dan kembali ke output peranti ini apabila ia terputus. Bunyi Bluetooth lewat sepersekian saat."
+msgstr "Bunyi keluar melalui speaker sebaik sahaja ia bersambung, dan kembali ke output peranti ini apabila ia terputus. Bunyi Bluetooth lewat sepersekian saat."
 
 #: src/main.rs
 msgid "Not available"
@@ -432,15 +432,15 @@ msgstr "Hidup"
 
 #: src/main.rs
 msgid "Play videos through Bluetooth speakers or headphones."
-msgstr "Mainkan video melalui pembesar suara atau fon kepala Bluetooth."
+msgstr "Mainkan video melalui speaker atau headphone Bluetooth."
 
 #: src/main.rs
 msgid "Find speakers"
-msgstr "Cari pembesar suara"
+msgstr "Cari speaker"
 
 #: src/main.rs
 msgid "Put the speaker in pairing mode (usually a long press on its Bluetooth button), then press OK here. It shows up below in a few seconds."
-msgstr "Letakkan pembesar suara dalam mod berpasangan (biasanya tekan lama butang Bluetoothnya), kemudian tekan OK di sini. Ia akan muncul di bawah dalam beberapa saat."
+msgstr "Letakkan speaker dalam mod berpasangan (biasanya tekan lama butang Bluetoothnya), kemudian tekan OK di sini. Ia akan muncul di bawah dalam beberapa saat."
 
 #: src/main.rs
 msgid "Working…"
@@ -484,7 +484,7 @@ msgstr "Ditemui berdekatan. OK untuk memasangkan dan menyambungnya."
 
 #: src/main.rs
 msgid "What this remote button does while a video plays."
-msgstr "Fungsi butang alat kawalan jauh ini semasa video dimainkan."
+msgstr "Fungsi butang remote ini semasa video dimainkan."
 
 #: src/main.rs
 msgid "Second subtitle"
@@ -528,7 +528,7 @@ msgstr "Episod seterusnya bermula sendiri selepas kiraan detik yang singkat. Bat
 
 #: src/main.rs
 msgid "Set up remote"
-msgstr "Sediakan alat kawalan jauh"
+msgstr "Sediakan remote"
 
 #: src/main.rs
 msgid "Needs couchfin-remote"
@@ -540,7 +540,7 @@ msgstr "Semua butang seperti asal"
 
 #: src/main.rs
 msgid "Press each button of your remote once, so buttons that arrive as something else (OK, Back, Home, Menu, play/pause…) work here."
-msgstr "Tekan setiap butang alat kawalan jauh anda sekali, supaya butang yang diterima sebagai butang lain (OK, Kembali, Utama, Menu, main/jeda…) berfungsi di sini."
+msgstr "Tekan setiap butang remote anda sekali, supaya butang yang diterima sebagai butang lain (OK, Kembali, Utama, Menu, main/jeda…) berfungsi di sini."
 
 #: src/main.rs
 msgid "Learning buttons needs the couchfin-remote helper running on this device (see the README)."
@@ -580,7 +580,7 @@ msgstr "Tiada yang dipelajari"
 
 #: src/main.rs
 msgid "Puts every remote back the way it came: every button learned in Set up remote is forgotten. Asks before it does."
-msgstr "Kembalikan semua alat kawalan jauh seperti asal: setiap butang yang dipelajari dalam Sediakan alat kawalan jauh dilupakan. Pengesahan diminta dahulu."
+msgstr "Kembalikan semua remote seperti asal: setiap butang yang dipelajari dalam Sediakan remote dilupakan. Pengesahan diminta dahulu."
 
 #: src/main.rs
 msgid "Video sound"
@@ -588,23 +588,23 @@ msgstr "Bunyi video"
 
 #: src/main.rs
 msgid "Night mode evens out the volume: quiet speech comes up, explosions and music come down. Clear voices lifts the dialogue over music and effects. Also on the control bar while watching."
-msgstr "Mod malam meratakan kelantangan: pertuturan perlahan dikuatkan, letupan dan muzik diperlahankan. Suara jelas menonjolkan dialog berbanding muzik dan kesan bunyi. Juga ada pada bar kawalan semasa menonton."
+msgstr "Mod malam meratakan volume: pertuturan perlahan dikuatkan, letupan dan muzik diperlahankan. Suara jelas menonjolkan dialog berbanding muzik dan kesan bunyi. Juga ada pada bar kawalan semasa menonton."
 
 #: src/main.rs assets/couchfin.lua
 msgid "Volume boost"
-msgstr "Penguat kelantangan"
+msgstr "Boost volume"
 
 #: src/main.rs
 msgid "Makes videos louder, like Kodi's volume amplification, for quiet speakers or quietly mixed videos. Loud scenes are kept from crackling. Also under the control bar's Sound button, in 1 dB steps."
-msgstr "Menjadikan video lebih kuat, seperti penguatan kelantangan Kodi, untuk pembesar suara yang perlahan atau video yang diadun perlahan. Adegan yang kuat tidak akan berderak. Juga di bawah butang Bunyi pada bar kawalan, dalam langkah 1 dB."
+msgstr "Menjadikan video lebih kuat, seperti penguatan volume Kodi, untuk speaker yang perlahan atau video yang diadun perlahan. Adegan yang kuat tidak akan berderak. Juga di bawah butang Bunyi pada bar kawalan, dalam langkah 1 dB."
 
 #: src/main.rs assets/couchfin.lua
 msgid "Audio delay"
-msgstr "Lengah audio"
+msgstr "Delay audio"
 
 #: src/main.rs
 msgid "Moves the sound to match the picture. Bluetooth speakers play late, so choose Sound … earlier when lips move before you hear them. Kept for each speaker or output separately. Also under the control bar's Sound button, in 25 ms steps."
-msgstr "Mengalihkan bunyi supaya sepadan dengan gambar. Pembesar suara Bluetooth lewat, jadi pilih Bunyi … lebih awal apabila bibir bergerak sebelum anda mendengarnya. Disimpan berasingan untuk setiap pembesar suara atau output. Juga di bawah butang Bunyi pada bar kawalan, dalam langkah 25 ms."
+msgstr "Mengalihkan bunyi supaya sepadan dengan gambar. Speaker Bluetooth lewat, jadi pilih Bunyi … lebih awal apabila bibir bergerak sebelum anda mendengarnya. Disimpan berasingan untuk setiap speaker atau output. Juga di bawah butang Bunyi pada bar kawalan, dalam langkah 25 ms."
 
 #: src/main.rs
 msgid "Interface sounds"
@@ -616,7 +616,7 @@ msgstr "Bunyi klik lembut apabila anda bergerak, memilih dan kembali."
 
 #: src/main.rs
 msgid "Sound volume"
-msgstr "Kelantangan bunyi"
+msgstr "Volume bunyi"
 
 #: src/main.rs
 msgid "How loud the interface sounds are."
@@ -632,15 +632,15 @@ msgstr "Saiz teks dan poster. Pilih Besar atau Sangat besar untuk TV kecil atau 
 
 #: src/main.rs
 msgid "Screensaver"
-msgstr "Penyelamat skrin"
+msgstr "Screensaver"
 
 #: src/main.rs
 msgid "Starts when the remote hasn't been touched for a while."
-msgstr "Bermula apabila alat kawalan jauh tidak disentuh untuk seketika."
+msgstr "Bermula apabila remote tidak disentuh untuk seketika."
 
 #: src/main.rs
 msgid "Screensaver style"
-msgstr "Gaya penyelamat skrin"
+msgstr "Gaya screensaver"
 
 #: src/main.rs
 msgid "Backdrops: a slideshow of your titles. Night clock: a dim clock on black that drifts slowly, easy on the eyes and on the screen."
@@ -648,11 +648,11 @@ msgstr "Latar: tayangan slaid tajuk anda. Jam malam: jam malap berlatar hitam ya
 
 #: src/main.rs
 msgid "Preview screensaver"
-msgstr "Pratonton penyelamat skrin"
+msgstr "Pratonton screensaver"
 
 #: src/main.rs
 msgid "Press OK to see the screensaver now; any button brings you back here."
-msgstr "Tekan OK untuk melihat penyelamat skrin sekarang; tekan mana-mana butang untuk kembali ke sini."
+msgstr "Tekan OK untuk melihat screensaver sekarang; tekan mana-mana butang untuk kembali ke sini."
 
 #: src/main.rs
 msgid "Nothing else"
@@ -760,7 +760,7 @@ msgstr "Mula semula atau matikan"
 
 #: src/main.rs
 msgid "Restart this TV box, or turn it off."
-msgstr "Mulakan semula kotak TV ini, atau matikannya."
+msgstr "Mulakan semula TV box ini, atau matikannya."
 
 #: src/main.rs
 msgid "Version"
@@ -848,19 +848,19 @@ msgstr "Bluetooth mati"
 
 #: src/main.rs
 msgid "Looking for speakers in pairing mode…"
-msgstr "Mencari pembesar suara dalam mod berpasangan…"
+msgstr "Mencari speaker dalam mod berpasangan…"
 
 #: src/main.rs
 msgid "No speakers found. Is it in pairing mode?"
-msgstr "Tiada pembesar suara ditemui. Adakah ia dalam mod berpasangan?"
+msgstr "Tiada speaker ditemui. Adakah ia dalam mod berpasangan?"
 
 #: src/main.rs
 msgid "Found 1 speaker"
-msgstr "1 pembesar suara ditemui"
+msgstr "1 speaker ditemui"
 
 #: src/main.rs
 msgid "Found {count} speakers"
-msgstr "{count} pembesar suara ditemui"
+msgstr "{count} speaker ditemui"
 
 #: src/main.rs
 msgid "Pairing with {device}…"
@@ -928,7 +928,7 @@ msgstr "Untuk mempelajari butang, pembantu couchfin-remote diperlukan (lihat REA
 
 #: src/main.rs
 msgid "Remote setup closed: no button for a minute"
-msgstr "Persediaan alat kawalan jauh ditutup: tiada butang ditekan selama seminit"
+msgstr "Persediaan remote ditutup: tiada butang ditekan selama seminit"
 
 #: src/main.rs
 msgid "Saved: every button already works"
@@ -944,15 +944,15 @@ msgstr "Disimpan: {count} butang dipelajari"
 
 #: src/main.rs
 msgid "Remote setup: {error}"
-msgstr "Persediaan alat kawalan jauh: {error}"
+msgstr "Persediaan remote: {error}"
 
 #: src/main.rs
 msgid "Remote setup: lost the couchfin-remote helper"
-msgstr "Persediaan alat kawalan jauh: hubungan dengan pembantu couchfin-remote terputus"
+msgstr "Persediaan remote: hubungan dengan pembantu couchfin-remote terputus"
 
 #: src/main.rs
 msgid "Teach Couchfin your remote"
-msgstr "Ajar Couchfin alat kawalan jauh anda"
+msgstr "Ajar Couchfin remote anda"
 
 #: src/main.rs
 msgid "All set?"
@@ -968,11 +968,11 @@ msgstr "Pembantu couchfin-remote tidak berjalan"
 
 #: src/main.rs
 msgid "Every remote is back the way it came"
-msgstr "Semua alat kawalan jauh kembali seperti asal"
+msgstr "Semua remote kembali seperti asal"
 
 #: src/main.rs
 msgid "Couldn't reset the remote: {error}"
-msgstr "Tidak dapat menetapkan semula alat kawalan jauh: {error}"
+msgstr "Tidak dapat menetapkan semula remote: {error}"
 
 #: src/main.rs
 msgid "Add profile"
@@ -1108,7 +1108,7 @@ msgstr "Dibuang daripada Sejarah"
 
 #: src/main.rs
 msgid "This TV box"
-msgstr "Kotak TV ini"
+msgstr "TV box ini"
 
 #: src/main.rs
 msgid "Restart"
@@ -1144,7 +1144,7 @@ msgstr "Couchfin {version} sudah keluar. Dapatkannya dari github.com/{repo}/rele
 
 #: src/main.rs
 msgid "Couchfin, a remote-first Jellyfin client. Press OK to look for a new version."
-msgstr "Couchfin, klien Jellyfin yang direka untuk alat kawalan jauh. Tekan OK untuk mencari versi baharu."
+msgstr "Couchfin, klien Jellyfin yang direka untuk remote. Tekan OK untuk mencari versi baharu."
 
 #: src/main.rs
 msgid "Updating: wait a moment"
@@ -1264,7 +1264,7 @@ msgstr "Terkini dalam {library}"
 
 #: src/output.rs
 msgid "Automatic: a Bluetooth speaker when one is connected"
-msgstr "Automatik: pembesar suara Bluetooth apabila ada yang bersambung"
+msgstr "Automatik: speaker Bluetooth apabila ada yang bersambung"
 
 #: src/output.rs
 msgid "{output} (not connected)"
@@ -1280,7 +1280,7 @@ msgstr "Automatik · {output}"
 
 #: src/output.rs
 msgid "Speakers (3.5 mm jack)"
-msgstr "Pembesar suara (bicu 3.5 mm)"
+msgstr "Speaker (jack 3.5 mm)"
 
 #: src/output.rs
 msgid "TV over HDMI"
@@ -1592,7 +1592,7 @@ msgstr "LANGKAU"
 
 #: ui/app.slint
 msgid "Settings  ›  Remote"
-msgstr "Tetapan  ›  Alat kawalan jauh"
+msgstr "Tetapan  ›  Remote"
 
 #: ui/app.slint
 msgid "The button to press lights up on the drawing."
@@ -1600,11 +1600,11 @@ msgstr "Butang yang perlu ditekan akan menyala pada lukisan."
 
 #: ui/app.slint
 msgid "Press that button on your remote, once. Couchfin hears it and moves on."
-msgstr "Tekan butang itu pada alat kawalan jauh anda, sekali. Couchfin akan mengesannya dan teruskan."
+msgstr "Tekan butang itu pada remote anda, sekali. Couchfin akan mengesannya dan teruskan."
 
 #: ui/app.slint
 msgid "Your remote hasn't got that button? Press OK to skip it."
-msgstr "Alat kawalan jauh anda tiada butang itu? Tekan OK untuk melangkaunya."
+msgstr "Remote anda tiada butang itu? Tekan OK untuk melangkaunya."
 
 #: ui/app.slint
 msgid "Back  × 2"
@@ -1632,15 +1632,15 @@ msgstr "Tekan"
 
 #: ui/app.slint
 msgid "on your remote, once."
-msgstr "pada alat kawalan jauh anda, sekali."
+msgstr "pada remote anda, sekali."
 
 #: ui/app.slint
 msgid "Skip: my remote hasn't got a {} button"
-msgstr "Langkau: alat kawalan jauh saya tiada butang {}"
+msgstr "Langkau: remote saya tiada butang {}"
 
 #: ui/app.slint
 msgid "The arrows and OK are needed: every remote has them."
-msgstr "Anak panah dan OK diperlukan: setiap alat kawalan jauh ada butang ini."
+msgstr "Anak panah dan OK diperlukan: setiap remote ada butang ini."
 
 #: ui/app.slint
 msgid "Leave, nothing is changed"
@@ -1680,7 +1680,7 @@ msgstr "Trek audio"
 
 #: assets/couchfin.lua
 msgid "Sound, boost & delay"
-msgstr "Bunyi, penguat & lengah"
+msgstr "Bunyi, boost & delay"
 
 #: assets/couchfin.lua
 msgid "Next episode"

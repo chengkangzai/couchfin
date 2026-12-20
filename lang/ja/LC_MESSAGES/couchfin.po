@@ -670,9 +670,9 @@ msgstr "表示言語"
 msgid "The language of menus, settings and the player's buttons. Titles and descriptions come from your Jellyfin server."
 msgstr "メニュー、設定、再生画面のボタンの言語です。タイトルや説明は Jellyfin サーバーから取得されます。"
 
-#: src/main.rs assets/couchfin.lua
-msgid "Subtitles"
-msgstr "字幕"
+#: src/main.rs
+msgid "First choice"
+msgstr "第一希望"
 
 #: src/main.rs
 msgid "As in your Jellyfin profile"
@@ -683,8 +683,8 @@ msgid "The subtitle a video starts with. 简体中文 and 繁體中文 pick that
 msgstr "動画の再生開始時の字幕です。簡体中文と繁體中文は、トラックに表記がある場合にその文字を選びます。「中国語 (すべて)」はどちらでも選びます。視聴中に切り替えた字幕は番組ごとに記憶されます。"
 
 #: src/main.rs
-msgid "Then"
-msgstr "次の候補"
+msgid "If not available"
+msgstr "ない場合"
 
 #: src/main.rs
 msgid "When a video has no subtitle in the first choice."
@@ -701,10 +701,6 @@ msgstr "視聴中に選ぶ"
 #: src/main.rs
 msgid "With the second subtitle on: the line on top in a show's first episode."
 msgstr "第2字幕が有効のとき、番組の最初のエピソードで上に表示する字幕です。"
-
-#: src/main.rs
-msgid "Audio"
-msgstr "音声"
 
 #: src/main.rs
 msgid "The language a video starts in, when it has more than one."
@@ -793,6 +789,14 @@ msgstr "OK を押して変更します。"
 #: src/main.rs
 msgid "During a video"
 msgstr "動画の再生中"
+
+#: src/main.rs assets/couchfin.lua
+msgid "Subtitles"
+msgstr "字幕"
+
+#: src/main.rs
+msgid "Audio"
+msgstr "音声"
 
 #: src/main.rs
 msgid "Reset"

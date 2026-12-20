@@ -670,9 +670,9 @@ msgstr "Bahasa antara muka"
 msgid "The language of menus, settings and the player's buttons. Titles and descriptions come from your Jellyfin server."
 msgstr "Bahasa menu, tetapan dan butang pemain. Tajuk dan penerangan datang daripada pelayan Jellyfin anda."
 
-#: src/main.rs assets/couchfin.lua
-msgid "Subtitles"
-msgstr "Sari kata"
+#: src/main.rs
+msgid "First choice"
+msgstr "Pilihan pertama"
 
 #: src/main.rs
 msgid "As in your Jellyfin profile"
@@ -683,8 +683,8 @@ msgid "The subtitle a video starts with. 简体中文 and 繁體中文 pick that
 msgstr "Sari kata semasa video bermula. 简体中文 dan 繁體中文 memilih tulisan itu jika trek menyatakannya; Bahasa Cina (mana-mana) menerima kedua-duanya. Rancangan mengekalkan pilihan yang anda tukar semasa menonton."
 
 #: src/main.rs
-msgid "Then"
-msgstr "Kemudian"
+msgid "If not available"
+msgstr "Jika tiada"
 
 #: src/main.rs
 msgid "When a video has no subtitle in the first choice."
@@ -701,10 +701,6 @@ msgstr "Pilih semasa menonton"
 #: src/main.rs
 msgid "With the second subtitle on: the line on top in a show's first episode."
 msgstr "Apabila sari kata kedua dihidupkan: baris di atas dalam episod pertama sesebuah rancangan."
-
-#: src/main.rs
-msgid "Audio"
-msgstr "Audio"
 
 #: src/main.rs
 msgid "The language a video starts in, when it has more than one."
@@ -793,6 +789,14 @@ msgstr "Tekan OK untuk menukar."
 #: src/main.rs
 msgid "During a video"
 msgstr "Semasa video"
+
+#: src/main.rs assets/couchfin.lua
+msgid "Subtitles"
+msgstr "Sari kata"
+
+#: src/main.rs
+msgid "Audio"
+msgstr "Audio"
 
 #: src/main.rs
 msgid "Reset"

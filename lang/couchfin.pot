@@ -670,8 +670,8 @@ msgstr ""
 msgid "The language of menus, settings and the player's buttons. Titles and descriptions come from your Jellyfin server."
 msgstr ""
 
-#: src/main.rs assets/couchfin.lua
-msgid "Subtitles"
+#: src/main.rs
+msgid "First choice"
 msgstr ""
 
 #: src/main.rs
@@ -683,7 +683,7 @@ msgid "The subtitle a video starts with. 简体中文 and 繁體中文 pick that
 msgstr ""
 
 #: src/main.rs
-msgid "Then"
+msgid "If not available"
 msgstr ""
 
 #: src/main.rs
@@ -700,10 +700,6 @@ msgstr ""
 
 #: src/main.rs
 msgid "With the second subtitle on: the line on top in a show's first episode."
-msgstr ""
-
-#: src/main.rs
-msgid "Audio"
 msgstr ""
 
 #: src/main.rs
@@ -792,6 +788,14 @@ msgstr ""
 
 #: src/main.rs
 msgid "During a video"
+msgstr ""
+
+#: src/main.rs assets/couchfin.lua
+msgid "Subtitles"
+msgstr ""
+
+#: src/main.rs
+msgid "Audio"
 msgstr ""
 
 #: src/main.rs

@@ -48,6 +48,9 @@ All notable changes are listed here. The format follows
   and sit a little apart from the settings above them.
 - **Icons on the Settings categories**, and on the Remote page a *During a video* section with
   Up, Down, Left, Right and OK, each with its remote key.
+- **An icon on every Settings row**, not only Bluetooth's.
+- **Settings → Language is in sections**: *Subtitles* and *Audio*, each with *First choice* and
+  *If not available* (instead of two rows both called "Then").
 - **The Settings categories wrap around**: ▼ on About goes to Playback, ▲ on Playback to About.
 - **Japanese uses kanji where Japanese menus do**: 音声 (Sound), 機器 (device), 入/切 (On/Off),
   初期化 (Reset), 夜間モード, 声の強調 and more, so the categories and their pages agree. The
@@ -75,6 +78,9 @@ All notable changes are listed here. The format follows
   window opens before the file loads; it is now black until the picture starts.
 - **The last Settings row was cut off** when the list scrolled (Settings → Remote → Forget
   learned buttons): scrolling now leaves room for the whole row.
+- **Untranslated choices** in Settings → Sound → Video sound (Off, Night mode, Clear voices) and
+  in the remote's key actions. A test now checks every row, value and choice in Settings, in
+  every language.
 - **Untranslated English** on the power menu ("Restart it when something is stuck…") and in
   the update progress ("Downloading…", "Installing…", "… is installed"), and the sound
   outputs' names ("Speakers (3.5 mm jack)", "TV over HDMI").

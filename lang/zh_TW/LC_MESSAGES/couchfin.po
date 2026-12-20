@@ -670,9 +670,9 @@ msgstr "介面語言"
 msgid "The language of menus, settings and the player's buttons. Titles and descriptions come from your Jellyfin server."
 msgstr "選單、設定和播放器按鈕所用的語言。片名和簡介來自你的 Jellyfin 伺服器。"
 
-#: src/main.rs assets/couchfin.lua
-msgid "Subtitles"
-msgstr "字幕"
+#: src/main.rs
+msgid "First choice"
+msgstr "首選"
 
 #: src/main.rs
 msgid "As in your Jellyfin profile"
@@ -683,8 +683,8 @@ msgid "The subtitle a video starts with. 简体中文 and 繁體中文 pick that
 msgstr "影片開始時使用的字幕。若字幕軌有標明字體，選 简体中文 或 繁體中文 就會挑選對應的字體；選「中文（不限）」則兩者皆可。觀看時切換的字幕會被該影集記住。"
 
 #: src/main.rs
-msgid "Then"
-msgstr "其次"
+msgid "If not available"
+msgstr "沒有時"
 
 #: src/main.rs
 msgid "When a video has no subtitle in the first choice."
@@ -701,10 +701,6 @@ msgstr "觀看時選擇"
 #: src/main.rs
 msgid "With the second subtitle on: the line on top in a show's first episode."
 msgstr "開啟第二字幕時：影集第一集顯示在上方的那一行。"
-
-#: src/main.rs
-msgid "Audio"
-msgstr "音軌"
 
 #: src/main.rs
 msgid "The language a video starts in, when it has more than one."
@@ -793,6 +789,14 @@ msgstr "按 OK 變更。"
 #: src/main.rs
 msgid "During a video"
 msgstr "播放影片時"
+
+#: src/main.rs assets/couchfin.lua
+msgid "Subtitles"
+msgstr "字幕"
+
+#: src/main.rs
+msgid "Audio"
+msgstr "音軌"
 
 #: src/main.rs
 msgid "Reset"

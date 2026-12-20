@@ -107,6 +107,26 @@ mod icons {
     pub const KEY_LEFT: &str = "M6 12l11-7v14z";
     pub const KEY_RIGHT: &str = "M18 12L7 19V5z";
     pub const KEY_OK: &str = "M12 4a8 8 0 1 0 0 16 8 8 0 1 0 0-16zm0 3a5 5 0 1 1 0 10 5 5 0 1 1 0-10z";
+    // settings
+    pub const SUBTITLES: &str = "M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zM4 12h4v2H4v-2zm10 6H4v-2h10v2zm6 0h-4v-2h4v2zm0-4H10v-2h10v2z";
+    pub const CONVERT: &str = "M6.99 11L3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z";
+    pub const UP_NEXT: &str = "M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z";
+    pub const AUTOPLAY: &str = "M19 9H2v2h17V9zm0-4H2v2h17V5zM2 15h13v-2H2v2zm15-2v6l5-3-5-3z";
+    pub const RATE: &str = "M20.38 8.57l-1.23 1.85a8 8 0 0 1-.22 7.58H5.07A8 8 0 0 1 15.58 6.85l1.85-1.23A10 10 0 0 0 3.35 19a2 2 0 0 0 1.72 1h13.85a2 2 0 0 0 1.74-1 10 10 0 0 0-.27-10.44zm-9.79 6.84a2 2 0 0 0 2.83 0l5.66-8.49-8.49 5.66a2 2 0 0 0 0 2.83z";
+    pub const CLOCK: &str =
+        "M12 2C6.47 2 2 6.47 2 12s4.47 10 10 10 10-4.47 10-10S17.53 2 12 2zm4.2 14.2L11 13V7h1.5v5.2l4.5 2.7-.8 1.3z";
+    pub const PICTURE: &str = "M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z";
+    pub const PEOPLE: &str = "M16.5 12c1.38 0 2.49-1.12 2.49-2.5S17.88 7 16.5 7C15.12 7 14 8.12 14 9.5s1.12 2.5 2.5 2.5zM9 11c1.66 0 2.99-1.34 2.99-3S10.66 5 9 5C7.34 5 6 6.34 6 8s1.34 3 3 3zm7.5 3c-1.83 0-5.5.92-5.5 2.75V19h11v-2.25c0-1.83-3.67-2.75-5.5-2.75zM9 13c-2.33 0-7 1.17-7 3.5V19h7v-2.25c0-.85.33-2.34 2.37-3.47C10.5 13.1 9.66 13 9 13z";
+    pub const LOCK: &str = "M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z";
+    pub const SIZE: &str = "M9 4v3h5v12h3V7h5V4H9zm-6 8h3v7h3v-7h3V9H3v3z";
+    pub const NOTE: &str = "M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z";
+    pub const VOLUME_LOW: &str =
+        "M18.5 12c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM5 9v6h4l5 5V4L9 9H5z";
+    pub const EQUALIZER: &str = "M7 18h2V6H7v12zm4 4h2V2h-2v20zm-8-8h2v-4H3v4zm12 4h2V6h-2v12zm4-8v4h2v-4h-2z";
+    pub const TIMER: &str = "M15 1H9v2h6V1zm-4 13h2V8h-2v6zm8.03-6.61l1.42-1.42c-.43-.51-.9-.99-1.41-1.41l-1.42 1.42C16.07 4.74 14.12 4 12 4c-4.97 0-9 4.03-9 9s4.02 9 9 9 9-4.03 9-9c0-2.12-.74-4.07-1.97-5.61zM12 20c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z";
+    pub const VOICE: &str = "M9 13c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4zm6.76-9.64l-1.68 1.69c.84 1.18.84 2.71 0 3.89l1.68 1.69c2.02-2.02 2.02-5.07 0-7.27zM20.07 2l-1.63 1.63c2.77 3.02 2.77 7.56 0 10.74L20.07 16c3.9-3.89 3.91-9.95 0-14z";
+    pub const SERVER: &str = "M20 13H4c-.55 0-1 .45-1 1v6c0 .55.45 1 1 1h16c.55 0 1-.45 1-1v-6c0-.55-.45-1-1-1zM7 19c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zM20 3H4c-.55 0-1 .45-1 1v6c0 .55.45 1 1 1h16c.55 0 1-.45 1-1V4c0-.55-.45-1-1-1zM7 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z";
+    pub const CODE: &str = "M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z";
     pub const CAR: &str = "M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z";
 }
 
@@ -2168,7 +2188,7 @@ impl App {
                 )];
                 rows.push((
                     SettingId::SubLang(0),
-                    tr("Subtitles"),
+                    tr("First choice"),
                     first(&c.subtitle_prefs, tr("As in your Jellyfin profile")),
                     tr(
                         "The subtitle a video starts with. 简体中文 and 繁體中文 pick that script when the track says which; 中文 (any) takes either. A show keeps the one you switch to while watching.",
@@ -2177,7 +2197,7 @@ impl App {
                 if !c.subtitle_prefs.is_empty() {
                     rows.push((
                         SettingId::SubLang(1),
-                        tr("Then"),
+                        tr("If not available"),
                         then(&c.subtitle_prefs),
                         tr("When a video has no subtitle in the first choice."),
                     ));
@@ -2192,14 +2212,14 @@ impl App {
                 }
                 rows.push((
                     SettingId::AudioLang(0),
-                    tr("Audio"),
+                    tr("First choice"),
                     first(&c.audio_prefs, tr("As in your Jellyfin profile")),
                     tr("The language a video starts in, when it has more than one."),
                 ));
                 if !c.audio_prefs.is_empty() {
                     rows.push((
                         SettingId::AudioLang(1),
-                        tr("Then"),
+                        tr("If not available"),
                         then(&c.audio_prefs),
                         tr("When a video has no audio in the first choice."),
                     ));
@@ -2382,6 +2402,9 @@ impl App {
         match id {
             // a heading of its own above a row that undoes things
             SettingId::Key(0) => tr("During a video"),
+            // Language: the subtitle and the audio choices, each under its own heading
+            SettingId::SubLang(0) => tr("Subtitles"),
+            SettingId::AudioLang(0) => tr("Audio"),
             SettingId::RemoteReset => tr("Reset"),
             SettingId::BtSearch => tr("Add a device"),
             SettingId::BtDevice(0) if self.bt.devices.first().is_some_and(|d| d.paired || d.connected) => {
@@ -2401,7 +2424,7 @@ impl App {
             SettingId::Key(1) => icons::KEY_DOWN,
             SettingId::Key(2) => icons::KEY_LEFT,
             SettingId::Key(3) => icons::KEY_RIGHT,
-            SettingId::Key(4) => icons::KEY_OK,
+            SettingId::Key(_) => icons::KEY_OK,
             // buttons
             SettingId::RemoteSetup => icons::REMOTE,
             SettingId::SaverPreview => icons::PLAY,
@@ -2416,7 +2439,31 @@ impl App {
                 Some(Kind::Car) => icons::CAR,
                 _ => icons::SPEAKER,
             },
-            _ => "",
+            // settings
+            SettingId::Conversion => icons::CONVERT,
+            SettingId::SecondSub | SettingId::SubLang(_) | SettingId::TopLang => icons::SUBTITLES,
+            SettingId::UpNext => icons::UP_NEXT,
+            SettingId::Autoplay => icons::AUTOPLAY,
+            SettingId::MatchRate => icons::RATE,
+            SettingId::Screensaver => icons::CLOCK,
+            SettingId::SaverStyle => icons::PICTURE,
+            SettingId::Profiles | SettingId::SwitchUser => icons::PEOPLE,
+            SettingId::Pin => icons::LOCK,
+            SettingId::Size => icons::SIZE,
+            SettingId::Sounds => icons::NOTE,
+            SettingId::Volume => icons::VOLUME_LOW,
+            SettingId::SoundMode => icons::EQUALIZER,
+            SettingId::Boost => icons::SOUND,
+            SettingId::AudioDelay => icons::TIMER,
+            SettingId::Output => icons::SPEAKER,
+            SettingId::UiLang => icons::LANGUAGE,
+            SettingId::AudioLang(_) => icons::VOICE,
+            // a fact: the server (Account), the project (About), Bluetooth's state
+            SettingId::Info => match self.page {
+                Page::Settings { cat: CAT_ACCOUNT, .. } => icons::SERVER,
+                Page::Settings { cat: CAT_BT, .. } => icons::BLUETOOTH,
+                _ => icons::CODE,
+            },
         }
     }
 
@@ -2431,7 +2478,7 @@ impl App {
                 let k = &c.player_keys;
                 let cur = [&k.up, &k.down, &k.left, &k.right, &k.ok][n as usize];
                 (
-                    player::ACTIONS.iter().map(|a| a.1.to_string()).collect(),
+                    player::ACTIONS.iter().map(|a| tr(a.1).to_string()).collect(),
                     player::ACTIONS.iter().position(|a| a.0 == cur.as_str()).unwrap_or(0),
                 )
             }
@@ -2521,7 +2568,7 @@ impl App {
                 )
             }
             SettingId::SoundMode => (
-                player::SOUND_MODES.iter().map(|m| m.1.to_string()).collect(),
+                player::SOUND_MODES.iter().map(|m| tr(m.1).to_string()).collect(),
                 player::SOUND_MODES.iter().position(|m| m.0 == c.sound_mode).unwrap_or(0),
             ),
             SettingId::Output => {
@@ -6393,8 +6440,53 @@ mod tests {
         assert_eq!(labels, ["Up", "Down", "Left", "Right", "OK"]);
         let keys = [icons::KEY_UP, icons::KEY_DOWN, icons::KEY_LEFT, icons::KEY_RIGHT, icons::KEY_OK];
         assert!(all[up..up + 5].iter().zip(keys).all(|(r, k)| r.icon == k));
-        // every category has its icon
+        // every category has its icon, and every row of every category has one too
         assert_eq!(a.ui.get_settings_cat_icons().row_count(), App::CATS.len());
+        a.api.cfg.second_subtitle = Some(true); // shows the top-subtitle row
+        a.api.cfg.subtitle_prefs = vec!["en".into()];
+        a.api.cfg.audio_prefs = vec!["en".into()];
+        for cat in 0..App::CATS.len() {
+            a.page = Page::Settings { cat, focus: 0, pane: 1 };
+            for (id, label, _, _) in a.settings_rows(cat) {
+                assert!(!a.setting_icon(id).is_empty(), "{} › {label} has no icon", App::CATS[cat]);
+            }
+        }
+    }
+
+    /// Text marked for translation must also be translated where it is shown: every row, value
+    /// and choice in Settings, in every language, is checked against the catalogue.
+    #[test]
+    fn every_settings_text_is_shown_translated() {
+        let mut a = app(cfg(true));
+        a.api.cfg.second_subtitle = Some(true);
+        a.api.cfg.subtitle_prefs = vec!["en".into(), "ja".into()];
+        a.api.cfg.audio_prefs = vec!["en".into(), "ja".into()];
+        let mut found = vec![];
+        for (lang, locale, _) in i18n::LANGUAGES.iter().skip(1) {
+            i18n::set_language(lang);
+            let po = std::fs::read_to_string(format!(
+                "{}/lang/{locale}/LC_MESSAGES/couchfin.po",
+                env!("CARGO_MANIFEST_DIR")
+            ))
+            .unwrap();
+            let cat = i18n::parse_po(&po);
+            // English left on screen although the catalogue has its translation
+            let english = |t: &str| cat.get(t).is_some_and(|tr| tr != t);
+            for c in 0..App::CATS.len() {
+                a.page = Page::Settings { cat: c, focus: 0, pane: 1 };
+                for (id, label, value, desc) in a.settings_rows(c) {
+                    let mut texts = vec![label.to_string(), value.to_string(), desc.to_string()];
+                    if let Some((opts, _)) = a.setting_options(id) {
+                        texts.extend(opts);
+                    }
+                    for t in texts.into_iter().filter(|t| english(t)) {
+                        found.push(format!("{lang}: {} › {label}: {t:?}", App::CATS[c]));
+                    }
+                }
+            }
+        }
+        i18n::set_language("en");
+        assert!(found.is_empty(), "shown in English although translated (a missing tr()):\n{}", found.join("\n"));
     }
 
     #[test]

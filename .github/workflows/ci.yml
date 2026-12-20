@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 env:
   CARGO_TERM_COLOR: always
@@ -42,3 +43,35 @@ jobs:
           tool: cargo-deb
       - if: runner.os == 'Linux'
         run: cargo deb --no-build
+
+  # Release-style binaries for every push, kept as run artifacts: test a commit on a real box
+  # (`gh run download <run> -n couchfin-linux-aarch64`) without making a release. Built on
+  # Debian bookworm like the release, so they run on Raspberry Pi OS bookworm and newer.
+  build:
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    container: debian:bookworm
+    steps:
+      - uses: actions/checkout@v7
+      - run: apt-get update && apt-get install -y curl build-essential pkg-config libfontconfig-dev libxkbcommon-dev libasound2-dev
+      - run: curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: bookworm-${{ matrix.arch }}
+      - run: |
+          . "$HOME/.cargo/env"
+          cargo build --release --locked
+          mkdir out
+          cp target/release/couchfin target/release/couchfin-remote out/
+          echo "$GITHUB_SHA" > out/COMMIT
+      - uses: actions/upload-artifact@v7
+        with:
+          name: couchfin-linux-${{ matrix.arch }}
+          path: out/
+          retention-days: 14

@@ -546,25 +546,25 @@ msgstr "将遥控器的每个按钮各按一次，让被识别成其他按键的
 msgid "Learning buttons needs the couchfin-remote helper running on this device (see the README)."
 msgstr "学习按钮需要本设备上运行 couchfin-remote 辅助程序（参见 README）。"
 
-#: src/main.rs
-msgid "Up during a video"
-msgstr "播放时按上"
+#: src/main.rs src/remote.rs
+msgid "Up"
+msgstr "上"
 
-#: src/main.rs
-msgid "Down during a video"
-msgstr "播放时按下"
+#: src/main.rs src/remote.rs
+msgid "Down"
+msgstr "下"
 
-#: src/main.rs
-msgid "Left during a video"
-msgstr "播放时按左"
+#: src/main.rs src/remote.rs
+msgid "Left"
+msgstr "左"
 
-#: src/main.rs
-msgid "Right during a video"
-msgstr "播放时按右"
+#: src/main.rs src/remote.rs
+msgid "Right"
+msgstr "右"
 
-#: src/main.rs
-msgid "OK during a video"
-msgstr "播放时按 OK"
+#: src/main.rs src/remote.rs assets/couchfin.lua
+msgid "OK"
+msgstr "OK"
 
 #: src/main.rs
 msgid "\"Show controls\" opens a bar with play/pause, seek, subtitles, audio and next episode."
@@ -789,6 +789,10 @@ msgstr "按 OK 开启或关闭。"
 #: src/main.rs
 msgid "Press OK to change."
 msgstr "按 OK 更改。"
+
+#: src/main.rs
+msgid "During a video"
+msgstr "播放视频时"
 
 #: src/main.rs
 msgid "Reset"
@@ -1405,26 +1409,6 @@ msgstr "已下载"
 #: src/player.rs
 msgid "Downloaded. It will be there the next time you play this."
 msgstr "已下载。下次播放时就能使用。"
-
-#: src/remote.rs
-msgid "Up"
-msgstr "上"
-
-#: src/remote.rs
-msgid "Down"
-msgstr "下"
-
-#: src/remote.rs
-msgid "Left"
-msgstr "左"
-
-#: src/remote.rs
-msgid "Right"
-msgstr "右"
-
-#: src/remote.rs assets/couchfin.lua
-msgid "OK"
-msgstr "OK"
 
 #: src/remote.rs ui/app.slint
 msgid "Back"

@@ -546,25 +546,25 @@ msgstr "Tekan setiap butang remote anda sekali, supaya butang yang diterima seba
 msgid "Learning buttons needs the couchfin-remote helper running on this device (see the README)."
 msgstr "Untuk mempelajari butang, pembantu couchfin-remote perlu berjalan pada peranti ini (lihat README)."
 
-#: src/main.rs
-msgid "Up during a video"
-msgstr "Atas semasa video"
+#: src/main.rs src/remote.rs
+msgid "Up"
+msgstr "Atas"
 
-#: src/main.rs
-msgid "Down during a video"
-msgstr "Bawah semasa video"
+#: src/main.rs src/remote.rs
+msgid "Down"
+msgstr "Bawah"
 
-#: src/main.rs
-msgid "Left during a video"
-msgstr "Kiri semasa video"
+#: src/main.rs src/remote.rs
+msgid "Left"
+msgstr "Kiri"
 
-#: src/main.rs
-msgid "Right during a video"
-msgstr "Kanan semasa video"
+#: src/main.rs src/remote.rs
+msgid "Right"
+msgstr "Kanan"
 
-#: src/main.rs
-msgid "OK during a video"
-msgstr "OK semasa video"
+#: src/main.rs src/remote.rs assets/couchfin.lua
+msgid "OK"
+msgstr "OK"
 
 #: src/main.rs
 msgid "\"Show controls\" opens a bar with play/pause, seek, subtitles, audio and next episode."
@@ -789,6 +789,10 @@ msgstr "OK untuk menghidupkan atau mematikannya."
 #: src/main.rs
 msgid "Press OK to change."
 msgstr "Tekan OK untuk menukar."
+
+#: src/main.rs
+msgid "During a video"
+msgstr "Semasa video"
 
 #: src/main.rs
 msgid "Reset"
@@ -1405,26 +1409,6 @@ msgstr "Dimuat turun"
 #: src/player.rs
 msgid "Downloaded. It will be there the next time you play this."
 msgstr "Dimuat turun. Ia akan tersedia apabila anda memainkan ini lagi."
-
-#: src/remote.rs
-msgid "Up"
-msgstr "Atas"
-
-#: src/remote.rs
-msgid "Down"
-msgstr "Bawah"
-
-#: src/remote.rs
-msgid "Left"
-msgstr "Kiri"
-
-#: src/remote.rs
-msgid "Right"
-msgstr "Kanan"
-
-#: src/remote.rs assets/couchfin.lua
-msgid "OK"
-msgstr "OK"
 
 #: src/remote.rs ui/app.slint
 msgid "Back"

@@ -33,6 +33,7 @@ export struct SettingRow {
     label: string,
     value: string,
     kind: string,      // choice (OK opens a list) | toggle (OK flips) | action | danger | info
+    gap: int,          // groups of buttons (action/danger) at or above this row that follow settings
 }
 
 export struct Profile {
@@ -651,6 +652,7 @@ export component AppWindow inherits Window {
 
     // settings page
     in property <[string]> settings-cats;
+    in property <[string]> settings-cat-icons; // SVG path commands (24 × 24), one per category
     in property <int> settings-cat;
     in property <int> settings-pane;           // 0 = categories, 1 = options
     in property <[SettingRow]> settings;
@@ -1200,8 +1202,18 @@ export component AppWindow inherits Window {
             height: 52px;
             border-radius: 8px;
             background: i == root.settings-cat ? (root.settings-pane == 0 ? Theme.accent : #2d3a4a) : transparent;
+            Path {
+                x: 16px;
+                y: (parent.height - self.height) / 2;
+                width: 24px * Theme.scale;
+                height: 24px * Theme.scale;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                fill: i == root.settings-cat ? #ffffff : Theme.dim;
+                commands: root.settings-cat-icons[i];
+            }
             Text {
-                x: 18px;
+                x: 28px + 24px * Theme.scale;
                 text: cat;
                 color: i == root.settings-cat ? #ffffff : Theme.dim;
                 font-size: 20px * Theme.scale;
@@ -1218,17 +1230,23 @@ export component AppWindow inherits Window {
         height: parent.height - 130px;
         clip: true;
         property <length> focus-y: root.settings.length == 0 ? 0px
-            : (root.settings-focus * 62px + root.settings[root.settings-focus].shift * 64px) * Theme.scale;
+            : (root.settings-focus * 62px + root.settings[root.settings-focus].shift * 64px
+                + root.settings[root.settings-focus].gap * 18px) * Theme.scale;
         // rows start 40px down (room for a heading); the focused row ends 12px above the bottom
         property <length> scroll: max(0px, 40px + self.focus-y + 54px * Theme.scale + 12px - self.height);
         for row[i] in root.settings: Rectangle {
             Hit { what: "setrow"; a: i; b: 0; }
             property <bool> hot: root.settings-pane >= 1 && i == root.settings-focus;
-            y: 40px + (i * 62px + row.shift * 64px) * Theme.scale - parent.scroll;
+            // actions (do something now) look like buttons: outlined, apart from the settings
+            property <bool> button: row.kind == "action" || row.kind == "danger";
+            property <color> button-color: row.kind == "danger" ? #f85149 : Theme.accent;
+            y: 40px + (i * 62px + row.shift * 64px + row.gap * 18px) * Theme.scale - parent.scroll;
             width: parent.width;
             height: 54px * Theme.scale;
             border-radius: 8px;
-            background: hot ? (row.kind == "danger" ? #da3633 : Theme.accent) : Theme.tile;
+            background: hot ? (row.kind == "danger" ? #da3633 : Theme.accent) : (button ? transparent : Theme.tile);
+            border-width: button && !hot ? 2px : 0px;
+            border-color: self.button-color;
             if row.heading != "": Text {
                 x: 4px;
                 y: -40px * Theme.scale;
@@ -1244,14 +1262,15 @@ export component AppWindow inherits Window {
                 height: 26px * Theme.scale;
                 viewbox-width: 24;
                 viewbox-height: 24;
-                fill: hot ? #ffffff : (row.tone == "good" ? #3fb950 : Theme.dim);
+                fill: hot ? #ffffff : (row.tone == "good" ? #3fb950 : (parent.button ? parent.button-color : Theme.dim));
                 commands: row.icon;
             }
             Text {
                 x: row.icon != "" ? 30px + 26px * Theme.scale : 20px;
                 text: row.label;
-                color: hot ? #ffffff : (row.kind == "danger" ? #f85149 : Theme.text);
+                color: hot ? #ffffff : (parent.button ? parent.button-color : Theme.text);
                 font-size: 19px * Theme.scale;
+                font-weight: parent.button ? 600 : 400;
                 vertical-alignment: center;
             }
             // On / Off switch

@@ -43,6 +43,11 @@ All notable changes are listed here. The format follows
 
 ### Changed
 
+- **Settings buttons look like buttons.** Rows that do something now (Preview screensaver, Set
+  up remote, Find speakers, Sign out, Restart or turn off, Version) are outlined, with an icon,
+  and sit a little apart from the settings above them.
+- **Icons on the Settings categories**, and on the Remote page a *During a video* section with
+  Up, Down, Left, Right and OK, each with its remote key.
 - **The Settings categories wrap around**: ▼ on About goes to Playback, ▲ on Playback to About.
 - **Japanese uses kanji where Japanese menus do**: 音声 (Sound), 機器 (device), 入/切 (On/Off),
   初期化 (Reset), 夜間モード, 声の強調 and more, so the categories and their pages agree. The

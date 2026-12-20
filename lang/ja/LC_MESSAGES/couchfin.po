@@ -546,25 +546,25 @@ msgstr "リモコンの各ボタンを1回ずつ押してください。別の�
 msgid "Learning buttons needs the couchfin-remote helper running on this device (see the README)."
 msgstr "ボタンの学習には、この機器で couchfin-remote 補助プログラムが動いている必要があります (README を参照)。"
 
-#: src/main.rs
-msgid "Up during a video"
-msgstr "動画再生中の上ボタン"
+#: src/main.rs src/remote.rs
+msgid "Up"
+msgstr "上"
 
-#: src/main.rs
-msgid "Down during a video"
-msgstr "動画再生中の下ボタン"
+#: src/main.rs src/remote.rs
+msgid "Down"
+msgstr "下"
 
-#: src/main.rs
-msgid "Left during a video"
-msgstr "動画再生中の左ボタン"
+#: src/main.rs src/remote.rs
+msgid "Left"
+msgstr "左"
 
-#: src/main.rs
-msgid "Right during a video"
-msgstr "動画再生中の右ボタン"
+#: src/main.rs src/remote.rs
+msgid "Right"
+msgstr "右"
 
-#: src/main.rs
-msgid "OK during a video"
-msgstr "動画再生中の OK ボタン"
+#: src/main.rs src/remote.rs assets/couchfin.lua
+msgid "OK"
+msgstr "OK"
 
 #: src/main.rs
 msgid "\"Show controls\" opens a bar with play/pause, seek, subtitles, audio and next episode."
@@ -789,6 +789,10 @@ msgstr "OK で入/切を切り替えます。"
 #: src/main.rs
 msgid "Press OK to change."
 msgstr "OK を押して変更します。"
+
+#: src/main.rs
+msgid "During a video"
+msgstr "動画の再生中"
 
 #: src/main.rs
 msgid "Reset"
@@ -1405,26 +1409,6 @@ msgstr "ダウンロード済み"
 #: src/player.rs
 msgid "Downloaded. It will be there the next time you play this."
 msgstr "ダウンロードしました。次にこの作品を再生するときに使えます。"
-
-#: src/remote.rs
-msgid "Up"
-msgstr "上"
-
-#: src/remote.rs
-msgid "Down"
-msgstr "下"
-
-#: src/remote.rs
-msgid "Left"
-msgstr "左"
-
-#: src/remote.rs
-msgid "Right"
-msgstr "右"
-
-#: src/remote.rs assets/couchfin.lua
-msgid "OK"
-msgstr "OK"
 
 #: src/remote.rs ui/app.slint
 msgid "Back"

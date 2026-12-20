@@ -84,6 +84,29 @@ mod icons {
     pub const HEADPHONES: &str = "M12 1c-4.97 0-9 4.03-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2c0-3.87 3.13-7 7-7s7 3.13 7 7v2h-4v8h3c1.66 0 3-1.34 3-3v-7c0-4.97-4.03-9-9-9z";
     pub const EARBUDS: &str = "M7 3C4.79 3 3 4.79 3 7s1.79 4 4 4h1v9.5c0 .83.67 1.5 1.5 1.5S11 21.33 11 20.5V7c0-2.21-1.79-4-4-4zm10 0c-2.21 0-4 1.79-4 4v13.5c0 .83.67 1.5 1.5 1.5s1.5-.67 1.5-1.5V11h1c2.21 0 4-1.79 4-4s-1.79-4-4-4z";
     pub const SOUNDBAR: &str = "M2 8h20c.55 0 1 .45 1 1v6c0 .55-.45 1-1 1H2c-.55 0-1-.45-1-1V9c0-.55.45-1 1-1zm3 2.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zm14 0c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zM9 11v2h6v-2H9z";
+    // Settings categories
+    pub const PLAYBACK: &str =
+        "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z";
+    pub const REMOTE: &str = "M15 9H9c-.55 0-1 .45-1 1v12c0 .55.45 1 1 1h6c.55 0 1-.45 1-1V10c0-.55-.45-1-1-1zm-3 6c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zM7.05 6.05l1.41 1.41C9.37 6.56 10.62 6 12 6s2.63.56 3.54 1.46l1.41-1.41C15.68 4.78 13.93 4 12 4s-3.68.78-4.95 2.05zM12 0C8.96 0 6.21 1.23 4.22 3.22l1.41 1.41C7.26 3.01 9.51 2 12 2s4.74 1.01 6.36 2.64l1.41-1.41C17.79 1.23 15.04 0 12 0z";
+    pub const SOUND: &str = "M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z";
+    pub const DISPLAY: &str =
+        "M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 1.99-.9 1.99-2L23 5c0-1.1-.9-2-2-2zm0 14H3V5h18v12z";
+    pub const LANGUAGE: &str = "M12.87 15.07l-2.54-2.51.03-.03c1.74-1.94 2.98-4.17 3.71-6.53H17V4h-7V2H8v2H1v1.99h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11.76-2.04zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2l-4.5-12zm-2.62 7l1.62-4.33L19.12 17h-3.24z";
+    pub const ACCOUNT: &str = "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z";
+    pub const ABOUT: &str =
+        "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z";
+    // actions
+    pub const PLAY: &str = "M8 5v14l11-7z";
+    pub const POWER: &str = "M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z";
+    pub const UPDATE: &str = "M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z";
+    pub const SIGN_OUT: &str = "M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z";
+    pub const DELETE: &str = "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z";
+    // the remote's arrows and OK, as on a remote
+    pub const KEY_UP: &str = "M12 6l7 11H5z";
+    pub const KEY_DOWN: &str = "M12 18L5 7h14z";
+    pub const KEY_LEFT: &str = "M6 12l11-7v14z";
+    pub const KEY_RIGHT: &str = "M18 12L7 19V5z";
+    pub const KEY_OK: &str = "M12 4a8 8 0 1 0 0 16 8 8 0 1 0 0-16zm0 3a5 5 0 1 1 0 10 5 5 0 1 1 0-10z";
     pub const CAR: &str = "M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z";
 }
 
@@ -1849,6 +1872,18 @@ impl App {
         n_!("About"),
     ];
 
+    /// An icon for each of CATS.
+    const CAT_ICONS: [&'static str; 8] = [
+        icons::PLAYBACK,
+        icons::REMOTE,
+        icons::SOUND,
+        icons::BLUETOOTH,
+        icons::DISPLAY,
+        icons::LANGUAGE,
+        icons::ACCOUNT,
+        icons::ABOUT,
+    ];
+
     fn open_settings(&mut self) {
         self.header_focus = None;
         self.ui.set_header_focus(-1);
@@ -2026,13 +2061,13 @@ impl App {
                         tr("Learning buttons needs the couchfin-remote helper running on this device (see the README).")
                     },
                 ),
-                (SettingId::Key(0), tr("Up during a video"), player::action_label(&k.up).into(), key_desc),
-                (SettingId::Key(1), tr("Down during a video"), player::action_label(&k.down).into(), key_desc),
-                (SettingId::Key(2), tr("Left during a video"), player::action_label(&k.left).into(), key_desc),
-                (SettingId::Key(3), tr("Right during a video"), player::action_label(&k.right).into(), key_desc),
+                (SettingId::Key(0), tr("Up"), player::action_label(&k.up).into(), key_desc),
+                (SettingId::Key(1), tr("Down"), player::action_label(&k.down).into(), key_desc),
+                (SettingId::Key(2), tr("Left"), player::action_label(&k.left).into(), key_desc),
+                (SettingId::Key(3), tr("Right"), player::action_label(&k.right).into(), key_desc),
                 (
                     SettingId::Key(4),
-                    tr("OK during a video"),
+                    tr("OK"),
                     player::action_label(&k.ok).into(),
                     tr("\"Show controls\" opens a bar with play/pause, seek, subtitles, audio and next episode."),
                 ),
@@ -2240,6 +2275,9 @@ impl App {
         self.ui.set_settings_cats(ModelRc::from(Rc::new(VecModel::from(
             Self::CATS.iter().map(|c| SharedString::from(tr(c))).collect::<Vec<_>>(),
         ))));
+        self.ui.set_settings_cat_icons(ModelRc::from(Rc::new(VecModel::from(
+            Self::CAT_ICONS.iter().map(|i| SharedString::from(*i)).collect::<Vec<_>>(),
+        ))));
         let rows = self.settings_rows(cat);
         let desc = match pane {
             0 => tr("Choose a category with ▲ ▼, then press ▶ or OK.").to_string(),
@@ -2287,6 +2325,7 @@ impl App {
                     }
                     .into(),
                     shift,
+                    gap: 0,
                     label: l.as_str().into(),
                     value: v.clone().into(),
                     kind: match id {
@@ -2308,6 +2347,16 @@ impl App {
                         _ => "choice",
                     }
                     .into(),
+                })
+                .scan((0, ""), |(gap, prev), mut row| {
+                    // a group of buttons after settings starts a little lower, apart from them
+                    let button = matches!(row.kind.as_str(), "action" | "danger");
+                    if button && !prev.is_empty() && !matches!(*prev, "action" | "danger") && row.heading.is_empty() {
+                        *gap += 1;
+                    }
+                    *prev = if button { "action" } else { "setting" };
+                    row.gap = *gap;
+                    Some(row)
                 })
                 .collect::<Vec<_>>(),
         ))));
@@ -2332,6 +2381,7 @@ impl App {
     fn setting_heading(&self, id: SettingId) -> &'static str {
         match id {
             // a heading of its own above a row that undoes things
+            SettingId::Key(0) => tr("During a video"),
             SettingId::RemoteReset => tr("Reset"),
             SettingId::BtSearch => tr("Add a device"),
             SettingId::BtDevice(0) if self.bt.devices.first().is_some_and(|d| d.paired || d.connected) => {
@@ -2347,6 +2397,18 @@ impl App {
         match id {
             SettingId::BtPower => icons::BLUETOOTH,
             SettingId::BtSearch => icons::SEARCH,
+            SettingId::Key(0) => icons::KEY_UP,
+            SettingId::Key(1) => icons::KEY_DOWN,
+            SettingId::Key(2) => icons::KEY_LEFT,
+            SettingId::Key(3) => icons::KEY_RIGHT,
+            SettingId::Key(4) => icons::KEY_OK,
+            // buttons
+            SettingId::RemoteSetup => icons::REMOTE,
+            SettingId::SaverPreview => icons::PLAY,
+            SettingId::Power => icons::POWER,
+            SettingId::Update => icons::UPDATE,
+            SettingId::SignOut => icons::SIGN_OUT,
+            SettingId::RemoteReset => icons::DELETE,
             SettingId::BtDevice(i) => match self.bt.devices.get(usize::from(i)).map(|d| d.kind) {
                 Some(Kind::Headphones) => icons::HEADPHONES,
                 Some(Kind::Earbuds) => icons::EARBUDS,
@@ -6306,6 +6368,33 @@ mod tests {
     fn with_bt(a: &mut App, powered: bool, devices: Vec<bluetooth::Device>) {
         a.bt = bluetooth::State { adapter: Some("/org/bluez/hci0".into()), powered, discovering: false, devices };
         a.bt_fetched = Some(Instant::now());
+    }
+
+    #[test]
+    fn buttons_look_apart_and_the_remotes_keys_have_a_section() {
+        let mut a = app(cfg(false));
+        // Display: three settings, then Preview screensaver, a button a little further down
+        a.page = Page::Settings { cat: CAT_DISPLAY, focus: 0, pane: 1 };
+        a.render_settings();
+        let rows = a.ui.get_settings();
+        let last = rows.row_count() - 1;
+        let preview = rows.row_data(last).unwrap();
+        assert_eq!((preview.kind.as_str(), preview.icon.as_str()), ("action", icons::PLAY));
+        assert_eq!(preview.gap, 1, "apart from the settings above it");
+        assert_eq!(rows.row_data(0).unwrap().gap, 0);
+        // Remote: Up, Down, Left, Right and OK under their own heading, each with its key
+        a.page = Page::Settings { cat: 1, focus: 0, pane: 1 };
+        a.render_settings();
+        let rows = a.ui.get_settings();
+        let all: Vec<SettingRow> = (0..rows.row_count()).map(|i| rows.row_data(i).unwrap()).collect();
+        let up = all.iter().position(|r| r.label == "Up").expect("an Up row");
+        assert_eq!(all[up].heading, "During a video");
+        let labels: Vec<&str> = all[up..up + 5].iter().map(|r| r.label.as_str()).collect();
+        assert_eq!(labels, ["Up", "Down", "Left", "Right", "OK"]);
+        let keys = [icons::KEY_UP, icons::KEY_DOWN, icons::KEY_LEFT, icons::KEY_RIGHT, icons::KEY_OK];
+        assert!(all[up..up + 5].iter().zip(keys).all(|(r, k)| r.icon == k));
+        // every category has its icon
+        assert_eq!(a.ui.get_settings_cat_icons().row_count(), App::CATS.len());
     }
 
     #[test]

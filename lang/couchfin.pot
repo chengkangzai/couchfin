@@ -546,24 +546,24 @@ msgstr ""
 msgid "Learning buttons needs the couchfin-remote helper running on this device (see the README)."
 msgstr ""
 
-#: src/main.rs
-msgid "Up during a video"
+#: src/main.rs src/remote.rs
+msgid "Up"
 msgstr ""
 
-#: src/main.rs
-msgid "Down during a video"
+#: src/main.rs src/remote.rs
+msgid "Down"
 msgstr ""
 
-#: src/main.rs
-msgid "Left during a video"
+#: src/main.rs src/remote.rs
+msgid "Left"
 msgstr ""
 
-#: src/main.rs
-msgid "Right during a video"
+#: src/main.rs src/remote.rs
+msgid "Right"
 msgstr ""
 
-#: src/main.rs
-msgid "OK during a video"
+#: src/main.rs src/remote.rs assets/couchfin.lua
+msgid "OK"
 msgstr ""
 
 #: src/main.rs
@@ -788,6 +788,10 @@ msgstr ""
 
 #: src/main.rs
 msgid "Press OK to change."
+msgstr ""
+
+#: src/main.rs
+msgid "During a video"
 msgstr ""
 
 #: src/main.rs
@@ -1404,26 +1408,6 @@ msgstr ""
 
 #: src/player.rs
 msgid "Downloaded. It will be there the next time you play this."
-msgstr ""
-
-#: src/remote.rs
-msgid "Up"
-msgstr ""
-
-#: src/remote.rs
-msgid "Down"
-msgstr ""
-
-#: src/remote.rs
-msgid "Left"
-msgstr ""
-
-#: src/remote.rs
-msgid "Right"
-msgstr ""
-
-#: src/remote.rs assets/couchfin.lua
-msgid "OK"
 msgstr ""
 
 #: src/remote.rs ui/app.slint

@@ -367,6 +367,9 @@ static RT: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
 /// This program's path, taken at start: once an update replaces the file, /proc/self/exe
 /// names the old one ("… (deleted)", or ".nfsXXXX" on an NFS root).
 static EXE: OnceLock<std::path::PathBuf> = OnceLock::new();
+/// Settings → Sound → Audio delay choices (ms, + = sound later); the control bar goes in 25s.
+const DELAY_STEPS: [i32; 21] =
+    [-500, -450, -400, -350, -300, -250, -200, -150, -100, -50, 0, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500];
 static IMG_SEM: OnceLock<Arc<Semaphore>> = OnceLock::new();
 /// Mirror of `App::search_seq` readable from tokio tasks (for search debouncing).
 static SEARCH_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -578,6 +581,8 @@ enum SettingId {
     Volume,
     SoundMode,
     Boost,
+    /// Settings → Sound → Audio delay, for the output playing now
+    AudioDelay,
     SignOut,
     Info,
     RemoteSetup,
@@ -1949,6 +1954,12 @@ impl App {
                     player::boost_label(c.sound_boost),
                     "Makes videos louder, like Kodi's volume amplification, for quiet speakers or quietly mixed videos. Loud scenes are kept from crackling. Also under the control bar's Sound button, in 1 dB steps.",
                 ),
+                (
+                    SettingId::AudioDelay,
+                    "Audio delay",
+                    player::delay_label(self.audio_delay()),
+                    "Moves the sound to match the picture. Bluetooth speakers play late, so choose Sound … earlier when lips move before you hear them. Kept for each speaker or output separately. Also under the control bar's Sound button, in 25 ms steps.",
+                ),
                 (SettingId::Sounds, "Interface sounds", on(c.sounds), "Soft clicks when you move, select and go back."),
                 (SettingId::Volume, "Sound volume", vol.into(), "How loud the interface sounds are."),
             ],
@@ -2054,6 +2065,7 @@ impl App {
                         | SettingId::Volume
                         | SettingId::SoundMode
                         | SettingId::Boost
+                        | SettingId::AudioDelay
                         | SettingId::Output,
                     ) => "  Press OK to change.",
                     Some(SettingId::BtPower) => "  OK switches it on or off.",
@@ -2200,6 +2212,13 @@ impl App {
                 (
                     steps.iter().map(|d| player::boost_label(*d)).collect(),
                     steps.iter().enumerate().min_by_key(|(_, d)| (*d - c.sound_boost).abs()).map_or(0, |x| x.0),
+                )
+            }
+            SettingId::AudioDelay => {
+                let cur = self.audio_delay();
+                (
+                    DELAY_STEPS.iter().map(|d| player::delay_label(*d)).collect(),
+                    DELAY_STEPS.iter().enumerate().min_by_key(|(_, d)| (*d - cur).abs()).map_or(0, |x| x.0),
                 )
             }
             SettingId::SoundMode => (
@@ -3168,6 +3187,13 @@ impl App {
             SettingId::Volume => cfg.sound_volume = VOLUMES[i.min(VOLUMES.len() - 1)].1,
             SettingId::Size => cfg.ui_scale = SIZES[i.min(SIZES.len() - 1)].1,
             SettingId::Boost => cfg.sound_boost = (i as i32 * 2).clamp(0, player::BOOST_MAX),
+            SettingId::AudioDelay => {
+                let key = output::delay_key(self.outputs.as_ref());
+                match DELAY_STEPS.get(i).copied().unwrap_or(0) {
+                    0 => cfg.audio_delays.remove(&key),
+                    ms => cfg.audio_delays.insert(key, ms),
+                };
+            }
             SettingId::SoundMode => cfg.sound_mode = player::SOUND_MODES[i.min(player::SOUND_MODES.len() - 1)].0.into(),
             SettingId::Conversion => cfg.server_conversion = CONVERSIONS[i.min(CONVERSIONS.len() - 1)].0.into(),
             SettingId::Screensaver => cfg.screensaver_min = SAVER_MINS[i.min(SAVER_MINS.len() - 1)].1,
@@ -4254,6 +4280,11 @@ impl App {
         }
     }
 
+    /// The audio delay (ms) for the sound output playing now.
+    fn audio_delay(&self) -> i32 {
+        self.api.cfg.audio_delays.get(&output::delay_key(self.outputs.as_ref())).copied().unwrap_or(0)
+    }
+
     fn refresh_settings(&mut self) {
         if matches!(self.page, Page::Settings { .. }) {
             self.render_settings();
@@ -4626,6 +4657,14 @@ impl App {
         }
         if let Some(db) = out.sound_boost {
             self.api.cfg.sound_boost = db;
+            self.save_cfg();
+        }
+        if let Some((key, ms)) = out.audio_delay {
+            if ms == 0 {
+                self.api.cfg.audio_delays.remove(&key);
+            } else {
+                self.api.cfg.audio_delays.insert(key, ms);
+            }
             self.save_cfg();
         }
         self.refresh_current();
@@ -5750,6 +5789,32 @@ mod tests {
         assert_eq!(row(&a).as_deref(), Some("+5 dB"), "shown as it is");
     }
 
+    #[test]
+    fn audio_delay_is_kept_for_each_sound_output() {
+        let mut a = app(cfg(false));
+        let row = |a: &App| a.settings_rows(2).into_iter().find(|r| r.0 == SettingId::AudioDelay).map(|r| r.2);
+        assert_eq!(row(&a).as_deref(), Some("Off"));
+        let (labels, cur) = a.setting_options(SettingId::AudioDelay).unwrap();
+        assert_eq!(labels[cur], "Off");
+        assert_eq!(labels.first().map(String::as_str), Some("Sound 500 ms earlier"));
+        assert_eq!(labels.last().map(String::as_str), Some("Sound 500 ms later"));
+        // no helper: one delay for the box
+        a.set_option(SettingId::AudioDelay, 7);
+        assert_eq!(a.api.cfg.audio_delays.get("default"), Some(&-150));
+        assert_eq!(row(&a).as_deref(), Some("Sound 150 ms earlier"));
+        // with the helper, each output has its own
+        a.outputs = Some(output::parse("jack\tSpeakers\nbt:AA\tX50\n", "bt:AA", "auto"));
+        assert_eq!(row(&a).as_deref(), Some("Off"), "the speaker hasn't got one yet");
+        a.set_option(SettingId::AudioDelay, 6);
+        assert_eq!(a.api.cfg.audio_delays.get("bt:AA"), Some(&-200));
+        a.outputs = Some(output::parse("jack\tSpeakers\nbt:AA\tX50\n", "jack", "jack"));
+        assert_eq!(row(&a).as_deref(), Some("Off"), "the jack is on time");
+        // back to Off forgets it
+        a.outputs = Some(output::parse("jack\tSpeakers\nbt:AA\tX50\n", "bt:AA", "auto"));
+        a.set_option(SettingId::AudioDelay, 10);
+        assert!(!a.api.cfg.audio_delays.contains_key("bt:AA"));
+    }
+
     fn speaker(name: &str, paired: bool, connected: bool) -> bluetooth::Device {
         bluetooth::Device {
             path: format!("/org/bluez/hci0/dev_{name}"),
@@ -6056,9 +6121,9 @@ mod tests {
         a.click("setcat", 2, 0); // Sound
         assert!(matches!(a.page, Page::Settings { cat: 2, pane: 0, .. }));
         let before = a.api.cfg.sounds;
-        a.click("setrow", 2, 0); // Interface sounds: a switch (under Video sound and Volume boost)
+        a.click("setrow", 3, 0); // Interface sounds: a switch (under Video sound, Volume boost, Audio delay)
         assert_eq!(a.api.cfg.sounds, !before);
-        assert!(matches!(a.page, Page::Settings { cat: 2, focus: 2, pane: 1 }));
+        assert!(matches!(a.page, Page::Settings { cat: 2, focus: 3, pane: 1 }));
         a.click("nothing-here", 0, 0);
         assert!(matches!(a.page, Page::Settings { cat: 2, .. }), "an unknown target does nothing");
     }

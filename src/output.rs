@@ -57,6 +57,12 @@ fn pretty_id(id: &str) -> String {
     }
 }
 
+/// What the audio delay is kept under: the output playing now, or "default" on a box without
+/// the helper. Each output has its own (a Bluetooth speaker plays later than the jack).
+pub fn delay_key(o: Option<&Outputs>) -> String {
+    o.map(|o| o.current.clone()).filter(|c| !c.is_empty()).unwrap_or_else(|| "default".into())
+}
+
 pub fn dir() -> PathBuf {
     std::env::var_os("COUCHFIN_AUDIO_DIR").map_or_else(|| "/var/lib/tv-audio".into(), Into::into)
 }

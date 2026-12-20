@@ -178,6 +178,19 @@ pub fn sound_label(mode: &str) -> &'static str {
     SOUND_MODES.iter().find(|m| m.0 == mode).map_or(SOUND_MODES[0].1, |m| m.1)
 }
 
+/// Audio delay: the most either way, and the control bar's step (ms).
+pub const DELAY_MAX_MS: i32 = 1000;
+pub const DELAY_STEP_MS: i32 = 25;
+
+/// "Off", "Sound 150 ms earlier" or "Sound 100 ms later" (mpv's audio-delay: + = later).
+pub fn delay_label(ms: i32) -> String {
+    match ms {
+        0 => "Off".into(),
+        m if m < 0 => format!("Sound {} ms earlier", -m),
+        m => format!("Sound {m} ms later"),
+    }
+}
+
 /// The loudest volume boost, in dB.
 pub const BOOST_MAX: i32 = 20;
 /// The volume boost filter; `{db}` is the gain. The limiter (no auto-levelling) catches peaks
@@ -251,6 +264,8 @@ pub struct Outcome {
     pub sound_mode: Option<String>,
     /// The volume boost (dB) chosen in the control bar.
     pub sound_boost: Option<i32>,
+    /// The audio delay chosen in the control bar: (output it's for, ms).
+    pub audio_delay: Option<(String, i32)>,
     /// The subtitle the viewer switched to while watching, if they did.
     pub sub_pick: Option<SubPick>,
     /// The same for the second (top) subtitle.
@@ -590,6 +605,10 @@ pub async fn play(
     let mut sub_style = None;
     let mut sound_mode = None;
     let mut sound_boost = None;
+    // the audio delay for the output playing now
+    let delay_key = crate::output::delay_key(crate::output::read(&crate::output::dir()).as_ref());
+    let delay_ms = api.cfg.audio_delays.get(&delay_key).copied().unwrap_or(0).clamp(-DELAY_MAX_MS, DELAY_MAX_MS);
+    let mut audio_delay = None;
     let mut sub = PickWatch::default();
     let mut top = PickWatch::default();
     let mut autoplay_cancelled = false;
@@ -710,6 +729,11 @@ pub async fn play(
                     ["couchfin-sound-mode", mode] if SOUND_MODES.iter().any(|m| m.0 == *mode) => {
                         sound_mode = Some(mode.to_string());
                     }
+                    ["couchfin-audio-delay", ms] => {
+                        if let Ok(ms) = ms.parse::<i32>() {
+                            audio_delay = Some((delay_key.clone(), ms.clamp(-DELAY_MAX_MS, DELAY_MAX_MS)));
+                        }
+                    }
                     ["couchfin-sound-boost", db] => {
                         if let Ok(db) = db.parse::<i32>() {
                             sound_boost = Some(db.clamp(0, BOOST_MAX));
@@ -758,6 +782,18 @@ pub async fn play(
                     sound_boost.unwrap_or(api.cfg.sound_boost).clamp(0, BOOST_MAX).to_string(),
                     BOOST_MAX.to_string(),
                     BOOST_FILTER
+                ]))
+                .await;
+                if delay_ms != 0 {
+                    ipc.cmd(json!(["set_property", "audio-delay", f64::from(delay_ms) / 1000.0])).await;
+                }
+                ipc.cmd(json!([
+                    "script-message-to",
+                    "couchfin",
+                    "set-audio-delay",
+                    delay_ms.to_string(),
+                    DELAY_MAX_MS.to_string(),
+                    DELAY_STEP_MS.to_string()
                 ]))
                 .await;
                 if !p.segments.is_empty() {
@@ -868,6 +904,7 @@ pub async fn play(
         sub_style,
         sound_mode,
         sound_boost,
+        audio_delay,
         sub_pick,
         top_pick,
         autoplay_cancelled,
@@ -1172,6 +1209,13 @@ mod tests {
         assert!(af("off", 99)[0].contains("volume=20dB"), "capped at +20 dB");
         assert!(af("off", -5).is_empty(), "no cut: the volume keys are for that");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn delay_labels_say_which_way() {
+        assert_eq!(delay_label(0), "Off");
+        assert_eq!(delay_label(-150), "Sound 150 ms earlier");
+        assert_eq!(delay_label(75), "Sound 75 ms later");
     }
 
     #[test]

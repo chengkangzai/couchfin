@@ -8,6 +8,10 @@ All notable changes are listed here. The format follows
 
 ### Added
 
+- **Audio delay**, for sound that doesn't match the lips (Bluetooth speakers play late): under
+  the control bar's Sound button in 25 ms steps while watching, or Settings → Sound → Audio
+  delay. Kept for each sound output separately, so the speaker's delay doesn't follow you
+  back to the TV
 - **Update from Settings.** Couchfin looks for a new release once a day; Home says once when
   one is out, and Settings → About → Version installs it with OK, then restarts Couchfin. The
   install is done by `couchfin-update`, a small service that takes no input: it fetches the

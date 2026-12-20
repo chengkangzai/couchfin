@@ -108,6 +108,9 @@ pub struct Config {
     pub sub_scale: f32,
     #[serde(default = "hundred", rename = "subPos")]
     pub sub_pos: i32,
+    /// Audio delay (ms, + = sound later) per sound output, see `output::delay_key`.
+    #[serde(default, rename = "audioDelays", skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub audio_delays: std::collections::BTreeMap<String, i32>,
     /// The newest version already announced on Home, so each one is announced once.
     #[serde(default, rename = "updateSeen", skip_serializing_if = "String::is_empty")]
     pub update_seen: String,

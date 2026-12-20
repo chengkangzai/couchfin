@@ -11,6 +11,7 @@
 --   couchfin-sub-style <scale> <pos>    subtitle size and height were changed
 --   couchfin-sound-mode <id>            the Sound panel switched the video's sound mode
 --   couchfin-sound-boost <db>           the Sound panel changed the volume boost
+--   couchfin-audio-delay <ms>           the Sound panel changed the audio delay (+ = later)
 -- and tells it things with `script-message-to couchfin`:
 --   set-next <label>                    the next episode
 --   set-upnext <on> <autoplay> <secs>   the Up next card during the credits (1/0, 1/0, s)
@@ -19,6 +20,7 @@
 --   set-sound <id> <json> <db> <max> <boost filter>
 --                                       the sound mode now, every [{id, label, filter}], the
 --                                       volume boost now and its most, and its filter ({db})
+--   set-audio-delay <ms> <max> <step>   the audio delay now, its most either way, its step
 --   thumb <n> <file> <w> <h>            preview picture n is ready (raw BGRA)
 
 local mp = require "mp"
@@ -53,6 +55,7 @@ local dual = false        -- Settings → Playback → Second subtitle
 local sound_modes = {}    -- [{id, label, filter}] from Couchfin; the first is Off
 local sound_now = 1       -- index into sound_modes
 local boost, boost_max, boost_filter = 0, 20, nil -- volume boost (dB) and its mpv filter
+local delay_ms, delay_max, delay_step = 0, 1000, 25 -- audio delay (ms, + = sound later)
 local sound_row = 1
 local pick = { list = {}, row = 1, col = 1, first = 1 } -- the picker: "no" then track ids
 local trick = nil         -- {count, interval}
@@ -108,8 +111,8 @@ local function buttons()
         { id = "audio", label = "Audio", icon = "audio" },
     }
     if #sound_modes > 1 then
-        b[#b + 1] = { id = "sound", label = "Sound & volume boost", icon = "sound",
-                      on = sound_now > 1 or boost > 0 }
+        b[#b + 1] = { id = "sound", label = "Sound, boost & delay", icon = "sound",
+                      on = sound_now > 1 or boost > 0 or delay_ms ~= 0 }
     end
     if next_label then b[#b + 1] = { id = "next", label = "Next episode", icon = "next" } end
     b[#b + 1] = { id = "stop", label = "Stop", icon = "stop" }
@@ -243,9 +246,14 @@ end
 local SOUND_ROWS = {
     { id = "mode", label = "Sound" },
     { id = "boost", label = "Volume boost" },
+    { id = "delay", label = "Audio delay" },
 }
 local function sound_value(id)
     if id == "mode" then return sound_modes[sound_now].label end
+    if id == "delay" then
+        if delay_ms == 0 then return "Off" end
+        return string.format("Sound %d ms %s", math.abs(delay_ms), delay_ms < 0 and "earlier" or "later")
+    end
     return boost > 0 and string.format("+%d dB", boost) or "Off"
 end
 
@@ -466,7 +474,11 @@ local function render()
             text(a, px0 + pw - 46, ry + (rh - 12) / 2, 6, 32, sel and "FFFFFF" or TEXT,
                 "◀  " .. sound_value(r.id) .. "  ▶", sel)
         end
-        text(a, px0 + pw / 2, py0 + 90 + #SOUND_ROWS * rh + 34, 5, 24, DIM, "▲ ▼ choose    ◀ ▶ change    OK done", false)
+        local hint = "▲ ▼ choose    ◀ ▶ change    OK done"
+        if SOUND_ROWS[sound_row].id == "delay" then
+            hint = "Lips move before you hear them? ◀ for sound earlier"
+        end
+        text(a, px0 + pw / 2, py0 + 90 + #SOUND_ROWS * rh + 34, 5, 24, DIM, hint, false)
     end
 
 
@@ -736,6 +748,12 @@ local function change_sound(dir)
         mp.commandv("af", "remove", "@cfsound")
         if m.filter ~= "" then mp.commandv("af", "pre", "@cfsound:" .. m.filter) end
         mp.commandv("script-message", "couchfin-sound-mode", m.id)
+    elseif SOUND_ROWS[sound_row].id == "delay" then
+        local v = math.min(math.max(delay_ms + dir * delay_step, -delay_max), delay_max)
+        if v == delay_ms then return end
+        delay_ms = v
+        mp.set_property_number("audio-delay", delay_ms / 1000)
+        mp.commandv("script-message", "couchfin-audio-delay", tostring(delay_ms))
     else
         local v = math.min(math.max(boost + dir, 0), boost_max)
         if v == boost then return end
@@ -983,6 +1001,12 @@ mp.register_script_message("set-sound", function(cur, json, db, most, filter)
     for i, m in ipairs(list) do
         if m.id == cur then sound_now = i end
     end
+    render()
+end)
+
+mp.register_script_message("set-audio-delay", function(ms, most, step)
+    delay_ms = tonumber(ms) or 0
+    delay_max, delay_step = tonumber(most) or 1000, tonumber(step) or 25
     render()
 end)
 

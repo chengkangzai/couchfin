@@ -50,6 +50,9 @@
   volume so you don't ride the remote between whispers and explosions; Clear voices lifts the
   dialogue over music and effects; Volume boost adds up to +20 dB, like Kodi's volume
   amplification, with a limiter so loud scenes don't crackle. Kept for the next video
+- **Audio delay** when the sound doesn't match the lips (Bluetooth speakers play late): the
+  control bar's Sound panel moves it in 25 ms steps while you watch, and each speaker or output
+  keeps its own (Settings → Sound → Audio delay)
 - **Bluetooth speakers and headphones** (Settings → Bluetooth): switch Bluetooth on, find a
   speaker in pairing mode, pair and connect it with the remote; it reconnects by itself next
   time. See [bluetooth.md](bluetooth.md) for what the system needs

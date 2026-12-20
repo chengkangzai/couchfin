@@ -208,7 +208,11 @@ Settings live in `~/.config/couchfin/config.json`; see [docs/configuration.md](d
 ## Roadmap
 
 **Done in 0.x:** everything above, plus `.deb` packages.
-**For 1.0:** subtitle and audio language preferences in Settings, music libraries, Flatpak and AUR packages.
+**For 1.0:** audio delay, choosing between versions of a title (4K or 1080p, cuts), subtitle and
+audio language preferences in Settings, downloading subtitles while watching, matching the TV's
+refresh rate to the video, the interface in 简体中文, 繁體中文, Bahasa Melayu and 日本語, Flatpak and
+AUR packages.
+**For 1.1:** music libraries.
 **Ideas:** themes, so the whole UI can look like Kodi, Netflix or Windows Metro.
 
 Ideas and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).

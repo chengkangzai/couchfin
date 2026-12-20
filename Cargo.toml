@@ -39,7 +39,7 @@ maintainer-scripts = "contrib/debian/"
 systemd-units = [
     { unit-name = "couchfin-remote", unit-scripts = "contrib", enable = true, start = true },
     # started by Couchfin's Update; it runs apt itself, so an upgrade must never stop it
-    { unit-name = "couchfin-update", unit-scripts = "contrib", enable = false, start = false, stop-on-upgrade = false },
+    { unit-name = "couchfin-update", unit-scripts = "contrib", enable = false, start = false, stop-on-upgrade = false, restart-after-upgrade = false },
 ]
 
 [dependencies]

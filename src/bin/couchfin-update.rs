@@ -128,12 +128,14 @@ fn check(cmd: &mut Command, what: &str) -> Result<()> {
     Ok(())
 }
 
+/// apt runs in a unit of its own: the package's scripts reload systemd, and nothing they do
+/// to this service may take apt down with it halfway through.
 fn install_deb(file: &Path) -> Result<()> {
     check(
-        Command::new("apt-get")
-            .args(["install", "-y", "--no-install-recommends"])
-            .arg(file)
-            .env("DEBIAN_FRONTEND", "noninteractive"),
+        Command::new("systemd-run")
+            .args(["--wait", "--pipe", "--collect", "--quiet", "--unit=couchfin-update-apt"])
+            .args(["--setenv=DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y", "--no-install-recommends"])
+            .arg(file),
         "apt-get install",
     )
 }

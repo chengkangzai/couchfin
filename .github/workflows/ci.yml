@@ -44,12 +44,17 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           cargo deb --no-build
-          # the updater, its unit and its polkit rule are in (prerm shown: an upgrade must not stop it)
+          # the updater, its unit and its polkit rule are in, and installing an upgrade never
+          # stops or restarts it: it is the one running apt
           deb=$(ls target/debian/*.deb)
-          dpkg-deb -c "$deb" | grep -q usr/bin/couchfin-update
-          dpkg-deb -c "$deb" | grep -q 50-couchfin-update.rules
-          dpkg-deb -c "$deb" | grep -q couchfin-update.service
-          dpkg-deb -e "$deb" ctl && cat ctl/prerm ctl/postinst
+          dpkg-deb -c "$deb" > files.txt
+          grep -q usr/bin/couchfin-update files.txt
+          grep -q 50-couchfin-update.rules files.txt
+          grep -q couchfin-update.service files.txt
+          dpkg-deb -e "$deb" ctl
+          # (`! cmd` never stops a `set -e` script, hence the ifs)
+          if grep -n couchfin-update ctl/postinst; then echo "postinst touches couchfin-update"; exit 1; fi
+          if grep -B2 "stop couchfin-update" ctl/prerm | grep -q upgrade; then echo "prerm stops it on upgrade"; exit 1; fi
 
   # Release-style binaries for every push, kept as run artifacts: test a commit on a real box
   # (`gh run download <run> -n couchfin-linux-aarch64`) without making a release. Built on

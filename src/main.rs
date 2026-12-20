@@ -3229,10 +3229,11 @@ impl App {
         const N_CATS: usize = App::CATS.len();
         if pane == 0 {
             match k {
-                "up" if cat > 0 => self.page = Page::Settings { cat: cat - 1, focus: 0, pane },
-                "down" if cat + 1 < N_CATS => self.page = Page::Settings { cat: cat + 1, focus: 0, pane },
+                // the list wraps: Up from the first category goes to the last, and Down back again
+                "up" => self.page = Page::Settings { cat: (cat + N_CATS - 1) % N_CATS, focus: 0, pane },
+                "down" => self.page = Page::Settings { cat: (cat + 1) % N_CATS, focus: 0, pane },
                 "right" | "ok" => self.page = Page::Settings { cat, focus: 0, pane: 1 },
-                "up" | "down" | "left" => return true,
+                "left" => return true,
                 _ => return false,
             }
             self.render_settings();
@@ -5882,6 +5883,19 @@ mod tests {
         keys(&mut a, "ok"); // any key wakes the screensaver
         assert!(a.saver.is_none());
         assert_eq!(HOOKS_RUN.with(|h| h.borrow().clone()), ["tv-cec-power on", "tv-cec-power on"]);
+    }
+
+    #[test]
+    fn the_settings_categories_wrap_around() {
+        let mut a = app(cfg(false));
+        let about = App::CATS.len() - 1;
+        a.page = Page::Settings { cat: about, focus: 0, pane: 0 };
+        a.key("down");
+        assert!(matches!(a.page, Page::Settings { cat: 0, pane: 0, .. }), "About ▼ goes to Playback");
+        a.key("up");
+        assert!(matches!(a.page, Page::Settings { cat, pane: 0, .. } if cat == about), "Playback ▲ goes to About");
+        assert_eq!(App::CATS[0], "Playback");
+        assert_eq!(App::CATS[about], "About");
     }
 
     fn open_power_menu_from_settings(a: &mut App) {

@@ -41,6 +41,10 @@ All notable changes are listed here. The format follows
   the screen start it. The `.deb` sets it all up; hand installs in `/usr/local/bin` need three
   commands (README). Releases now carry a `.sha256` for every file
 
+### Changed
+
+- **The Settings categories wrap around**: ▼ on About goes to Playback, ▲ on Playback to About.
+
 ### Fixed
 
 - **The screen froze for about half a minute after the first key press** following a start. The

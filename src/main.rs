@@ -1996,7 +1996,7 @@ impl App {
                     SettingId::Power,
                     "Restart or turn off",
                     String::new(),
-                    "Restart this TV box, or turn it off. A remote's power button opens the same menu (with the couchfin-remote helper).",
+                    "Restart this TV box, or turn it off. Holding the remote's power button for a second opens the same menu (with the couchfin-remote helper); a short press does what it always did.",
                 ),
                 (
                     SettingId::Info,
@@ -4178,7 +4178,8 @@ impl App {
     }
 
     // ---------------------------------------------------------------- power
-    /// The remote's power button (through the couchfin-remote helper): the power menu. During
+    /// A long press of the remote's power button (the couchfin-remote helper tells short from
+    /// long, and passes short presses on to the system): the power menu. During
     /// a video the video stops first (its place is saved), then the menu opens.
     fn power_button(&mut self) {
         if self.playing {

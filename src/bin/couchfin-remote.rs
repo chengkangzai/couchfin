@@ -12,7 +12,8 @@
 //!
 //! Socket protocol: one JSON object per line.
 //!   {"cmd":"hold"}             apply the mapping until this connection closes (Couchfin does this);
-//!                              the remote's power button then comes as {"event":"power"}
+//!                              a long press of the remote's power button then comes as
+//!                              {"event":"power"}
 //!   {"cmd":"learn"}            send every button press as {"event":"key","device":..,"key":..}
 //!   {"cmd":"get"}              -> {"map":[..],"devices":[..]}
 //!   {"cmd":"set","map":[..]}   save a new mapping -> {"ok":true} or {"error":".."}
@@ -22,10 +23,12 @@
 //!
 //! `couchfin-remote --reset` empties the mapping file (then restart the service).
 //!
-//! The power button: while Couchfin holds the connection, a remote's power button opens
-//! Couchfin's power menu instead of switching the box off at once. For that the helper asks
-//! systemd-logind not to act on power keys itself (a "handle-power-key" inhibitor), and lets
-//! go when Couchfin exits, so the button works as before in Kodi and other apps.
+//! The power button: while Couchfin holds the connection, holding a remote's power button for
+//! a second opens Couchfin's power menu; a short press is passed on as it was, for whatever
+//! the system does with it (a desktop's power dialog, a TV box's HDMI-CEC TV toggle). For that
+//! the helper takes over remotes with a power button and asks systemd-logind not to act on
+//! power keys itself (a "handle-power-key" inhibitor), and lets go of both when Couchfin
+//! exits, so the button works exactly as before in Kodi and other apps.
 
 #[cfg(not(target_os = "linux"))]
 fn main() {
@@ -49,6 +52,10 @@ mod linux {
     use std::sync::{Arc, Mutex};
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
     use tokio::sync::{mpsc, watch};
+
+    /// Holding the power button this long opens Couchfin's power menu; a shorter press does
+    /// what the system does with it.
+    const LONG_PRESS: std::time::Duration = std::time::Duration::from_millis(1000);
 
     /// The name of our own virtual keyboard; never read back (that would loop).
     const VIRTUAL_NAME: &str = "couchfin-remote";
@@ -185,6 +192,7 @@ mod linux {
             return; // stays in `devices` so it isn't opened again every scan
         }
         let name = dev.name().unwrap_or("").to_string();
+        let dev_has_power = dev.supported_keys().is_some_and(|k| k.contains(KeyCode::KEY_POWER));
         // a device that also moves a pointer or has axes can't be taken over: we only pass keys on
         let keys_only = !dev.supported_events().contains(EventType::RELATIVE)
             && !dev.supported_events().contains(EventType::ABSOLUTE);
@@ -193,11 +201,24 @@ mod linux {
             st.lock().unwrap().devices.remove(&path);
             return;
         };
+        // A Bluetooth speaker's own buttons (its "AVRCP" device) send KEY_POWER too, when it's
+        // switched on or off: those are never the power menu.
+        let power_dev = dev_has_power && !name.contains("(AVRCP)");
         let mut table: Option<HashMap<u16, u16>> = None;
         let mut pressed: HashSet<u16> = HashSet::new();
+        // the power button: when it went down, and whether the long press has been sent
+        let mut power_down: Option<tokio::time::Instant> = None;
+        let mut power_long_sent = false;
         loop {
-            // take the device over (or give it back) as the mapping comes and goes
-            let want = if keys_only { st.lock().unwrap().table_for(&name) } else { None };
+            // take the device over (or give it back) as the mapping comes and goes; a remote
+            // with a power button is taken over while Couchfin runs, so a long press can open
+            // the power menu without the system also acting on the press
+            let want = if keys_only {
+                let s = st.lock().unwrap();
+                s.table_for(&name).or_else(|| (power_dev && s.holders > 0).then(HashMap::new))
+            } else {
+                None
+            };
             if want.is_some() != table.is_some() {
                 let r = if want.is_some() { stream.device_mut().grab() } else { stream.device_mut().ungrab() };
                 match r {
@@ -217,6 +238,7 @@ mod linux {
             } else if want.is_some() {
                 table = want;
             }
+            let long_at = power_down.filter(|_| !power_long_sent).map(|t| t + LONG_PRESS);
             let ev = tokio::select! {
                 r = stream.next_event() => match r {
                     Ok(ev) => ev,
@@ -226,6 +248,14 @@ mod linux {
                     if r.is_err() { break; }
                     continue;
                 }
+                _ = tokio::time::sleep_until(long_at.unwrap_or_else(tokio::time::Instant::now)), if long_at.is_some() => {
+                    // held long enough: the power menu, while the button is still down
+                    power_long_sent = true;
+                    eprintln!("couchfin-remote: power button held on {name}: power menu");
+                    let msg = json!({ "event": "power", "device": name }).to_string();
+                    st.lock().unwrap().held_by.retain(|l| l.send(msg.clone()).is_ok());
+                    continue;
+                }
             };
             let EventSummary::Key(_, key, value) = ev.destructure() else { continue };
             let code = key.code();
@@ -233,13 +263,31 @@ mod linux {
                 let msg = json!({ "event": "key", "device": name, "key": format!("{key:?}") }).to_string();
                 st.lock().unwrap().learners.retain(|l| l.send(msg.clone()).is_ok());
             }
-            // the power button belongs to Couchfin's power menu while it runs: never passed on.
-            // A Bluetooth speaker's own buttons (its "AVRCP" device) send KEY_POWER too, when it
-            // is switched on or off: those are left alone.
-            if key == KeyCode::KEY_POWER && !name.contains("(AVRCP)") && st.lock().unwrap().holders > 0 {
-                if value == 1 {
-                    let msg = json!({ "event": "power", "device": name }).to_string();
-                    st.lock().unwrap().held_by.retain(|l| l.send(msg.clone()).is_ok());
+            // While Couchfin runs, a long press of the power button opens its power menu (sent
+            // above, after LONG_PRESS); a short press is passed on when it's let go, so the
+            // system does what it always did (on a TV box: the TV on or off over HDMI-CEC).
+            if key == KeyCode::KEY_POWER && power_dev && st.lock().unwrap().holders > 0 {
+                match value {
+                    1 => {
+                        power_down = Some(tokio::time::Instant::now());
+                        power_long_sent = false;
+                    }
+                    0 => {
+                        let held = power_down.take().map_or(0, |t| t.elapsed().as_millis());
+                        if power_long_sent {
+                            eprintln!("couchfin-remote: power button let go after {held} ms on {name}");
+                        } else if table.is_some() {
+                            eprintln!("couchfin-remote: power button tapped ({held} ms) on {name}: passed on");
+                            let mut o = out.lock().unwrap();
+                            o.key(code, 1);
+                            o.key(code, 0);
+                        } else {
+                            // a remote that also moves a pointer can't be taken over: the system
+                            // has had the press already
+                            eprintln!("couchfin-remote: power button tapped ({held} ms) on {name}");
+                        }
+                    }
+                    _ => {}
                 }
                 continue;
             }

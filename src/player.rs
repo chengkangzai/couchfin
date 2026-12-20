@@ -511,6 +511,8 @@ fn mpv_args(
         "--osd-font-size=40".into(),
         // mpv's track menu (Up/Down) is read from the couch: make it large
         "--script-opts-append=console-font_size=44".into(),
+        // the window opens before the file loads: black, not mpv's "Drop files or URLs" logo
+        "--script-opts-append=osc-idlescreen=no".into(),
         "--cursor-autohide=always".into(),
         // no status line, but warnings and errors reach mpv.log: a video that stops on its own
         // must leave its reason behind
@@ -1411,6 +1413,7 @@ mod tests {
         let a = mpv_args(&playback("h264", 1080), 0.0, &dir, &PlayerKeys::default(), (1.0, 100), ("off", 0)).unwrap();
         assert!(!a.iter().any(|x| x == "--really-quiet"), "{a:?}");
         assert!(a.iter().any(|x| x == "--msg-level=all=warn"), "{a:?}");
+        assert!(a.iter().any(|x| x == "--script-opts-append=osc-idlescreen=no"), "no mpv logo while loading: {a:?}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

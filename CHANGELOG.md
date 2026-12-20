@@ -47,6 +47,8 @@ All notable changes are listed here. The format follows
   first interface sound opened the audio device on the interface thread, and on a Raspberry Pi
   that takes ALSA around 35 seconds. Sounds now play on their own thread, which opens the device
   in the background at start-up.
+- **mpv's logo flashed up when a video opened** ("Drop files or URLs to play here"). The player
+  window opens before the file loads; it is now black until the picture starts.
 
 ## [0.8.0] - 2026-12-20
 

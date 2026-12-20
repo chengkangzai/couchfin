@@ -44,6 +44,8 @@
   they are, such as one with the [Intro Skipper](https://github.com/intro-skipper/intro-skipper) plugin
 - **Subtitle size, height and timing** from the control bar's **Aa** button; size and height
   are kept for the next video
+- **Match frame rate** (Settings → Playback): the TV plays each video at a refresh rate that
+  suits it, so 25 fps films don't stutter at 60 Hz. Under sway only, for now
 - **Find subtitles online** from the same **Aa** panel (or straight away, when a video has no
   subtitles): searches the Jellyfin server's subtitle plugins in your first two subtitle
   languages, and OK downloads one and switches it on. The server needs a subtitle plugin, such

@@ -10,6 +10,7 @@ mod api;
 mod bluetooth;
 mod cast;
 mod collate;
+mod display;
 mod imgcache;
 mod output;
 mod player;
@@ -603,6 +604,7 @@ enum SettingId {
     SaverPreview,
     SwitchUser,
     UpNext,
+    MatchRate,
     Autoplay,
     Profiles,
     Pin,
@@ -1945,6 +1947,12 @@ impl App {
                     "Automatic: the server converts only videos this device can't play smoothly by itself.",
                 ),
                 (
+                    SettingId::MatchRate,
+                    "Match frame rate",
+                    on(c.match_frame_rate),
+                    "While a video plays, the TV switches to a refresh rate that suits it (a 25 fps film at 50 Hz), so motion doesn't stutter. The screen may go dark for a second when it starts and ends.",
+                ),
+                (
                     SettingId::UpNext,
                     "Up next during credits",
                     on(c.up_next),
@@ -2194,6 +2202,7 @@ impl App {
                         SettingId::Sounds
                         | SettingId::Profiles
                         | SettingId::UpNext
+                        | SettingId::MatchRate
                         | SettingId::Autoplay
                         | SettingId::SecondSub
                         | SettingId::BtPower => "toggle",
@@ -3207,6 +3216,11 @@ impl App {
                 }
                 SettingId::UpNext => {
                     self.api.cfg.up_next = !self.api.cfg.up_next;
+                    self.after_setting_change();
+                    return true;
+                }
+                SettingId::MatchRate => {
+                    self.api.cfg.match_frame_rate = !self.api.cfg.match_frame_rate;
                     self.after_setting_change();
                     return true;
                 }
@@ -6425,6 +6439,17 @@ mod tests {
         let a = app(cfg(false));
         let ids: Vec<_> = a.settings_rows(0).iter().map(|r| r.0).collect();
         assert!(ids.contains(&SettingId::UpNext) && ids.contains(&SettingId::Autoplay));
+    }
+
+    #[test]
+    fn match_frame_rate_is_an_opt_in_playback_setting() {
+        let mut a = app(cfg(false));
+        assert!(!a.api.cfg.match_frame_rate, "off unless chosen");
+        let focus = a.settings_rows(0).iter().position(|r| r.0 == SettingId::MatchRate).unwrap();
+        a.page = Page::Settings { cat: 0, focus, pane: 1 };
+        a.render_settings();
+        keys(&mut a, "ok");
+        assert!(a.api.cfg.match_frame_rate);
     }
 
     #[test]

@@ -8,6 +8,10 @@ All notable changes are listed here. The format follows
 
 ### Added
 
+- **Match frame rate** (Settings → Playback, off by default): while a video plays, the TV
+  switches to a refresh rate that shows every frame evenly (25 fps at 50 Hz; 23.976 fps at
+  23.976 Hz, or 59.94 Hz when the TV has no 24 Hz mode), and back when it ends. The resolution
+  stays as it is. Needs the sway compositor, as on the Raspberry Pi kiosk
 - **Find subtitles online while watching**: the control bar's **Aa** panel has a new row,
   Find subtitles online, and a video with no subtitles at all offers it straight away. Results
   come from the subtitle plugins on your Jellyfin server (such as OpenSubtitles), in your first

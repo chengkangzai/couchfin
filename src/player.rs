@@ -695,6 +695,12 @@ pub async fn play(
     mut ctl: tokio::sync::mpsc::UnboundedReceiver<crate::cast::Cmd>,
 ) -> Result<Outcome> {
     let dir = run_dir()?;
+    // Kept until playback ends, when it puts the screen's mode back. The TV takes a moment to
+    // settle on the new rate; the video waits for it.
+    let rate_guard = if api.cfg.match_frame_rate && !p.web { crate::display::match_rate(p.fps) } else { None };
+    if rate_guard.is_some() {
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+    }
     let sock = dir.join("mpv.sock");
     let _ = std::fs::remove_file(&sock);
     // mpv prints its messages on stdout and stderr: both go to the log

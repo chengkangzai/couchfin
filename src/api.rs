@@ -82,6 +82,9 @@ pub struct Config {
     /// The next episode starts by itself (after the credits countdown, or when one ends).
     #[serde(default = "yes")]
     pub autoplay: bool,
+    /// Switch the screen to the video's frame rate (25 fps at 50 Hz…) while it plays.
+    #[serde(default, rename = "matchFrameRate")]
+    pub match_frame_rate: bool,
     /// The subtitle chosen during a show's episode, by series id: used for its next episodes.
     #[serde(default, rename = "seriesSubtitles", skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub series_subs: std::collections::BTreeMap<String, SubPick>,
@@ -477,6 +480,8 @@ pub struct Playback {
     /// Every version of the title (4K and 1080p files, a director's cut…), when there are more
     /// than one; `media_source_id` is the one being played.
     pub versions: Vec<Version>,
+    /// the video's frames per second (0 if unknown), for matching the screen's refresh rate
+    pub fps: f64,
 }
 
 /// One version of a title: a Jellyfin media source.
@@ -684,6 +689,7 @@ impl Playback {
             audio_streams: vec![],
             play_session_id: String::new(),
             versions: vec![],
+            fps: 0.0,
         }
     }
 }
@@ -1419,6 +1425,7 @@ impl Jellyfin {
         let mut video_codec = String::new();
         let mut bit_depth = 8;
         let mut height = 0;
+        let mut fps = 0.0;
         let mut audio_streams = vec![];
         for st in ms["MediaStreams"].as_array().cloned().unwrap_or_default() {
             match s(&st, "Type").as_str() {
@@ -1426,6 +1433,11 @@ impl Jellyfin {
                     video_codec = s(&st, "Codec").to_lowercase();
                     bit_depth = i(&st, "BitDepth").unwrap_or(8);
                     height = i(&st, "Height").unwrap_or(0);
+                    fps = ["RealFrameRate", "AverageFrameRate"]
+                        .iter()
+                        .filter_map(|k| st[*k].as_f64())
+                        .find(|f| *f > 1.0)
+                        .unwrap_or(0.0);
                 }
                 "Audio" => audio_streams.push((i(&st, "Index").unwrap_or(0), s(&st, "Language"))),
                 "Subtitle" if st.get("IsExternal").and_then(Value::as_bool).unwrap_or(false) => {
@@ -1476,6 +1488,7 @@ impl Jellyfin {
             audio_streams,
             play_session_id: String::new(),
             versions,
+            fps,
         })
     }
 

@@ -32,6 +32,10 @@ what Settings doesn't offer, such as a word of a track's title or a file-name ta
   // limiter keeps loud scenes from crackling. Settings → Sound → Volume boost, or the
   // control bar's Sound panel in 1 dB steps (kept for the next video).
   "soundBoost": 0,
+  // Switch the TV to a refresh rate that suits each video while it plays (a 25 fps film at
+  // 50 Hz, 23.976 fps at 24 Hz, or 59.94 Hz when the TV has no 24 Hz), and back afterwards.
+  // Settings → Playback → Match frame rate. Needs the sway compositor for now.
+  "matchFrameRate": false,
   // Optional "Apps" row on the home screen, for kiosk setups. Each command runs with sh -c.
   // "icon" is a PNG, JPEG or SVG file, or an installed icon name. Without it, Couchfin looks
   // for ~/.config/couchfin/icons/<name>.svg/.png, then the system icon named after the app

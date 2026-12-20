@@ -54,8 +54,10 @@ sign-in itself; you only edit the file to change track preferences:
   "subPos": 100,
   // Shell commands run (sh -c, not waited for) when something happens, to wire Couchfin to
   // the rest of a TV box: "play" (a video starts), "screensaver" (it starts), "wake" (a key
-  // press ends it). For example, wake the TV over HDMI-CEC when a video starts:
-  "hooks": { "play": "cec-ctl --to 0 --image-view-on" },
+  // press ends it). For example, wake the TV over HDMI-CEC when a video starts.
+  // "reboot" and "poweroff" are what the power menu's Restart and Turn off run (default
+  // "systemctl reboot" and "systemctl poweroff"; an error shows on screen):
+  "hooks": { "play": "cec-ctl --to 0 --image-view-on", "poweroff": "cec-ctl --to 0 --standby; systemctl poweroff" },
   "apps": [
     { "name": "Kodi", "command": "touch /tmp/want-kodi; swaymsg exit" },
     { "name": "AirPlay", "command": "touch /tmp/want-airplay; swaymsg exit", "icon": "~/Pictures/airplay.svg" }

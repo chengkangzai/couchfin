@@ -28,6 +28,48 @@ pub struct Device {
     pub connected: bool,
     /// a speaker, headphones or other thing that plays sound
     pub audio: bool,
+    pub kind: Kind,
+    /// charge in percent, when the device reports it
+    pub battery: Option<u8>,
+}
+
+/// What a device looks like, for its icon: guessed from its name, then from what it says it is.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Kind {
+    #[default]
+    Speaker,
+    Headphones,
+    Earbuds,
+    Soundbar,
+    Car,
+}
+
+pub fn kind(name: &str, icon: &str, class: u32) -> Kind {
+    let n = name.to_lowercase();
+    let word = |w: &str| n.split(|c: char| !c.is_alphanumeric()).any(|x| x == w);
+    if ["buds", "airpods", "earbud", "pods"].iter().any(|w| n.contains(w)) || word("tws") {
+        return Kind::Earbuds;
+    }
+    if n.contains("soundbar") || n.contains("sound bar") || word("bar") {
+        return Kind::Soundbar;
+    }
+    if n.contains("headphone") || n.contains("headset") || word("wh") || n.starts_with("wh-") {
+        return Kind::Headphones;
+    }
+    if word("car") {
+        return Kind::Car;
+    }
+    if (class >> 8) & 0x1f == 0x04 {
+        match (class >> 2) & 0x3f {
+            1 | 6 => return Kind::Headphones,
+            8 => return Kind::Car,
+            _ => {}
+        }
+    }
+    match icon {
+        "audio-headphones" | "audio-headset" => Kind::Headphones,
+        _ => Kind::Speaker,
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -58,14 +100,19 @@ pub fn is_audio(uuids: &[String], icon: &str, class: u32) -> bool {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Action {
+    /// send the TV's sound to this connected speaker (with the tv-audio-follow helper)
+    PlayHere,
     Connect,
     Disconnect,
     Forget,
 }
 
-/// What OK on a device offers, most likely first.
-pub fn actions(d: &Device) -> Vec<Action> {
-    if d.connected {
+/// What OK on a device offers, most likely first. `play_here`: the device is connected but
+/// sound goes elsewhere, and the box can switch it.
+pub fn actions(d: &Device, play_here: bool) -> Vec<Action> {
+    if d.connected && play_here {
+        vec![Action::PlayHere, Action::Disconnect, Action::Forget]
+    } else if d.connected {
         vec![Action::Disconnect, Action::Forget]
     } else if d.paired {
         vec![Action::Connect, Action::Forget]
@@ -76,20 +123,11 @@ pub fn actions(d: &Device) -> Vec<Action> {
 
 pub fn action_label(a: Action, d: &Device) -> &'static str {
     match a {
+        Action::PlayHere => "Play the sound here",
         Action::Connect if d.paired => "Connect",
         Action::Connect => "Pair and connect",
         Action::Disconnect => "Disconnect",
         Action::Forget => "Forget this device",
-    }
-}
-
-pub fn status(d: &Device) -> &'static str {
-    if d.connected {
-        "Connected"
-    } else if d.paired {
-        "Paired"
-    } else {
-        "Found"
     }
 }
 
@@ -186,7 +224,10 @@ pub async fn state() -> Result<State> {
         }
         let address: String = prop(d, "Address").unwrap_or_default();
         let name: String = prop(d, "Alias").or_else(|| prop(d, "Name")).unwrap_or_else(|| address.clone());
+        let battery = ifaces.get("org.bluez.Battery1").and_then(|b| prop::<u8>(b, "Percentage"));
         st.devices.push(Device {
+            kind: kind(&name, &icon, class),
+            battery,
             path: path.clone(),
             name,
             address,
@@ -357,16 +398,29 @@ mod tests {
     #[test]
     fn ok_on_a_device_offers_what_makes_sense_now() {
         let found = dev("JBL Go", false, false);
-        assert_eq!(actions(&found), vec![Action::Connect]);
+        assert_eq!(actions(&found, false), vec![Action::Connect]);
         assert_eq!(action_label(Action::Connect, &found), "Pair and connect");
         let paired = dev("JBL Go", true, false);
-        assert_eq!(actions(&paired), vec![Action::Connect, Action::Forget]);
+        assert_eq!(actions(&paired, false), vec![Action::Connect, Action::Forget]);
         assert_eq!(action_label(Action::Connect, &paired), "Connect");
         let on = dev("JBL Go", true, true);
-        assert_eq!(actions(&on), vec![Action::Disconnect, Action::Forget]);
-        assert_eq!(status(&on), "Connected");
-        assert_eq!(status(&paired), "Paired");
-        assert_eq!(status(&found), "Found");
+        assert_eq!(actions(&on, false), vec![Action::Disconnect, Action::Forget]);
+        assert_eq!(actions(&on, true)[0], Action::PlayHere, "connected, but sound goes elsewhere");
+        assert_eq!(actions(&paired, true), vec![Action::Connect, Action::Forget]);
+    }
+
+    #[test]
+    fn each_device_gets_a_picture_that_fits() {
+        assert_eq!(kind("Galaxy Buds2 Pro", "audio-headset", 0x240404), Kind::Earbuds);
+        assert_eq!(kind("AirPods", "", 0), Kind::Earbuds);
+        assert_eq!(kind("WH-1000XM4", "audio-headset", 0x240404), Kind::Headphones);
+        assert_eq!(kind("Samsung Soundbar K450", "audio-card", 0x240414), Kind::Soundbar);
+        assert_eq!(kind("JBL Bar 2.1", "audio-card", 0x240414), Kind::Soundbar);
+        assert_eq!(kind("JBL Go 3", "audio-card", 0x240414), Kind::Speaker);
+        assert_eq!(kind("Unknown", "", 0x240418), Kind::Headphones, "by class: headphones");
+        assert_eq!(kind("Kenwood", "", 0x240420), Kind::Car, "by class: car audio");
+        assert_eq!(kind("My car", "", 0), Kind::Car);
+        assert_eq!(kind("Scarlett", "", 0), Kind::Speaker, "\"car\" inside a word is not a car");
     }
 
     #[test]

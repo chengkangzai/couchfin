@@ -1,0 +1,15 @@
+// Lets the TV user restart and turn off the box from Couchfin's power menu, even while
+// nobody is logged in at a desktop (a kiosk started by a system service).
+// Install: sudo cp couchfin-power.rules /etc/polkit-1/rules.d/50-couchfin-power.rules
+// Change "pi" to the user Couchfin runs as.
+polkit.addRule(function (action, subject) {
+    var power = [
+        "org.freedesktop.login1.reboot",
+        "org.freedesktop.login1.reboot-multiple-sessions",
+        "org.freedesktop.login1.power-off",
+        "org.freedesktop.login1.power-off-multiple-sessions",
+    ];
+    if (power.indexOf(action.id) >= 0 && subject.user == "pi") {
+        return polkit.Result.YES;
+    }
+});

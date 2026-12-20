@@ -11,6 +11,7 @@ mod bluetooth;
 mod cast;
 mod collate;
 mod imgcache;
+mod output;
 mod player;
 mod remote;
 mod signin;
@@ -65,6 +66,18 @@ fn clock_dim(hour: u32) -> f32 {
 
 /// Settings → Playback → Server conversion: (config value, label).
 /// Settings categories (indices into `App::CATS`) that code refers to by name.
+/// Small pictures for settings rows: SVG path commands on a 24 × 24 grid, drawn by Slint.
+mod icons {
+    pub const BLUETOOTH: &str = "M17.71 7.71L12 2h-1v7.59L6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 11 14.41V22h1l5.71-5.71-4.3-4.29 4.3-4.29zM13 5.83l1.88 1.88L13 9.59V5.83zm1.88 10.46L13 18.17v-3.76l1.88 1.88z";
+    pub const SEARCH: &str = "M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z";
+    pub const SPEAKER: &str = "M17 2H7c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-5 2c1.1 0 2 .9 2 2s-.9 2-2 2-2-.9-2-2 .9-2 2-2zm0 16c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z";
+    pub const HEADPHONES: &str = "M12 1c-4.97 0-9 4.03-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2c0-3.87 3.13-7 7-7s7 3.13 7 7v2h-4v8h3c1.66 0 3-1.34 3-3v-7c0-4.97-4.03-9-9-9z";
+    pub const EARBUDS: &str = "M7 3C4.79 3 3 4.79 3 7s1.79 4 4 4h1v9.5c0 .83.67 1.5 1.5 1.5S11 21.33 11 20.5V7c0-2.21-1.79-4-4-4zm10 0c-2.21 0-4 1.79-4 4v13.5c0 .83.67 1.5 1.5 1.5s1.5-.67 1.5-1.5V11h1c2.21 0 4-1.79 4-4s-1.79-4-4-4z";
+    pub const SOUNDBAR: &str = "M2 8h20c.55 0 1 .45 1 1v6c0 .55-.45 1-1 1H2c-.55 0-1-.45-1-1V9c0-.55.45-1 1-1zm3 2.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zm14 0c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zM9 11v2h6v-2H9z";
+    pub const CAR: &str = "M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z";
+}
+
+const CAT_SOUND: usize = 2;
 const CAT_BT: usize = 3;
 const CAT_DISPLAY: usize = 4;
 const CAT_ACCOUNT: usize = 5;
@@ -421,6 +434,9 @@ fn new_app(ui: &AppWindow, cfg: api::Config, fullscreen: bool) -> App {
         bt_fetched: None,
         bt_search_until: None,
         bt_busy: None,
+        power_pending: false,
+        audio_dir: if cfg!(test) { "/nonexistent/couchfin-audio".into() } else { output::dir() },
+        outputs: None,
         fullscreen,
         search_model,
         search_seq: 0,
@@ -561,6 +577,10 @@ enum SettingId {
     BtPower,
     BtSearch,
     BtDevice(u8),
+    /// Settings → Sound → Sound output (only with the tv-audio-follow helper)
+    Output,
+    /// Settings → About → Power: the power menu
+    Power,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -672,6 +692,10 @@ enum ChooserAction {
     RemoveContinue,
     RemoveHistory,
     Close,
+    /// the power menu (the remote's power button, or Settings → About → Power)
+    Reboot,
+    PowerOff,
+    Settings,
 }
 
 /// Which row a title's menu was opened from: decides the "Remove from …" choices.
@@ -727,6 +751,12 @@ struct App {
     bt_search_until: Option<Instant>,
     /// the device being paired, connected… (it can take 10–20 s)
     bt_busy: Option<String>,
+    /// the power button was pressed during a video: the power menu opens once it has stopped
+    power_pending: bool,
+    /// where the tv-audio-follow helper keeps the sound outputs (see output.rs)
+    audio_dir: std::path::PathBuf,
+    /// what it offers, read each time Sound or Bluetooth settings are drawn; None = no helper
+    outputs: Option<output::Outputs>,
     fullscreen: bool,
     search_model: Rc<VecModel<Card>>,
     search_seq: u64,             // bumps on every query change; stale results are dropped
@@ -1725,7 +1755,22 @@ impl App {
         if cat == CAT_BT {
             return self.bt_rows();
         }
-        self.fixed_rows(cat).into_iter().map(|(id, l, v, d)| (id, l.to_string(), v, d.to_string())).collect()
+        let mut rows: Vec<_> =
+            self.fixed_rows(cat).into_iter().map(|(id, l, v, d)| (id, l.to_string(), v, d.to_string())).collect();
+        if cat == CAT_SOUND
+            && let Some(o) = &self.outputs
+        {
+            let mut d = "Where the sound comes out: this box's speakers, the TV over HDMI, or a Bluetooth speaker. Automatic switches to a Bluetooth speaker when it connects and back when it goes. Takes effect from the next video, in every app.".to_string();
+            if o.choice != output::AUTO && o.choice != o.current {
+                d = format!(
+                    "{} can't play right now, so sound goes to {} until it can. {d}",
+                    o.options().iter().find(|x| x.0 == o.choice).map_or("The chosen output", |x| x.1.as_str()),
+                    o.label(&o.current).unwrap_or("the built-in output")
+                );
+            }
+            rows.insert(0, (SettingId::Output, "Sound output".into(), o.value(), d));
+        }
+        rows
     }
 
     /// Settings → Bluetooth: one row while there's no Bluetooth, else the switch, Find speakers
@@ -1749,28 +1794,48 @@ impl App {
             return rows;
         }
         let searching = self.bt_search_until.is_some();
-        rows.push((
+        let search = (
             SettingId::BtSearch,
-            "Find speakers".into(),
-            if searching { "Searching…".into() } else { String::new() },
-            "Put the speaker in pairing mode (usually a long press on its Bluetooth button), then press OK here. It shows up below in a few seconds.".into(),
-        ));
+            "Find speakers".to_string(),
+            if searching { "Searching…".to_string() } else { String::new() },
+            "Put the speaker in pairing mode (usually a long press on its Bluetooth button), then press OK here. It shows up below in a few seconds.".to_string(),
+        );
+        // my devices first (connected, then paired), then Find speakers and what it found
+        let mine = self.bt.devices.iter().filter(|d| d.paired || d.connected).count();
         for (i, d) in self.bt.devices.iter().enumerate().take(usize::from(u8::MAX)) {
+            if i == mine {
+                rows.push(search.clone());
+            }
             let value = if self.bt_busy.as_deref() == Some(d.path.as_str()) {
-                "Working…".into()
+                "Working…".to_string()
             } else {
-                bluetooth::status(d).into()
+                let st = if self.bt_plays_here(d) {
+                    "Sound plays here"
+                } else if d.connected {
+                    "Connected"
+                } else if d.paired {
+                    "Not connected"
+                } else {
+                    "New"
+                };
+                match d.battery {
+                    Some(b) if d.connected => format!("{st} · {b}%"),
+                    _ => st.to_string(),
+                }
             };
-            rows.push((
-                SettingId::BtDevice(i as u8),
-                d.name.clone(),
-                value,
-                match (d.connected, d.paired) {
-                    (true, _) => format!("Playing through {}. OK to disconnect or forget it.", d.name),
-                    (false, true) => format!("Paired. OK to connect, or forget it. {how_sound}"),
-                    _ => "Found nearby. OK pairs and connects it.".into(),
-                },
-            ));
+            let desc = match (d.connected, d.paired) {
+                (true, _) if self.bt_can_play_here(d) => format!(
+                    "Connected, but sound goes to {} now. OK to play the sound here, disconnect or forget it.",
+                    self.outputs.as_ref().and_then(|o| o.label(&o.current)).unwrap_or("another output")
+                ),
+                (true, _) => format!("Playing through {}. OK to disconnect or forget it.", d.name),
+                (false, true) => format!("Paired. OK to connect, or forget it. {how_sound}"),
+                _ => "Found nearby. OK pairs and connects it.".into(),
+            };
+            rows.push((SettingId::BtDevice(i as u8), d.name.clone(), value, desc));
+        }
+        if mine >= self.bt.devices.len() {
+            rows.push(search);
         }
         rows
     }
@@ -1928,6 +1993,12 @@ impl App {
             }
             _ => vec![
                 (
+                    SettingId::Power,
+                    "Restart or turn off",
+                    String::new(),
+                    "Restart this TV box, or turn it off. A remote's power button opens the same menu (with the couchfin-remote helper).",
+                ),
+                (
                     SettingId::Info,
                     "Version",
                     env!("CARGO_PKG_VERSION").into(),
@@ -1948,6 +2019,9 @@ impl App {
         if cat == CAT_BT && self.bt_fetched.is_none_or(|t| t.elapsed() > Duration::from_secs(3)) {
             self.bt_refresh();
         }
+        if cat == CAT_SOUND || cat == CAT_BT {
+            self.outputs = output::read(&self.audio_dir);
+        }
         self.ui.set_settings_cats(ModelRc::from(Rc::new(VecModel::from(
             Self::CATS.iter().map(|c| SharedString::from(*c)).collect::<Vec<_>>(),
         ))));
@@ -1964,7 +2038,8 @@ impl App {
                         | SettingId::Size
                         | SettingId::Volume
                         | SettingId::SoundMode
-                        | SettingId::Boost,
+                        | SettingId::Boost
+                        | SettingId::Output,
                     ) => "  Press OK to change.",
                     Some(SettingId::BtPower) => "  OK switches it on or off.",
                     _ => "",
@@ -1976,13 +2051,20 @@ impl App {
         self.ui.set_settings(ModelRc::from(Rc::new(VecModel::from(
             rows.iter()
                 .scan(0, |shift, (id, l, v, _)| {
-                    // a heading of its own above a row that undoes things, pushing it down
-                    let heading = if *id == SettingId::RemoteReset { "Reset" } else { "" };
+                    let heading = self.setting_heading(*id);
                     *shift += i32::from(!heading.is_empty());
                     Some((*shift, heading, id, l, v))
                 })
                 .map(|(shift, heading, id, l, v)| SettingRow {
                     heading: heading.into(),
+                    icon: self.setting_icon(*id).into(),
+                    tone: match id {
+                        SettingId::BtDevice(i) if self.bt.devices.get(usize::from(*i)).is_some_and(|d| d.connected) => {
+                            "good"
+                        }
+                        _ => "",
+                    }
+                    .into(),
                     shift,
                     label: l.as_str().into(),
                     value: v.clone().into(),
@@ -1994,9 +2076,11 @@ impl App {
                         | SettingId::SecondSub
                         | SettingId::BtPower => "toggle",
                         SettingId::RemoteReset => "danger",
-                        SettingId::SignOut | SettingId::RemoteSetup | SettingId::SaverPreview | SettingId::BtSearch => {
-                            "action"
-                        }
+                        SettingId::SignOut
+                        | SettingId::RemoteSetup
+                        | SettingId::SaverPreview
+                        | SettingId::BtSearch
+                        | SettingId::Power => "action",
                         SettingId::Info => "info",
                         _ => "choice",
                     }
@@ -2019,6 +2103,34 @@ impl App {
         self.ui.set_settings_pane(pane as i32);
         self.ui.set_settings_focus(focus as i32);
         self.ui.set_page("settings".into());
+    }
+
+    /// A section title drawn above a row, pushing it down.
+    fn setting_heading(&self, id: SettingId) -> &'static str {
+        match id {
+            // a heading of its own above a row that undoes things
+            SettingId::RemoteReset => "Reset",
+            SettingId::BtSearch => "Add a device",
+            SettingId::BtDevice(0) if self.bt.devices.first().is_some_and(|d| d.paired || d.connected) => "My devices",
+            _ => "",
+        }
+    }
+
+    /// The icon drawn before a row's name (SVG path commands on a 24 × 24 grid), "" for none.
+    fn setting_icon(&self, id: SettingId) -> &'static str {
+        use bluetooth::Kind;
+        match id {
+            SettingId::BtPower => icons::BLUETOOTH,
+            SettingId::BtSearch => icons::SEARCH,
+            SettingId::BtDevice(i) => match self.bt.devices.get(usize::from(i)).map(|d| d.kind) {
+                Some(Kind::Headphones) => icons::HEADPHONES,
+                Some(Kind::Earbuds) => icons::EARBUDS,
+                Some(Kind::Soundbar) => icons::SOUNDBAR,
+                Some(Kind::Car) => icons::CAR,
+                _ => icons::SPEAKER,
+            },
+            _ => "",
+        }
     }
 
     /// The choices of a list setting, and which one is current. None for switches and buttons.
@@ -2059,7 +2171,8 @@ impl App {
             ),
             SettingId::BtDevice(i) => {
                 let d = self.bt.devices.get(usize::from(i))?;
-                (bluetooth::actions(d).into_iter().map(|a| bluetooth::action_label(a, d).to_string()).collect(), 0)
+                let acts = bluetooth::actions(d, self.bt_can_play_here(d));
+                (acts.into_iter().map(|a| bluetooth::action_label(a, d).to_string()).collect(), 0)
             }
             SettingId::RemoteReset => {
                 let n = self.remote_map.len();
@@ -2076,12 +2189,31 @@ impl App {
                 player::SOUND_MODES.iter().map(|m| m.1.to_string()).collect(),
                 player::SOUND_MODES.iter().position(|m| m.0 == c.sound_mode).unwrap_or(0),
             ),
+            SettingId::Output => {
+                let o = self.outputs.as_ref()?.options();
+                let cur = self.outputs.as_ref().map_or(0, |x| o.iter().position(|p| p.0 == x.choice).unwrap_or(0));
+                (o.into_iter().map(|p| p.1).collect(), cur)
+            }
             SettingId::Conversion => (
                 CONVERSIONS.iter().map(|m| m.1.to_string()).collect(),
                 CONVERSIONS.iter().position(|m| m.0 == c.server_conversion).unwrap_or(0),
             ),
             _ => return None,
         })
+    }
+
+    /// Asks the tv-audio-follow helper to send sound to `id` (or "auto").
+    fn use_output(&mut self, id: &str, label: &str) {
+        match output::choose(&self.audio_dir, id) {
+            Ok(()) => {
+                if let Some(o) = &mut self.outputs {
+                    o.choice = id.to_string();
+                }
+                let label = label.split(':').next().unwrap_or(label);
+                self.status(format!("Sound output: {label}. From the next video on."));
+            }
+            Err(e) => self.status(format!("Couldn't change the sound output: {e}")),
+        }
     }
 
     // ---------------------------------------------------------------- bluetooth
@@ -2102,6 +2234,17 @@ impl App {
             app.bt_fetched = Some(Instant::now());
             app.bt_redraw();
         });
+    }
+
+    /// Whether sound goes to this connected speaker now (as the output helper reports it).
+    fn bt_plays_here(&self, d: &bluetooth::Device) -> bool {
+        d.connected && self.outputs.as_ref().is_some_and(|o| o.current == format!("bt:{}", d.address))
+    }
+
+    /// Connected, ready to play, but sound goes elsewhere: "Play the sound here" is offered.
+    fn bt_can_play_here(&self, d: &bluetooth::Device) -> bool {
+        let id = format!("bt:{}", d.address);
+        d.connected && self.outputs.as_ref().is_some_and(|o| o.label(&id).is_some() && o.current != id)
     }
 
     fn bt_redraw(&mut self) {
@@ -2177,6 +2320,10 @@ impl App {
 
     fn bt_run(&mut self, a: bluetooth::Action, d: bluetooth::Device) {
         use bluetooth::Action;
+        if a == Action::PlayHere {
+            self.use_output(&format!("bt:{}", d.address), &d.name);
+            return;
+        }
         self.bt_busy = Some(d.path.clone());
         self.render_settings();
         let name = d.name.clone();
@@ -2185,6 +2332,7 @@ impl App {
             Action::Connect => format!("Connecting to {name}…"),
             Action::Disconnect => format!("Disconnecting {name}…"),
             Action::Forget => format!("Forgetting {name}…"),
+            Action::PlayHere => String::new(),
         });
         spawn(
             async move {
@@ -2192,6 +2340,7 @@ impl App {
                     Action::Connect => bluetooth::connect(&d).await,
                     Action::Disconnect => bluetooth::disconnect(&d).await,
                     Action::Forget => bluetooth::forget(&d).await,
+                    Action::PlayHere => Ok(()),
                 }
             },
             move |app, r| {
@@ -2201,6 +2350,7 @@ impl App {
                         Action::Connect => format!("Connected to {name}"),
                         Action::Disconnect => format!("{name} disconnected"),
                         Action::Forget => format!("{name} forgotten"),
+                        Action::PlayHere => String::new(),
                     }),
                     Err(e) => app.status(bluetooth::explain(&e)),
                 }
@@ -2523,6 +2673,7 @@ impl App {
                     self.close_remote(Some("Remote setup: lost the couchfin-remote helper".into()));
                 }
             }
+            remote::Msg::Power => self.power_button(),
         }
     }
 
@@ -2850,9 +3001,19 @@ impl App {
                     self.page = Page::Settings { cat, focus, pane: 1 };
                     if let SettingId::BtDevice(i) = id
                         && let Some(d) = self.bt.devices.get(usize::from(i)).cloned()
-                        && let Some(a) = bluetooth::actions(&d).get(self.settings_pick).copied()
+                        && let Some(a) =
+                            bluetooth::actions(&d, self.bt_can_play_here(&d)).get(self.settings_pick).copied()
                     {
                         self.bt_run(a, d);
+                    }
+                    self.render_settings();
+                    return true;
+                }
+                "ok" if id == SettingId::Output => {
+                    self.page = Page::Settings { cat, focus, pane: 1 };
+                    let pick = self.outputs.as_ref().and_then(|o| o.options().into_iter().nth(self.settings_pick));
+                    if let Some((oid, label)) = pick {
+                        self.use_output(&oid, &label);
                     }
                     self.render_settings();
                     return true;
@@ -2947,6 +3108,10 @@ impl App {
                 }
                 SettingId::BtDevice(_) if self.bt_busy.is_some() => {
                     self.status("Wait a moment: Bluetooth is busy");
+                    return true;
+                }
+                SettingId::Power => {
+                    self.open_power_menu();
                     return true;
                 }
                 SettingId::SaverPreview => {
@@ -3700,6 +3865,7 @@ impl App {
     fn open_menu(&mut self, it: Item, from: From) {
         let options = self.menu_options(&it, from);
         let card = self.card(&it, 0);
+        self.ui.set_chooser_glyph("".into());
         self.ui.set_chooser_card(card);
         self.ui.set_chooser_overview(it.overview.clone().into());
         self.ui.set_chooser_options(ModelRc::from(Rc::new(VecModel::from(
@@ -3799,6 +3965,13 @@ impl App {
                         });
                     }
                     ChooserAction::Close => {}
+                    ChooserAction::Reboot => self.power("reboot"),
+                    ChooserAction::PowerOff => self.power("poweroff"),
+                    ChooserAction::Settings => {
+                        if !matches!(self.page, Page::Settings { .. }) {
+                            self.open_settings();
+                        }
+                    }
                 }
                 return true;
             }
@@ -4004,6 +4177,102 @@ impl App {
         });
     }
 
+    // ---------------------------------------------------------------- power
+    /// The remote's power button (through the couchfin-remote helper): the power menu. During
+    /// a video the video stops first (its place is saved), then the menu opens.
+    fn power_button(&mut self) {
+        if self.playing {
+            if let Some(tx) = &self.player_ctl {
+                self.power_pending = true;
+                let _ = tx.send(cast::Cmd::Stop);
+            }
+            return;
+        }
+        // whatever was in the way (screensaver, a title's menu) makes room for it
+        if self.saver.is_some() {
+            self.stop_saver();
+        }
+        // the sign-in screen, the PIN pad and remote setup keep the keys to themselves
+        if self.wizard.is_some() || self.pin.is_some() || self.ui.get_page() == "login" {
+            return;
+        }
+        self.arm_saver();
+        self.open_power_menu();
+    }
+
+    fn power_after_video(&mut self) {
+        if std::mem::take(&mut self.power_pending) {
+            slint::Timer::single_shot(Duration::from_millis(400), || with_app(|a| a.open_power_menu()));
+        }
+    }
+
+    /// Restart, turn off, or go to Settings. Close is first, so a stray press does nothing.
+    fn open_power_menu(&mut self) {
+        if self.chooser.is_some() {
+            self.close_chooser();
+        }
+        let it = Item {
+            kind: "Power".into(),
+            title: "This TV box".into(),
+            name: "This TV box".into(),
+            ..Default::default()
+        };
+        let options = vec![
+            ("Close".to_string(), ChooserAction::Close),
+            ("Restart".to_string(), ChooserAction::Reboot),
+            ("Turn off".to_string(), ChooserAction::PowerOff),
+            ("Settings".to_string(), ChooserAction::Settings),
+        ];
+        self.ui.set_chooser_card(Card {
+            title: "This TV box".into(),
+            subtitle:
+                "Restart it when something is stuck. After Turn off, unplug and plug in the power to start it again."
+                    .into(),
+            ..Default::default()
+        });
+        self.ui.set_chooser_glyph("power".into());
+        self.ui.set_chooser_overview("".into());
+        self.ui.set_chooser_options(ModelRc::from(Rc::new(VecModel::from(
+            options.iter().map(|(t, _)| SharedString::from(t.as_str())).collect::<Vec<_>>(),
+        ))));
+        self.ui.set_chooser_focus(0);
+        self.ui.set_chooser_open(true);
+        self.chooser = Some(Chooser { item: it, from: From::default(), options, focus: 0, countdown: None });
+    }
+
+    /// Runs the "reboot" or "poweroff" hook (default `systemctl reboot` / `systemctl poweroff`).
+    fn power(&mut self, what: &'static str) {
+        let cmd = self
+            .api
+            .cfg
+            .hooks
+            .get(what)
+            .filter(|c| !c.trim().is_empty())
+            .cloned()
+            .unwrap_or_else(|| format!("systemctl {what}"));
+        self.status(if what == "reboot" { "Restarting…" } else { "Turning off…" });
+        eprintln!("[power] {what}: {cmd}");
+        #[cfg(test)]
+        HOOKS_RUN.with(|h| h.borrow_mut().push(cmd));
+        #[cfg(not(test))]
+        spawn(
+            async move {
+                let out = tokio::process::Command::new("sh").arg("-c").arg(&cmd).output().await?;
+                if out.status.success() {
+                    Ok(())
+                } else {
+                    let err = String::from_utf8_lossy(&out.stderr);
+                    anyhow::bail!("{}", err.lines().last().unwrap_or("it failed").trim())
+                }
+            },
+            move |app, r: anyhow::Result<()>| {
+                if let Err(e) = r {
+                    app.status(format!("Couldn't {}: {e}", if what == "reboot" { "restart" } else { "turn off" }));
+                }
+            },
+        );
+    }
+
     fn close_chooser(&mut self) {
         self.countdown_timer.stop();
         self.chooser = None;
@@ -4062,6 +4331,7 @@ impl App {
             move |app, r| {
                 app.playing = false;
                 app.player_ctl = None;
+                app.power_after_video();
                 let _ = app.ui.show();
                 if app.fullscreen {
                     app.ui.window().set_fullscreen(true);
@@ -4243,6 +4513,7 @@ impl App {
             |app, r| {
                 app.player_ctl = None;
                 app.playing = false;
+                app.power_after_video();
                 let _ = app.ui.show();
                 if app.fullscreen {
                     app.ui.window().set_fullscreen(true);
@@ -4753,9 +5024,14 @@ fn main() -> anyhow::Result<()> {
     IMG_SEM.set(Arc::new(Semaphore::new(6))).ok();
     std::thread::spawn(imgcache::prune);
     // the remote helper (if installed) applies learned buttons while Couchfin runs
-    RT.get().unwrap().spawn(remote::hold(|map| {
-        let _ = slint::invoke_from_event_loop(move || with_app(|a| a.remote_map = map));
-    }));
+    RT.get().unwrap().spawn(remote::hold(
+        |map| {
+            let _ = slint::invoke_from_event_loop(move || with_app(|a| a.remote_map = map));
+        },
+        || {
+            let _ = slint::invoke_from_event_loop(|| with_app(|a| a.power_button()));
+        },
+    ));
 
     if let Some(user) = arg_value(&args, "--user") {
         if cfg.server.is_empty() {
@@ -5055,6 +5331,55 @@ mod tests {
     }
 
     #[test]
+    fn the_power_button_opens_a_power_menu_that_starts_on_close() {
+        let mut a = app(cfg(false));
+        a.remote_msg(remote::Msg::Power);
+        let ch = a.chooser.as_ref().expect("power menu");
+        let labels: Vec<&str> = ch.options.iter().map(|o| o.0.as_str()).collect();
+        assert_eq!(labels, ["Close", "Restart", "Turn off", "Settings"]);
+        assert_eq!(ch.focus, 0, "a stray press changes nothing");
+        assert_eq!(a.ui.get_chooser_glyph(), "power");
+        keys(&mut a, "ok");
+        assert!(a.chooser.is_none());
+    }
+
+    #[test]
+    fn restart_and_turn_off_run_systemctl_or_the_configured_hook() {
+        let mut a = app(cfg(false));
+        HOOKS_RUN.with(|h| h.borrow_mut().clear());
+        a.remote_msg(remote::Msg::Power);
+        keys(&mut a, "down ok");
+        a.api.cfg.hooks.insert("poweroff".into(), "sudo -n poweroff".into());
+        a.remote_msg(remote::Msg::Power);
+        keys(&mut a, "down down ok");
+        assert_eq!(HOOKS_RUN.with(|h| h.borrow().clone()), ["systemctl reboot", "sudo -n poweroff"]);
+    }
+
+    #[test]
+    fn settings_from_the_power_menu_and_the_menu_from_settings() {
+        let mut a = app(cfg(false));
+        a.remote_msg(remote::Msg::Power);
+        keys(&mut a, "down down down ok");
+        assert!(matches!(a.page, Page::Settings { .. }));
+        let about = App::CATS.len() - 1;
+        a.page = Page::Settings { cat: about, focus: 0, pane: 1 };
+        assert!(a.settings_rows(about)[0].0 == SettingId::Power);
+        keys(&mut a, "ok");
+        assert!(a.chooser.is_some(), "About → Restart or turn off opens the same menu");
+    }
+
+    #[test]
+    fn the_power_button_during_a_video_waits_for_it_to_stop() {
+        let mut a = app(cfg(false));
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        a.playing = true;
+        a.player_ctl = Some(tx);
+        a.remote_msg(remote::Msg::Power);
+        assert!(matches!(rx.try_recv(), Ok(cast::Cmd::Stop)));
+        assert!(a.chooser.is_none() && a.power_pending);
+    }
+
+    #[test]
     fn no_hook_configured_runs_nothing() {
         let mut a = app(cfg(false));
         HOOKS_RUN.with(|h| h.borrow_mut().clear());
@@ -5245,6 +5570,7 @@ mod tests {
             paired,
             connected,
             audio: true,
+            ..Default::default()
         }
     }
 
@@ -5281,13 +5607,21 @@ mod tests {
         with_bt(&mut a, true, vec![speaker("JBL Go", true, true), speaker("Soundcore", false, false)]);
         let rows = a.settings_rows(CAT_BT);
         let ids: Vec<_> = rows.iter().map(|r| r.0).collect();
-        assert!(ids == [SettingId::BtPower, SettingId::BtSearch, SettingId::BtDevice(0), SettingId::BtDevice(1)]);
-        assert_eq!((rows[2].1.as_str(), rows[2].2.as_str()), ("JBL Go", "Connected"));
-        assert_eq!((rows[3].1.as_str(), rows[3].2.as_str()), ("Soundcore", "Found"));
+        assert!(
+            ids == [SettingId::BtPower, SettingId::BtDevice(0), SettingId::BtSearch, SettingId::BtDevice(1)],
+            "my devices, then Find speakers and what it found"
+        );
+        assert_eq!((rows[1].1.as_str(), rows[1].2.as_str()), ("JBL Go", "Connected"));
+        assert_eq!((rows[3].1.as_str(), rows[3].2.as_str()), ("Soundcore", "New"));
         a.page = Page::Settings { cat: CAT_BT, focus: 0, pane: 1 };
         a.render_settings();
-        assert_eq!(a.ui.get_settings().row_data(0).unwrap().kind, "toggle");
-        assert_eq!(a.ui.get_settings().row_data(1).unwrap().kind, "action");
+        let ui_rows = a.ui.get_settings();
+        let row = |i| ui_rows.row_data(i).unwrap();
+        assert_eq!(row(0).kind, "toggle");
+        assert_eq!(row(0).icon, icons::BLUETOOTH);
+        assert_eq!((row(1).heading.as_str(), row(1).tone.as_str()), ("My devices", "good"));
+        assert_eq!((row(2).kind.as_str(), row(2).heading.as_str()), ("action", "Add a device"));
+        assert_eq!(row(3).tone, "", "a found speaker isn't connected");
     }
 
     #[test]
@@ -5310,12 +5644,70 @@ mod tests {
     fn a_paired_speaker_can_be_forgotten() {
         let mut a = app(cfg(false));
         with_bt(&mut a, true, vec![speaker("Kitchen", true, false)]);
-        a.page = Page::Settings { cat: CAT_BT, focus: 2, pane: 1 };
+        a.page = Page::Settings { cat: CAT_BT, focus: 1, pane: 1 };
+        assert_eq!(a.settings_rows(CAT_BT)[1].2, "Not connected");
         a.key("ok");
         assert_eq!(a.setting_options(SettingId::BtDevice(0)).unwrap().0, ["Connect", "Forget this device"]);
         a.key("down");
         a.key("ok");
         assert!(a.bt_busy.is_some(), "Forget started");
+    }
+
+    fn with_outputs(a: &mut App, outputs: &str, current: &str, choice: &str) -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!(
+            "couchfin-test-audio-{}-{}",
+            std::process::id(),
+            outputs.len() + current.len()
+        ));
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("outputs"), outputs).unwrap();
+        std::fs::write(d.join("current"), current).unwrap();
+        std::fs::write(d.join("choice"), choice).unwrap();
+        a.audio_dir = d.clone();
+        d
+    }
+
+    #[test]
+    fn sound_output_shows_only_with_the_helper_and_switches_outputs() {
+        let mut a = app(cfg(false));
+        a.page = Page::Settings { cat: CAT_SOUND, focus: 0, pane: 1 };
+        a.render_settings();
+        assert!(a.settings_rows(CAT_SOUND)[0].0 != SettingId::Output, "no helper: no row");
+        let d = with_outputs(&mut a, "jack\tSpeakers (3.5 mm jack)\nhdmi:vc4hdmi0\tTV over HDMI\n", "jack", "auto");
+        a.render_settings();
+        let rows = a.settings_rows(CAT_SOUND);
+        assert!(rows[0].0 == SettingId::Output);
+        assert_eq!(rows[0].2, "Automatic · Speakers (3.5 mm jack)");
+        a.key("ok");
+        assert_eq!(a.setting_options(SettingId::Output).unwrap().1, 0, "Automatic is the current choice");
+        a.key("down");
+        a.key("down");
+        a.key("ok");
+        assert_eq!(std::fs::read_to_string(d.join("choice")).unwrap().trim(), "hdmi:vc4hdmi0");
+        assert!(matches!(a.page, Page::Settings { pane: 1, .. }));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_connected_speaker_can_take_the_sound() {
+        let mut a = app(cfg(false));
+        let mut jbl = speaker("JBL Go", true, true);
+        jbl.battery = Some(80);
+        let id = format!("bt:{}", jbl.address);
+        let d = with_outputs(&mut a, &format!("jack\tJack\n{id}\tJBL Go\n"), "jack", "jack");
+        with_bt(&mut a, true, vec![jbl]);
+        a.page = Page::Settings { cat: CAT_BT, focus: 1, pane: 1 };
+        a.render_settings();
+        assert_eq!(a.settings_rows(CAT_BT)[1].2, "Connected · 80%");
+        a.key("ok");
+        assert_eq!(a.setting_options(SettingId::BtDevice(0)).unwrap().0[0], "Play the sound here");
+        a.key("ok");
+        assert_eq!(std::fs::read_to_string(d.join("choice")).unwrap().trim(), id);
+        std::fs::write(d.join("current"), &id).unwrap(); // the helper follows
+        a.render_settings();
+        assert_eq!(a.settings_rows(CAT_BT)[1].2, "Sound plays here · 80%");
+        assert_eq!(a.setting_options(SettingId::BtDevice(0)).unwrap().0[0], "Disconnect");
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

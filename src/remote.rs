@@ -300,10 +300,15 @@ pub enum Msg {
     Ok,
     Error(String),
     Closed,
+    /// the remote's power button (only on Couchfin's standing connection)
+    Power,
 }
 
 pub fn parse(line: &str) -> Option<Msg> {
     let v: Value = serde_json::from_str(line).ok()?;
+    if v["event"] == "power" {
+        return Some(Msg::Power);
+    }
     if v["event"] == "key" {
         return Some(Msg::Key(Raw::new(v["device"].as_str()?, v["key"].as_str()?)));
     }
@@ -329,8 +334,9 @@ pub fn helper_up() -> bool {
 
 /// Couchfin's standing connection: while it's open the helper applies the learned buttons,
 /// and it goes away by itself when Couchfin exits (Kodi and other apps get the remote as it
-/// is). Reconnects if the helper (re)starts. `on_map` gets the saved mapping.
-pub async fn hold(on_map: impl Fn(Vec<Button>) + Send + 'static) {
+/// is). Reconnects if the helper (re)starts. `on_map` gets the saved mapping, `on_power` each
+/// press of a remote's power button.
+pub async fn hold(on_map: impl Fn(Vec<Button>) + Send + 'static, on_power: impl Fn() + Send + 'static) {
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
     loop {
         if let Ok(s) = tokio::net::UnixStream::connect(sock_path()).await {
@@ -339,8 +345,10 @@ pub async fn hold(on_map: impl Fn(Vec<Button>) + Send + 'static) {
                 HELPER_UP.store(true, std::sync::atomic::Ordering::Relaxed);
                 let mut lines = BufReader::new(r).lines();
                 while let Ok(Some(l)) = lines.next_line().await {
-                    if let Some(Msg::Map(m)) = parse(&l) {
-                        on_map(m);
+                    match parse(&l) {
+                        Some(Msg::Map(m)) => on_map(m),
+                        Some(Msg::Power) => on_power(),
+                        _ => {}
                     }
                 }
             }

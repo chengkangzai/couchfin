@@ -12,7 +12,18 @@ All notable changes are listed here. The format follows
   speakers in pairing mode, pair and connect, disconnect or forget them, all with the remote.
   Couchfin talks to BlueZ, so it works on any Linux distribution; PipeWire then sends the
   sound to the speaker by itself, and boxes with plain ALSA get `tv-audio-follow` and an ALSA
-  template with a limiter (contrib/raspberry-pi/bluetooth, [docs/bluetooth.md](docs/bluetooth.md))
+  template with a limiter (contrib/raspberry-pi/bluetooth, [docs/bluetooth.md](docs/bluetooth.md)).
+  Speakers are listed under My devices with a picture of what they are (speaker, headphones,
+  earbuds, soundbar, car), whether they play, and their battery; long lists scroll
+- **Sound output** in Settings → Sound: the 3.5 mm jack, the TV over HDMI, a Bluetooth speaker,
+  or Automatic (a Bluetooth speaker while one is connected). A connected speaker also offers
+  "Play the sound here". Shown on boxes with the `tv-audio-follow` helper, for every app on
+  the box
+- **Power menu** ([#2](https://github.com/chengkangzai/couchfin/issues/2)): the remote's power
+  button opens Restart, Turn off and Settings instead of cutting the power, and Settings →
+  About has the same menu. During a video, the video stops first and keeps its place. Needs the
+  `couchfin-remote` helper for the button; the commands are the `reboot` and `poweroff` hooks
+  (default `systemctl reboot` and `systemctl poweroff`)
 
 ## [0.7.0] - 2026-12-17
 

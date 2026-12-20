@@ -1,5 +1,5 @@
 [Unit]
-Description=Send TV sound to a connected Bluetooth speaker
+Description=Send TV sound to the chosen output (jack, HDMI or a Bluetooth speaker)
 After=bluetooth.service bluealsa.service
 Wants=bluetooth.service
 

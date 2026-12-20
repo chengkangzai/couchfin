@@ -1,43 +1,83 @@
 #!/bin/bash
-# Sends the TV's sound to a connected Bluetooth speaker, and back to the built-in output when
-# it disconnects. For boxes with plain ALSA and bluez-alsa (no PipeWire, which does this by
-# itself). Every few seconds it asks BlueZ which speaker is connected and, when that changes,
-# rewrites /etc/asound.conf from a template; apps pick it up when they next open the sound
-# device (each new video).
+# Decides where the TV's sound goes: the 3.5 mm jack, the TV over HDMI, or a Bluetooth
+# speaker. For boxes with plain ALSA and bluez-alsa (PipeWire does this by itself).
 #
-# Couchfin's Settings → Bluetooth pairs and connects; this decides where the sound goes, so
-# it also works for YouTube, Kodi or anything else on the box.
+# Every couple of seconds it lists the outputs that can play right now, reads which one
+# Couchfin's Settings → Sound → Sound output asked for, and when the answer changes rewrites
+# /etc/asound.conf from a template. Apps pick that up when they next open the sound device
+# (each new video), so it works for YouTube, Kodi and the rest too.
+#
+# $STATE (default /var/lib/tv-audio), shared with Couchfin:
+#   outputs  one "id<TAB>label" per line, what can play now (written here)
+#   current  the id in use (written here)
+#   choice   "auto", or an id from outputs (written by Couchfin; group audio may write)
+# "auto" means a connected Bluetooth speaker if there is one, else the 3.5 mm jack. A choice
+# that can't play now (a speaker that is off) falls back to auto until it can.
 set -u
 TEMPLATE=${TEMPLATE:-/etc/tv-audio/asound.conf.in}
 OUT=${OUT:-/etc/asound.conf}
-LOCAL_PCM=${LOCAL_PCM:-sysdefault:CARD=Headphones}
-EVERY=${EVERY:-3}
+STATE=${STATE:-/var/lib/tv-audio}
+LOCAL_CARD=${LOCAL_CARD:-Headphones}
+LOCAL_LABEL=${LOCAL_LABEL:-Speakers (3.5 mm jack)}
+EVERY=${EVERY:-2}
 
-# the address of the first connected device that plays sound (A2DP sink), or nothing
-speaker() {
+mkdir -p "$STATE"
+chgrp audio "$STATE" 2>/dev/null && chmod 2775 "$STATE"
+[ -f "$STATE/choice" ] || echo auto >"$STATE/choice"
+chgrp audio "$STATE/choice" 2>/dev/null && chmod 664 "$STATE/choice"
+
+outputs() {
+    [ -e "/proc/asound/$LOCAL_CARD" ] && printf 'jack\t%s\n' "$LOCAL_LABEL"
+    # an HDMI port with a screen that says it plays sound
+    for eld in /proc/asound/card*/eld#*; do
+        [ -e "$eld" ] || continue
+        name=$(sed -n 's/^monitor_name[[:space:]]*//p' "$eld")
+        sads=$(sed -n 's/^sad_count[[:space:]]*//p' "$eld")
+        [ -n "$name" ] && [ "${sads:-0}" -gt 0 ] || continue
+        card=$(cat "$(dirname "$eld")/id")
+        printf 'hdmi:%s\tTV over HDMI (%s)\n' "$card" "$name"
+    done
     bluetoothctl devices Connected 2>/dev/null | while read -r _ mac _; do
-        if bluetoothctl info "$mac" 2>/dev/null | grep -q "UUID: Audio Sink"; then
-            echo "$mac"
-            break
-        fi
+        info=$(bluetoothctl info "$mac" 2>/dev/null)
+        grep -q "UUID: Audio Sink" <<<"$info" || continue
+        printf 'bt:%s\t%s\n' "$mac" "$(sed -n 's/^[[:space:]]*Alias: //p' <<<"$info")"
     done
 }
 
-apply() {
-    local pcm=$LOCAL_PCM
-    [ -n "$1" ] && pcm="bluealsa:DEV=$1,PROFILE=a2dp"
-    sed "s|@OUTPUT@|$pcm|" "$TEMPLATE" >"$OUT.tmp" && mv "$OUT.tmp" "$OUT"
-    echo "sound goes to ${1:-the built-in output}"
+# the output to use, from what can play ($1) and what was asked for ($2)
+pick() {
+    local list=$1 want=$2
+    if [ "$want" != auto ] && grep -q "^$want"$'\t' <<<"$list"; then
+        echo "$want"
+        return
+    fi
+    local bt
+    bt=$(grep -m1 '^bt:' <<<"$list" | cut -f1)
+    if [ -n "$bt" ]; then echo "$bt"; else head -n1 <<<"$list" | cut -f1; fi
 }
 
-[ "${1:-}" = "--once" ] && { apply "$(speaker)"; exit; }
+pcm() {
+    case $1 in
+    bt:*) echo "bluealsa:DEV=${1#bt:},PROFILE=a2dp" ;;
+    hdmi:*) echo "hdmi:CARD=${1#hdmi:},DEV=0" ;;
+    *) echo "sysdefault:CARD=$LOCAL_CARD" ;;
+    esac
+}
 
-cur=$(speaker)
-apply "$cur"
-while sleep "$EVERY"; do
-    now=$(speaker)
+put() { printf '%s' "$2" >"$STATE/.$1" && mv "$STATE/.$1" "$STATE/$1"; }
+
+cur=""
+while :; do
+    list=$(outputs)
+    want=$(tr -cd 'a-zA-Z0-9:_-' <"$STATE/choice" 2>/dev/null)
+    now=$(pick "$list" "${want:-auto}")
     if [ "$now" != "$cur" ]; then
-        apply "$now"
+        sed "s|@OUTPUT@|$(pcm "$now")|" "$TEMPLATE" >"$OUT.tmp" && mv "$OUT.tmp" "$OUT"
+        echo "sound goes to ${now:-nothing}"
         cur=$now
     fi
+    [ "$list"$'\n' != "$(cat "$STATE/outputs" 2>/dev/null)"$'\n' ] && put outputs "$list"$'\n'
+    [ "$now" != "$(cat "$STATE/current" 2>/dev/null)" ] && put current "$now"
+    [ "${1:-}" = "--once" ] && exit
+    sleep "$EVERY"
 done

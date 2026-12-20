@@ -11,7 +11,8 @@
 //! service's group can open.
 //!
 //! Socket protocol: one JSON object per line.
-//!   {"cmd":"hold"}             apply the mapping until this connection closes (Couchfin does this)
+//!   {"cmd":"hold"}             apply the mapping until this connection closes (Couchfin does this);
+//!                              the remote's power button then comes as {"event":"power"}
 //!   {"cmd":"learn"}            send every button press as {"event":"key","device":..,"key":..}
 //!   {"cmd":"get"}              -> {"map":[..],"devices":[..]}
 //!   {"cmd":"set","map":[..]}   save a new mapping -> {"ok":true} or {"error":".."}
@@ -20,6 +21,11 @@
 //!   {"buttons":[{"device":"Air remote","from":"KEY_SELECT","to":"KEY_ENTER"}]}
 //!
 //! `couchfin-remote --reset` empties the mapping file (then restart the service).
+//!
+//! The power button: while Couchfin holds the connection, a remote's power button opens
+//! Couchfin's power menu instead of switching the box off at once. For that the helper asks
+//! systemd-logind not to act on power keys itself (a "handle-power-key" inhibitor), and lets
+//! go when Couchfin exits, so the button works as before in Kodi and other apps.
 
 #[cfg(not(target_os = "linux"))]
 fn main() {
@@ -66,6 +72,8 @@ mod linux {
     struct State {
         map: MapFile,
         holders: usize,
+        /// Couchfin's hold connections: where power button presses go
+        held_by: Vec<mpsc::UnboundedSender<String>>,
         learners: Vec<mpsc::UnboundedSender<String>>,
         devices: HashSet<PathBuf>,
         names: BTreeSet<String>,
@@ -225,6 +233,14 @@ mod linux {
                 let msg = json!({ "event": "key", "device": name, "key": format!("{key:?}") }).to_string();
                 st.lock().unwrap().learners.retain(|l| l.send(msg.clone()).is_ok());
             }
+            // the power button belongs to Couchfin's power menu while it runs: never passed on
+            if key == KeyCode::KEY_POWER && st.lock().unwrap().holders > 0 {
+                if value == 1 {
+                    let msg = json!({ "event": "power", "device": name }).to_string();
+                    st.lock().unwrap().held_by.retain(|l| l.send(msg.clone()).is_ok());
+                }
+                continue;
+            }
             if let Some(t) = &table {
                 let to = *t.get(&code).unwrap_or(&code);
                 match value {
@@ -269,7 +285,10 @@ mod linux {
             match cmd["cmd"].as_str() {
                 Some("hold") if !holding => {
                     holding = true;
-                    st.lock().unwrap().holders += 1;
+                    let mut s = st.lock().unwrap();
+                    s.holders += 1;
+                    s.held_by.push(tx.clone());
+                    drop(s);
                     bump();
                     let _ = tx.send(json!({ "ok": true }).to_string());
                 }
@@ -312,11 +331,51 @@ mod linux {
             }
         }
         if holding {
-            st.lock().unwrap().holders -= 1;
+            let mut s = st.lock().unwrap();
+            s.holders -= 1;
+            s.held_by.retain(|l| !l.same_channel(&tx));
+            drop(s);
             bump();
         }
         drop(tx);
         writer.abort();
+    }
+
+    /// While Couchfin runs, logind leaves power keys alone (they open Couchfin's power menu);
+    /// the inhibitor is dropped as soon as Couchfin goes, and the button powers off as before.
+    async fn power_key_inhibitor(st: Shared, mut changed: watch::Receiver<u64>) {
+        let mut fd: Option<zbus::zvariant::OwnedFd> = None;
+        loop {
+            let want = st.lock().unwrap().holders > 0;
+            if want && fd.is_none() {
+                match inhibit().await {
+                    Ok(f) => {
+                        eprintln!("couchfin-remote: the power button opens Couchfin's power menu");
+                        fd = Some(f);
+                    }
+                    Err(e) => eprintln!("couchfin-remote: can't take over the power button from logind: {e}"),
+                }
+            } else if !want && fd.take().is_some() {
+                eprintln!("couchfin-remote: the power button is the system's again");
+            }
+            if changed.changed().await.is_err() {
+                return;
+            }
+        }
+    }
+
+    async fn inhibit() -> zbus::Result<zbus::zvariant::OwnedFd> {
+        let c = zbus::Connection::system().await?;
+        let r = c
+            .call_method(
+                Some("org.freedesktop.login1"),
+                "/org/freedesktop/login1",
+                Some("org.freedesktop.login1.Manager"),
+                "Inhibit",
+                &("handle-power-key", "Couchfin", "The remote's power button opens Couchfin's power menu", "block"),
+            )
+            .await?;
+        r.body().deserialize::<zbus::zvariant::OwnedFd>()
     }
 
     fn arg(args: &[String], name: &str) -> Option<String> {
@@ -364,12 +423,14 @@ mod linux {
         let st: Shared = Arc::new(Mutex::new(State {
             map: load(&map_path),
             holders: 0,
+            held_by: vec![],
             learners: vec![],
             devices: HashSet::new(),
             names: BTreeSet::new(),
         }));
         let (notify, changed) = watch::channel(0u64);
         let notify = Arc::new(notify);
+        tokio::spawn(power_key_inhibitor(st.clone(), changed.clone()));
 
         if let Some(dir) = sock_path.parent() {
             let _ = std::fs::create_dir_all(dir);
@@ -441,6 +502,7 @@ mod linux {
             let mut s = State {
                 map: MapFile { buttons: vec![b("Air", "KEY_SELECT", "KEY_ENTER")], always: false },
                 holders: 0,
+                held_by: vec![],
                 learners: vec![],
                 devices: HashSet::new(),
                 names: BTreeSet::new(),

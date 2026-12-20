@@ -27,6 +27,8 @@ export struct RemoteRow {
 
 export struct SettingRow {
     heading: string,   // a section title drawn above this row ("" = none)
+    icon: string,      // SVG path commands (24 × 24) of a picture before the name ("" = none)
+    tone: string,      // "good": the value in green (a connected speaker)
     shift: int,        // section titles at or above this row: pushes it down
     label: string,
     value: string,
@@ -695,6 +697,8 @@ export component AppWindow inherits Window {
     in property <bool> chooser-open;
     in property <Card> chooser-card;
     in property <string> chooser-overview;
+    // an icon in place of the picture: "power" (the power menu)
+    in property <string> chooser-glyph;
     in property <[string]> chooser-options;
     in property <int> chooser-focus;
     property <length> chooser-opt-h: 46px * Theme.scale;
@@ -1202,15 +1206,20 @@ export component AppWindow inherits Window {
             }
         }
     }
+    // the rows scroll when they don't fit (a long list of speakers): the focused row stays in view
     if root.page == "settings": Rectangle {
         x: Theme.margin + 320px;
-        y: 80px;
+        y: 40px;
         width: parent.width - 2 * Theme.margin - 320px;
-        height: parent.height - 170px;
+        height: parent.height - 130px;
+        clip: true;
+        property <length> focus-y: root.settings.length == 0 ? 0px
+            : (root.settings-focus * 62px + root.settings[root.settings-focus].shift * 64px) * Theme.scale;
+        property <length> scroll: max(0px, self.focus-y + 54px * Theme.scale + 24px - self.height);
         for row[i] in root.settings: Rectangle {
             Hit { what: "setrow"; a: i; b: 0; }
             property <bool> hot: root.settings-pane >= 1 && i == root.settings-focus;
-            y: (i * 62px + row.shift * 64px) * Theme.scale;
+            y: 40px + (i * 62px + row.shift * 64px) * Theme.scale - parent.scroll;
             width: parent.width;
             height: 54px * Theme.scale;
             border-radius: 8px;
@@ -1223,8 +1232,18 @@ export component AppWindow inherits Window {
                 font-size: 16px * Theme.scale;
                 font-weight: 700;
             }
+            if row.icon != "": Path {
+                x: 18px;
+                y: (parent.height - self.height) / 2;
+                width: 26px * Theme.scale;
+                height: 26px * Theme.scale;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                fill: hot ? #ffffff : (row.tone == "good" ? #3fb950 : Theme.dim);
+                commands: row.icon;
+            }
             Text {
-                x: 20px;
+                x: row.icon != "" ? 30px + 26px * Theme.scale : 20px;
                 text: row.label;
                 color: hot ? #ffffff : (row.kind == "danger" ? #f85149 : Theme.text);
                 font-size: 19px * Theme.scale;
@@ -1254,7 +1273,7 @@ export component AppWindow inherits Window {
                 width: 420px;
                 horizontal-alignment: right;
                 text: row.kind == "choice" ? row.value + "   ›" : row.value;
-                color: hot ? #ffffff : Theme.dim;
+                color: hot ? #ffffff : (row.tone == "good" ? #3fb950 : Theme.dim);
                 font-size: 19px * Theme.scale;
                 font-weight: hot ? 700 : 400;
                 vertical-alignment: center;
@@ -1920,6 +1939,16 @@ export component AppWindow inherits Window {
                     height: parent.height;
                     source: root.chooser-card.img;
                     image-fit: cover;
+                }
+                if root.chooser-glyph == "power": Path {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: 96px;
+                    height: 96px;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    fill: Theme.accent;
+                    commands: "M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z";
                 }
             }
             Text {

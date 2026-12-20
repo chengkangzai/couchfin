@@ -137,6 +137,10 @@ while Couchfin is open, so Kodi or a browser get your remote as before. To undo 
 Settings → Remote → Forget learned buttons, or over SSH
 `sudo couchfin-remote --reset && sudo systemctl restart couchfin-remote`.
 
+The helper also gives the remote's **power button** to Couchfin: it opens a menu with
+Restart, Turn off and Settings (also under Settings → About), instead of switching the box
+off at once. When Couchfin isn't running, the button does what it always did.
+
 <details>
 <summary>Installing the helper by hand (from source or the .tar.gz)</summary>
 

@@ -8,6 +8,23 @@
 3. Choose it, then **Pair and connect**. Next time it reconnects by itself when it's switched
    on; choose it again to **Disconnect** or **Forget** it.
 
+Your speakers are listed under **My devices**, each with a picture of what it is (speaker,
+headphones, earbuds, soundbar or car), whether it's connected, and its battery when it
+reports one. **Add a device** holds **Find speakers** and whatever it found.
+
+## Choosing where the sound goes
+
+**Settings → Sound → Sound output** picks the output: this box's own speakers (the 3.5 mm
+jack), the TV over HDMI, or a connected Bluetooth speaker. **Automatic** (the default) uses a
+Bluetooth speaker while one is connected and the built-in output otherwise. A connected
+speaker that isn't playing also offers **Play the sound here** in Settings → Bluetooth.
+
+The choice applies to every app on the box (Couchfin, YouTube, Kodi) from the next video
+on. If the chosen speaker is off, sound goes to the built-in output until it's back.
+
+This row only appears on boxes with the `tv-audio-follow` helper below; with PipeWire, use
+the desktop's own sound settings.
+
 Only things that play sound are listed (no phones or keyboards), and Couchfin only accepts a
 pairing it started itself, so nobody nearby can pair with the TV on their own.
 
@@ -42,14 +59,28 @@ sudo cp contrib/raspberry-pi/bluetooth/tv-audio-follow.service /etc/systemd/syst
 sudo systemctl enable --now tv-audio-follow
 ```
 
-`tv-audio-follow` checks every few seconds which speaker is connected and writes
-`/etc/asound.conf` from `/etc/tv-audio/asound.conf.in` (edit the template, not the result):
-sound goes to the speaker while it's connected, and to the built-in output otherwise. Apps
-pick the change up when they next open the sound device, which is the next video.
+`tv-audio-follow` checks every two seconds what can play (the jack, an HDMI screen that
+takes sound, connected Bluetooth speakers) and which one Settings asked for, and writes
+`/etc/asound.conf` from `/etc/tv-audio/asound.conf.in` (edit the template, not the result).
+Apps pick the change up when they next open the sound device, which is the next video.
+
+It shares three small files with Couchfin in `/var/lib/tv-audio` (group `audio`, so the
+TV user must be in that group):
+
+| File | Written by | Holds |
+|---|---|---|
+| `outputs` | the helper | what can play now, one `id<TAB>name` per line |
+| `current` | the helper | the id sound goes to now |
+| `choice` | Couchfin | `auto`, or an id from `outputs` |
+
+Ids are `jack`, `hdmi:<card>` and `bt:<address>`. Another distribution can offer the same
+setting by keeping these files up to date its own way (`COUCHFIN_AUDIO_DIR` points Couchfin
+at another folder).
 
 The template also has a limiter: the volume keys can go 6 dB past full scale, and loud
-peaks are squashed instead of crackling. `LOCAL_PCM` in the service's environment sets the
-built-in output (default `sysdefault:CARD=Headphones`, the Raspberry Pi's 3.5 mm jack).
+peaks are squashed instead of crackling. `LOCAL_CARD` in the service's environment names the
+built-in output's ALSA card (default `Headphones`, the Raspberry Pi's 3.5 mm jack), and
+`LOCAL_LABEL` what Settings calls it.
 
 ## Good to know
 

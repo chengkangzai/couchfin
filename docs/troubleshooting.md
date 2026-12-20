@@ -122,6 +122,16 @@ the `couchfin-remote` helper (installed by the `.deb`).
 buttons**, or over SSH:
 `sudo couchfin-remote --reset && sudo systemctl restart couchfin-remote`.
 
+**Restart or Turn off says "Interactive authentication required".** The user Couchfin runs
+as may not restart the box. Either allow it with a polkit rule (for a TV box, see
+[contrib/raspberry-pi/couchfin-power.rules](../contrib/raspberry-pi/couchfin-power.rules)),
+or set the `reboot` and `poweroff` hooks to commands that are allowed
+([configuration](configuration.md)).
+
+**The power button still switches the box off at once.** The `couchfin-remote` helper must
+be running (it asks systemd-logind to leave the button to Couchfin while Couchfin runs):
+`journalctl -u couchfin-remote` says "the power button opens Couchfin's power menu".
+
 **Back does nothing.** Some remotes send a Back key that the UI toolkit drops. Set the
 remote up (above), or on a sway TV box use
 [`remote-back.xkb`](../contrib/raspberry-pi/remote-back.xkb), which turns Back into Escape.

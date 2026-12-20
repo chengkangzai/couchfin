@@ -10,6 +10,7 @@
 //! button Couchfin can't see can still be learned, and the summary is driven with the buttons
 //! just learned.
 
+use crate::i18n::{tr, trf};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -25,29 +26,39 @@ pub struct Step {
 }
 
 pub const STEPS: &[Step] = &[
-    Step { id: "up", label: "Up", glyph: "▲", target: "KEY_UP", accept: &["KEY_UP"] },
-    Step { id: "down", label: "Down", glyph: "▼", target: "KEY_DOWN", accept: &["KEY_DOWN"] },
-    Step { id: "left", label: "Left", glyph: "◀", target: "KEY_LEFT", accept: &["KEY_LEFT"] },
-    Step { id: "right", label: "Right", glyph: "▶", target: "KEY_RIGHT", accept: &["KEY_RIGHT"] },
-    Step { id: "ok", label: "OK", glyph: "OK", target: "KEY_ENTER", accept: &["KEY_ENTER", "KEY_KPENTER"] },
-    Step { id: "back", label: "Back", glyph: "↩", target: "KEY_ESC", accept: &["KEY_ESC", "KEY_BACKSPACE"] },
-    Step { id: "home", label: "Home", glyph: "⌂", target: "KEY_HOME", accept: &["KEY_HOME"] },
+    Step { id: "up", label: n_!("Up"), glyph: "▲", target: "KEY_UP", accept: &["KEY_UP"] },
+    Step { id: "down", label: n_!("Down"), glyph: "▼", target: "KEY_DOWN", accept: &["KEY_DOWN"] },
+    Step { id: "left", label: n_!("Left"), glyph: "◀", target: "KEY_LEFT", accept: &["KEY_LEFT"] },
+    Step { id: "right", label: n_!("Right"), glyph: "▶", target: "KEY_RIGHT", accept: &["KEY_RIGHT"] },
+    Step { id: "ok", label: n_!("OK"), glyph: "OK", target: "KEY_ENTER", accept: &["KEY_ENTER", "KEY_KPENTER"] },
+    Step { id: "back", label: n_!("Back"), glyph: "↩", target: "KEY_ESC", accept: &["KEY_ESC", "KEY_BACKSPACE"] },
+    Step { id: "home", label: n_!("Home"), glyph: "⌂", target: "KEY_HOME", accept: &["KEY_HOME"] },
     // the "Menu" key apps see is xkb's Menu, which is evdev's KEY_COMPOSE (KEY_MENU isn't)
-    Step { id: "menu", label: "Menu", glyph: "≡", target: "KEY_COMPOSE", accept: &["KEY_COMPOSE"] },
+    Step { id: "menu", label: n_!("Menu"), glyph: "≡", target: "KEY_COMPOSE", accept: &["KEY_COMPOSE"] },
     Step {
         id: "playpause",
-        label: "Play / pause",
+        label: n_!("Play / pause"),
         glyph: "▶‖",
         target: "KEY_PLAYPAUSE",
         accept: &["KEY_PLAYPAUSE", "KEY_PLAY"],
     },
-    Step { id: "stop", label: "Stop", glyph: "■", target: "KEY_STOPCD", accept: &["KEY_STOPCD"] },
-    Step { id: "rewind", label: "Rewind", glyph: "◀◀", target: "KEY_REWIND", accept: &["KEY_REWIND"] },
+    Step { id: "stop", label: n_!("Stop"), glyph: "■", target: "KEY_STOPCD", accept: &["KEY_STOPCD"] },
+    Step { id: "rewind", label: n_!("Rewind"), glyph: "◀◀", target: "KEY_REWIND", accept: &["KEY_REWIND"] },
     Step {
-        id: "ffwd", label: "Fast forward", glyph: "▶▶", target: "KEY_FASTFORWARD", accept: &["KEY_FASTFORWARD"]
+        id: "ffwd",
+        label: n_!("Fast forward"),
+        glyph: "▶▶",
+        target: "KEY_FASTFORWARD",
+        accept: &["KEY_FASTFORWARD"],
     },
-    Step { id: "volup", label: "Volume up", glyph: "+", target: "KEY_VOLUMEUP", accept: &["KEY_VOLUMEUP"] },
-    Step { id: "voldown", label: "Volume down", glyph: "−", target: "KEY_VOLUMEDOWN", accept: &["KEY_VOLUMEDOWN"] },
+    Step { id: "volup", label: n_!("Volume up"), glyph: "+", target: "KEY_VOLUMEUP", accept: &["KEY_VOLUMEUP"] },
+    Step {
+        id: "voldown",
+        label: n_!("Volume down"),
+        glyph: "−",
+        target: "KEY_VOLUMEDOWN",
+        accept: &["KEY_VOLUMEDOWN"],
+    },
 ];
 
 /// The arrows and OK: every remote has them, so they can't be skipped. Once OK is known,
@@ -213,10 +224,10 @@ impl Wizard {
                 }
                 match self.step_of(&raw) {
                     Some(OK) if self.can_skip() => {
-                        self.msg = format!("Skipped {}", STEPS[self.i].label);
+                        self.msg = trf("Skipped {button}", &[("button", tr(STEPS[self.i].label))]);
                         self.advance();
                     }
-                    Some(j) => self.msg = format!("That button is already {}", STEPS[j].label),
+                    Some(j) => self.msg = trf("That button is already {button}", &[("button", tr(STEPS[j].label))]),
                     None => {
                         self.msg.clear();
                         self.got[self.i] = Some(raw);
@@ -269,9 +280,9 @@ impl Wizard {
             .zip(&self.got)
             .map(|(s, g)| {
                 let v = match g {
-                    None => "Skipped".to_string(),
-                    Some(r) if s.accept.contains(&r.key.as_str()) => "Works as it is".to_string(),
-                    Some(r) => format!("Learned ({})", pretty_key(&r.key)),
+                    None => tr("Skipped").to_string(),
+                    Some(r) if s.accept.contains(&r.key.as_str()) => tr("Works as it is").to_string(),
+                    Some(r) => trf("Learned ({key})", &[("key", &pretty_key(&r.key))]),
                 };
                 (s, v)
             })

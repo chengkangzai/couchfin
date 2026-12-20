@@ -597,7 +597,7 @@ export component AppWindow inherits Window {
     // login
     in property <string> login-code;
     in property <string> server;
-    in property <string> loading-text: "Loading…";
+    in property <string> loading-text: @tr("Loading…");
 
     // home
     in property <[Shelf]> shelves;
@@ -618,7 +618,7 @@ export component AppWindow inherits Window {
     in property <string> grid-sort;          // "A–Z", "Newly added"…; "" = no Sort button
     in property <[string]> grid-letters;     // A–Z rail
     in property <int> grid-letter;           // rail letter of the focused item
-    in property <string> search-title: "Search";
+    in property <string> search-title: @tr("Search");
     in property <int> grid-menu: -1;         // open dropdown: 1 Filter, 2 Sort, 3 View
     in property <[string]> grid-menu-items;
     in property <int> grid-menu-sel;         // highlighted option
@@ -851,7 +851,7 @@ export component AppWindow inherits Window {
     Text {
         x: Theme.margin;
         y: 18px;
-        text: root.page == "home" ? "Couchfin" : root.page == "grid" ? root.grid-title : root.page == "series" ? root.series-title : root.page == "search" ? root.search-title : root.page == "settings" ? "Settings" : root.page == "detail" ? "" : "Couchfin";
+        text: root.page == "home" ? "Couchfin" : root.page == "grid" ? root.grid-title : root.page == "series" ? root.series-title : root.page == "search" ? root.search-title : root.page == "settings" ? @tr("Settings") : root.page == "detail" ? "" : "Couchfin";
         color: Theme.text;
         font-size: 24px * Theme.scale;
         font-weight: 700;
@@ -888,7 +888,7 @@ export component AppWindow inherits Window {
             }
         }
         Text {
-            text: "Sign in with Quick Connect";
+            text: @tr("Sign in with Quick Connect");
             color: Theme.text;
             font-size: 32px * Theme.scale;
             horizontal-alignment: center;
@@ -902,7 +902,7 @@ export component AppWindow inherits Window {
             horizontal-alignment: center;
         }
         Text {
-            text: "On your phone or browser: Jellyfin → Profile → Quick Connect, enter this code.\n" + root.server;
+            text: @tr("On your phone or browser: Jellyfin → Profile → Quick Connect, enter this code.") + "\n" + root.server;
             color: Theme.dim;
             font-size: 18px * Theme.scale;
             horizontal-alignment: center;
@@ -917,7 +917,7 @@ export component AppWindow inherits Window {
             alignment: center;
             spacing: 16px;
             padding-top: 18px;
-            for b[i] in root.login-can-change-server ? ["Sign in with a password", "Change server"] : ["Sign in with a password"]: Rectangle {
+            for b[i] in root.login-can-change-server ? [@tr("Sign in with a password"), @tr("Change server")] : [@tr("Sign in with a password")]: Rectangle {
                 Hit { what: "login"; a: i; b: 0; }
                 width: t.preferred-width + 48px;
                 height: 52px * Theme.scale;
@@ -949,18 +949,18 @@ export component AppWindow inherits Window {
                 padding: 28px;
                 spacing: 12px;
                 Text {
-                    text: root.signin-server-only ? "Your Jellyfin server" : "Sign in";
+                    text: root.signin-server-only ? @tr("Your Jellyfin server") : @tr("Sign in");
                     color: Theme.text;
                     font-size: 30px * Theme.scale;
                     font-weight: 800;
                 }
                 if root.login-note != "" && root.signin-server-only: Text {
-                    text: root.login-note + " Type its address, for example 192.168.1.20 or jellyfin.example.com.";
+                    text: root.login-note + " " + @tr("Type its address, for example 192.168.1.20 or jellyfin.example.com.");
                     color: Theme.dim;
                     font-size: 16px * Theme.scale;
                     wrap: word-wrap;
                 }
-                for label[i] in ["Server", "User name", "Password"]: Rectangle {
+                for label[i] in [@tr("Server"), @tr("User name"), @tr("Password")]: Rectangle {
                     Hit { what: "signinfield"; a: i; b: 0; }
                     visible: !root.signin-server-only || i == 0;
                     height: self.visible ? 58px * Theme.scale : 0;
@@ -1034,15 +1034,15 @@ export component AppWindow inherits Window {
                         Hit { what: "signinbtn"; }
                         background: root.signin-focus == 3 ? Theme.accent : Theme.tile;
                         Text {
-                            text: root.signin-busy ? "Checking…" : root.signin-server-only ? "Connect" : "Sign in";
+                            text: root.signin-busy ? @tr("Checking…") : root.signin-server-only ? @tr("Connect") : @tr("Sign in");
                             color: root.signin-focus == 3 ? #0d1117 : Theme.text;
                             font-size: 18px * Theme.scale;
                             font-weight: 700;
                         }
                     }
                     Text {
-                        text: root.signin-kb >= 0 ? "◀ ▶ ▲ ▼ choose a key · OK types it · Back hides the keyboard"
-                            : "▲ ▼ choose · OK on a field opens the keyboard · or just type · Back to cancel";
+                        text: root.signin-kb >= 0 ? @tr("◀ ▶ ▲ ▼ choose a key · OK types it · Back hides the keyboard")
+                            : @tr("▲ ▼ choose · OK on a field opens the keyboard · or just type · Back to cancel");
                         color: Theme.dim;
                         font-size: 14px * Theme.scale;
                         vertical-alignment: center;
@@ -1102,7 +1102,7 @@ export component AppWindow inherits Window {
         Hit { what: "header"; a: 0; }
         background: root.header-focus == 0 ? Theme.accent : #ffffff14;
         Text {
-            text: "Search";
+            text: @tr("Search");
             color: root.header-focus == 0 ? #ffffff : Theme.dim;
             font-size: 17px * Theme.scale;
             font-weight: 600;
@@ -1119,7 +1119,7 @@ export component AppWindow inherits Window {
         Hit { what: "header"; a: 1; }
         background: root.header-focus == 1 ? Theme.accent : #ffffff14;
         Text {
-            text: "History";
+            text: @tr("History");
             color: root.header-focus == 1 ? #ffffff : Theme.dim;
             font-size: 17px * Theme.scale;
             font-weight: 600;
@@ -1137,7 +1137,7 @@ export component AppWindow inherits Window {
         Hit { what: "header"; a: 2; }
         background: root.header-focus == 2 ? Theme.accent : #ffffff14;
         Text {
-            text: "Settings";
+            text: @tr("Settings");
             color: root.header-focus == 2 ? #ffffff : Theme.dim;
             font-size: 17px * Theme.scale;
             font-weight: 600;
@@ -1251,7 +1251,7 @@ export component AppWindow inherits Window {
             }
             // On / Off switch
             if row.kind == "toggle": Rectangle {
-                property <bool> on: row.value == "On";
+                property <bool> on: row.value == @tr("On");
                 x: parent.width - self.width - 20px;
                 y: (parent.height - self.height) / 2;
                 width: 56px * Theme.scale;
@@ -1365,7 +1365,7 @@ export component AppWindow inherits Window {
         Text {
             x: 16px;
             width: parent.width - 32px;
-            text: root.search-query == "" ? "Type with the keys below" : root.search-query + "▏";
+            text: root.search-query == "" ? @tr("Type with the keys below") : root.search-query + "▏";
             color: root.search-query == "" ? Theme.dim : Theme.text;
             font-size: 22px * Theme.scale;
             vertical-alignment: center;
@@ -1386,7 +1386,7 @@ export component AppWindow inherits Window {
             border-radius: 8px;
             background: root.search-area == 0 && i == root.search-kb-focus ? Theme.accent : Theme.tile;
             Text {
-                text: k == "space" ? "Space" : k == "del" ? "⌫" : k == "clear" ? "Clear" : k;
+                text: k == "space" ? @tr("Space") : k == "del" ? "⌫" : k == "clear" ? @tr("Clear") : k;
                 color: Theme.text;
                 font-size: k == "space" || k == "clear" ? 14px * Theme.scale : 22px * Theme.scale;
                 font-weight: 600;
@@ -1532,7 +1532,7 @@ export component AppWindow inherits Window {
             background: root.grid-zone == "bar" && root.grid-chip == 0 ? Theme.accent : #161b22d0;
             search-t := Text {
                 horizontal-alignment: center;
-                text: "Search";
+                text: @tr("Search");
                 color: root.grid-zone == "bar" && root.grid-chip == 0 ? white : #c9d1d9;
                 font-size: 15px * Theme.scale;
                 font-weight: 600;
@@ -1549,7 +1549,7 @@ export component AppWindow inherits Window {
             background: root.grid-zone == "bar" && root.grid-chip == 2 ? Theme.accent : #161b22d0;
             sort-t := Text {
                 horizontal-alignment: center;
-                text: "Sort: " + root.grid-sort + "  ▾";
+                text: @tr("Sort: {}", root.grid-sort) + "  ▾";
                 color: root.grid-zone == "bar" && root.grid-chip == 2 ? white : #c9d1d9;
                 font-size: 15px * Theme.scale;
                 font-weight: 600;
@@ -1565,7 +1565,7 @@ export component AppWindow inherits Window {
             background: root.grid-zone == "bar" && root.grid-chip == 3 ? Theme.accent : #161b22d0;
             view-t := Text {
                 horizontal-alignment: center;
-                text: "View: " + (root.grid-view == "grid" ? "Grid" : root.grid-view == "list" ? "List" : "Showcase") + "  ▾";
+                text: @tr("View: {}", root.grid-view == "grid" ? @tr("Grid") : root.grid-view == "list" ? @tr("List") : @tr("Showcase")) + "  ▾";
                 color: root.grid-zone == "bar" && root.grid-chip == 3 ? white : #c9d1d9;
                 font-size: 15px * Theme.scale;
                 font-weight: 600;
@@ -1580,10 +1580,10 @@ export component AppWindow inherits Window {
             height: chip-h;
             border-radius: chip-h / 2;
             // a filter that hides titles is shown in the accent colour, so it isn't forgotten
-            background: root.grid-zone == "bar" && root.grid-chip == 1 ? Theme.accent : root.grid-filter != "All" ? #1f6feb60 : #161b22d0;
+            background: root.grid-zone == "bar" && root.grid-chip == 1 ? Theme.accent : root.grid-filter != @tr("All") ? #1f6feb60 : #161b22d0;
             filter-t := Text {
                 horizontal-alignment: center;
-                text: (root.grid-filter == "All" ? "Filter" : root.grid-filter) + "  ▾";
+                text: (root.grid-filter == @tr("All") ? @tr("Filter") : root.grid-filter) + "  ▾";
                 color: root.grid-zone == "bar" && root.grid-chip == 1 ? white : #c9d1d9;
                 font-size: 15px * Theme.scale;
                 font-weight: 600;
@@ -1779,7 +1779,7 @@ export component AppWindow inherits Window {
             if root.detail-cast.length > 0: Text {
                 x: Theme.margin;
                 y: rows-y;
-                text: "Cast & crew";
+                text: @tr("Cast & crew");
                 color: Theme.text;
                 font-size: 22px * Theme.scale;
                 font-weight: 700;
@@ -1797,7 +1797,7 @@ export component AppWindow inherits Window {
             if root.detail-similar.length > 0: Text {
                 x: Theme.margin;
                 y: sim-y;
-                text: "More like this";
+                text: @tr("More like this");
                 color: Theme.text;
                 font-size: 22px * Theme.scale;
                 font-weight: 700;
@@ -1878,7 +1878,7 @@ export component AppWindow inherits Window {
             border-width: root.series-pane == 2 ? 3px : 0px;
             border-color: white;
             Text {
-                text: "Show options";
+                text: @tr("Show options");
                 color: root.series-pane == 2 ? white : Theme.dim;
                 font-size: 17px * Theme.scale;
                 font-weight: root.series-pane == 2 ? 700 : 500;
@@ -2078,7 +2078,7 @@ export component AppWindow inherits Window {
             y: parent.height * 0.22;
             width: parent.width;
             horizontal-alignment: center;
-            text: "Who's watching?";
+            text: @tr("Who's watching?");
             color: Theme.text;
             font-size: 40px * Theme.scale;
             font-weight: 700;
@@ -2123,7 +2123,7 @@ export component AppWindow inherits Window {
             y: parent.height - 110px;
             width: parent.width;
             horizontal-alignment: center;
-            text: "◀ ▶ choose · OK switch · Back cancel";
+            text: @tr("◀ ▶ choose · OK switch · Back cancel");
             color: Theme.dim;
             font-size: 16px * Theme.scale;
         }
@@ -2177,7 +2177,7 @@ export component AppWindow inherits Window {
                 y: 262px * Theme.scale;
                 width: parent.width;
                 horizontal-alignment: center;
-                text: "▲ ▼ digit · OK next · ◀ delete · or type with number keys";
+                text: @tr("▲ ▼ digit · OK next · ◀ delete · or type with number keys");
                 color: Theme.dim;
                 font-size: 15px * Theme.scale;
             }
@@ -2232,22 +2232,22 @@ export component AppWindow inherits Window {
                     { g: "◀", c: "", x: 58, y: 175, s: 52 },
                     { g: "▶", c: "", x: 202, y: 175, s: 52 },
                     { g: "OK", c: "", x: 130, y: 175, s: 80 },
-                    { g: "↩", c: "Back", x: 55, y: 325, s: 50 },
-                    { g: "⌂", c: "Home", x: 130, y: 325, s: 50 },
-                    { g: "≡", c: "Menu", x: 205, y: 325, s: 50 },
-                    { g: "▶‖", c: "Play", x: 130, y: 415, s: 60 },
-                    { g: "■", c: "Stop", x: 130, y: 505, s: 50 },
-                    { g: "◀◀", c: "Rewind", x: 55, y: 415, s: 50 },
-                    { g: "▶▶", c: "Forward", x: 205, y: 415, s: 50 },
-                    { g: "+", c: "Vol +", x: 205, y: 505, s: 50 },
-                    { g: "−", c: "Vol −", x: 55, y: 505, s: 50 },
+                    { g: "↩", c: @tr("Back"), x: 55, y: 325, s: 50 },
+                    { g: "⌂", c: @tr("Home"), x: 130, y: 325, s: 50 },
+                    { g: "≡", c: @tr("Menu"), x: 205, y: 325, s: 50 },
+                    { g: "▶‖", c: @tr("Play"), x: 130, y: 415, s: 60 },
+                    { g: "■", c: @tr("Stop"), x: 130, y: 505, s: 50 },
+                    { g: "◀◀", c: @tr("Rewind"), x: 55, y: 415, s: 50 },
+                    { g: "▶▶", c: @tr("Forward"), x: 205, y: 415, s: 50 },
+                    { g: "+", c: @tr("Vol +"), x: 205, y: 505, s: 50 },
+                    { g: "−", c: @tr("Vol −"), x: 55, y: 505, s: 50 },
                 ]: RemoteKey {
                     size: k.s * body.u;
                     x: k.x * body.u - self.size / 2;
                     y: k.y * body.u - self.size / 2;
                     glyph: k.g;
                     caption: k.c;
-                    tag: i == 4 && root.remote-can-skip ? "SKIP" : "";
+                    tag: i == 4 && root.remote-can-skip ? @tr("SKIP") : "";
                     state: root.remote-states[i];
                 }
             }
@@ -2260,7 +2260,7 @@ export component AppWindow inherits Window {
                 Text {
                     x: 0;
                     y: 0;
-                    text: "Settings  ›  Remote";
+                    text: @tr("Settings  ›  Remote");
                     color: Theme.dim;
                     font-size: 16px * Theme.scale;
                 }
@@ -2277,10 +2277,10 @@ export component AppWindow inherits Window {
                         font-weight: 800;
                     }
                     for t[i] in [
-                        { g: "▲", l: "", a: true, txt: "The button to press lights up on the drawing." },
-                        { g: "", l: "", a: false, txt: "Press that button on your remote, once. Couchfin hears it and moves on." },
-                        { g: "OK", l: "OK", a: false, txt: "Your remote hasn't got that button? Press OK to skip it." },
-                        { g: "↩", l: "Back  × 2", a: false, txt: "Changed your mind? Press Back twice to leave. Nothing is changed." },
+                        { g: "▲", l: "", a: true, txt: @tr("The button to press lights up on the drawing.") },
+                        { g: "", l: "", a: false, txt: @tr("Press that button on your remote, once. Couchfin hears it and moves on.") },
+                        { g: "OK", l: "OK", a: false, txt: @tr("Your remote hasn't got that button? Press OK to skip it.") },
+                        { g: "↩", l: @tr("Back  × 2"), a: false, txt: @tr("Changed your mind? Press Back twice to leave. Nothing is changed.") },
                     ]: Rectangle {
                         x: 0;
                         y: 78 * panel.sc + i * 68 * panel.sc;
@@ -2322,7 +2322,7 @@ export component AppWindow inherits Window {
                             vertical-alignment: center;
                         }
                     }
-                    for o[i] in ["Start", "Not now"]: Rectangle {
+                    for o[i] in [@tr("Start"), @tr("Not now")]: Rectangle {
                         x: i * 190 * panel.sc;
                         y: parent.height - 120 * panel.sc;
                         width: 170 * panel.sc;
@@ -2340,7 +2340,7 @@ export component AppWindow inherits Window {
                         x: 0;
                         y: parent.height - 44 * panel.sc;
                         width: parent.width;
-                        text: "Only buttons that reach Couchfin as something else are changed, and only while Couchfin is open.";
+                        text: @tr("Only buttons that reach Couchfin as something else are changed, and only while Couchfin is open.");
                         color: Theme.dim;
                         font-size: 14px * Theme.scale;
                         wrap: word-wrap;
@@ -2381,7 +2381,7 @@ export component AppWindow inherits Window {
                         spacing: 20px;
                         alignment: start;
                         Text {
-                            text: "Press";
+                            text: @tr("Press");
                             color: Theme.text;
                             font-size: 46px * Theme.scale;
                             font-weight: 800;
@@ -2398,7 +2398,7 @@ export component AppWindow inherits Window {
                         x: 0;
                         y: 170 * panel.sc;
                         width: parent.width;
-                        text: "on your remote, once.";
+                        text: @tr("on your remote, once.");
                         color: Theme.dim;
                         font-size: 20px * Theme.scale;
                     }
@@ -2430,7 +2430,7 @@ export component AppWindow inherits Window {
                             x: 150 * panel.sc;
                             y: 16 * panel.sc;
                             height: 44 * panel.sc;
-                            text: "→  Skip: my remote hasn't got a " + root.remote-key-label + " button";
+                            text: "→  " + @tr("Skip: my remote hasn't got a {} button", root.remote-key-label);
                             color: #e3b341;
                             font-size: 18px * Theme.scale;
                             vertical-alignment: center;
@@ -2439,7 +2439,7 @@ export component AppWindow inherits Window {
                             x: 18 * panel.sc;
                             y: 16 * panel.sc;
                             height: 44 * panel.sc;
-                            text: "The arrows and OK are needed: every remote has them.";
+                            text: @tr("The arrows and OK are needed: every remote has them.");
                             color: Theme.dim;
                             font-size: 17px * Theme.scale;
                             vertical-alignment: center;
@@ -2448,14 +2448,14 @@ export component AppWindow inherits Window {
                             x: 18 * panel.sc;
                             y: 72 * panel.sc;
                             glyph: "↩";
-                            label: "Back  × 2";
+                            label: @tr("Back  × 2");
                             font: 17px * Theme.scale;
                         }
                         Text {
                             x: 190 * panel.sc;
                             y: 72 * panel.sc;
                             height: 44 * panel.sc;
-                            text: "→  Leave, nothing is changed";
+                            text: "→  " + @tr("Leave, nothing is changed");
                             color: Theme.text;
                             font-size: 18px * Theme.scale;
                             vertical-alignment: center;
@@ -2491,7 +2491,7 @@ export component AppWindow inherits Window {
                             width: parent.width - self.x;
                             text: r.value;
                             overflow: elide;
-                            color: r.value == "Skipped" ? #6e7681 : r.value == "Works as it is" ? Theme.dim : #3fb950;
+                            color: r.value == @tr("Skipped") ? #6e7681 : r.value == @tr("Works as it is") ? Theme.dim : #3fb950;
                             font-size: 15px * Theme.scale;
                             vertical-alignment: center;
                         }
@@ -2502,14 +2502,14 @@ export component AppWindow inherits Window {
                         height: 36 * panel.sc;
                         spacing: 10px;
                         alignment: start;
-                        if root.remote-saving: Text { text: "Saving…"; color: Theme.dim; font-size: 16px * Theme.scale; vertical-alignment: center; }
+                        if root.remote-saving: Text { text: @tr("Saving…"); color: Theme.dim; font-size: 16px * Theme.scale; vertical-alignment: center; }
                         if !root.remote-saving: KeyCap { glyph: "◀"; font: 13px * Theme.scale; }
                         if !root.remote-saving: KeyCap { glyph: "▶"; font: 13px * Theme.scale; }
-                        if !root.remote-saving: Text { text: "choose   "; color: Theme.dim; font-size: 16px * Theme.scale; vertical-alignment: center; }
+                        if !root.remote-saving: Text { text: @tr("choose") + "   "; color: Theme.dim; font-size: 16px * Theme.scale; vertical-alignment: center; }
                         if !root.remote-saving: KeyCap { glyph: "OK"; font: 13px * Theme.scale; }
-                        if !root.remote-saving: Text { text: "confirm — with the buttons you just taught"; color: Theme.dim; font-size: 16px * Theme.scale; vertical-alignment: center; }
+                        if !root.remote-saving: Text { text: @tr("confirm — with the buttons you just taught"); color: Theme.dim; font-size: 16px * Theme.scale; vertical-alignment: center; }
                     }
-                    for o[i] in ["Save", "Start over", "Cancel"]: Rectangle {
+                    for o[i] in [@tr("Save"), @tr("Start over"), @tr("Cancel")]: Rectangle {
                         x: i * 190 * panel.sc;
                         y: parent.height - 62 * panel.sc;
                         width: 170 * panel.sc;

@@ -63,6 +63,24 @@ the app:
 | `src/player.rs` | mpv process and JSON IPC, subtitle/audio track choice |
 | `ui/app.slint` | The UI. It is laid out for 1280×720 and scaled to the screen |
 | `assets/mpv-input.conf` | Remote buttons during playback |
+| `lang/` | Interface translations (gettext `.po`), see below |
+
+### Translations
+
+The interface's sentences are in `lang/<locale>/LC_MESSAGES/couchfin.po`, one file per
+language (`zh_CN`, `zh_TW`, `ms`, `ja`). The same file serves the Slint interface (`@tr()`), the
+Rust code (`tr()` / `trf()` in `src/i18n.rs`) and the player's control bar (`T()` in
+`assets/couchfin.lua`).
+
+- **Fix or finish a translation:** edit its `msgstr` lines in any text editor or Poedit. Keep
+  `{name}` and `{}` placeholders, symbols such as ▲ ▼ ◀ ▶ and the key name `OK` as they are;
+  a TV is read from across the room, so keep sentences about as short as the English.
+- **Add a language:** copy `lang/couchfin.pot` to `lang/<locale>/LC_MESSAGES/couchfin.po`, add
+  it to `CATALOGS` and `LANGUAGES` in `src/i18n.rs`, and translate.
+- **Changed or added an English sentence in the code?** Run `python3 contrib/i18n-extract.py`:
+  it updates every `.po` file (keeping existing translations) and CI checks that it was run.
+  English kept in a table and translated later is marked `n_!("…")` in Rust and `N_("…")` in
+  Lua so the script finds it.
 
 ### Guidelines
 

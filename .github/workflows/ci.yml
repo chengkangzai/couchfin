@@ -20,6 +20,8 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --check
+      - name: Translation files list every interface sentence
+        run: python3 contrib/i18n-extract.py --check
       - run: cargo clippy --all-targets -- -D warnings
 
   test:

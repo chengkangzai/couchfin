@@ -1,6 +1,7 @@
 //! Minimal async Jellyfin client: server discovery, login (Quick Connect or password),
 //! browsing, playback info and progress reporting.
 
+use crate::i18n::{tr, trf};
 use anyhow::{Context, Result, anyhow};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -111,6 +112,9 @@ pub struct Config {
     pub sub_scale: f32,
     #[serde(default = "hundred", rename = "subPos")]
     pub sub_pos: i32,
+    /// Interface language: "" = the system's (LANG), else one of `i18n::LANGUAGES` ("zh-Hant").
+    #[serde(default, rename = "uiLanguage", skip_serializing_if = "String::is_empty")]
+    pub ui_language: String,
     /// Audio delay (ms, + = sound later) per sound output, see `output::delay_key`.
     #[serde(default, rename = "audioDelays", skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub audio_delays: std::collections::BTreeMap<String, i32>,
@@ -519,7 +523,8 @@ pub fn versions(item: &Value) -> Vec<Version> {
             let size = i(ms, "Size").map_or(String::new(), |b| format!("{:.1} GB", b as f64 / 1e9));
             // Jellyfin names versions after the file: "Dune (2021)", "[1080p]"
             let name = s(ms, "Name").trim().trim_start_matches('[').trim_end_matches(']').trim().to_string();
-            let name = if name.is_empty() { format!("Version {}", n + 1) } else { name };
+            let name =
+                if name.is_empty() { trf("Version {number}", &[("number", &(n + 1).to_string())]) } else { name };
             let lower = name.to_lowercase();
             let detail = [res, s(&video, "Codec").to_uppercase(), range, size]
                 .into_iter()
@@ -604,16 +609,16 @@ pub fn remote_subs(list: &Value) -> Vec<RemoteSub> {
                 detail.push(format);
             }
             if hash_match {
-                detail.push("Matches this file".into());
+                detail.push(tr("Matches this file").into());
             }
             if flag("HearingImpaired") {
-                detail.push("For the hard of hearing".into());
+                detail.push(tr("For the hard of hearing").into());
             }
             if flag("MachineTranslated") || flag("AiTranslated") {
-                detail.push("Machine translated".into());
+                detail.push(tr("Machine translated").into());
             }
             if downloads > 0 {
-                detail.push(format!("{} downloads", thousands(downloads)));
+                detail.push(trf("{count} downloads", &[("count", &thousands(downloads))]));
             }
             let provider = s(r, "ProviderName");
             if !provider.is_empty() {

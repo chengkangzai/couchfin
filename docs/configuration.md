@@ -21,6 +21,9 @@ what Settings doesn't offer, such as a word of a track's title or a file-name ta
   // subtitles, audio, cycle-subtitles, cycle-audio, play-pause, seek-back, seek-forward,
   // volume-up, volume-down, chapter-next, chapter-prev, none.
   "playerKeys": { "up": "subtitles", "down": "audio", "left": "seek-back", "right": "seek-forward", "ok": "controls" },
+  // Interface language: "" (Automatic: the system's LANG), "en", "zh-Hans", "zh-Hant", "ms"
+  // or "ja". Settings → Language → Interface language.
+  "uiLanguage": "",
   // Interface sounds (also in Settings → Sound)
   "sounds": true,
   "soundVolume": 0.3,

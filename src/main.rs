@@ -6,11 +6,14 @@
 
 #![allow(clippy::needless_range_loop)] // windowed models index parallel collections by position
 
+#[macro_use]
+mod i18n;
 mod api;
 mod bluetooth;
 mod cast;
 mod collate;
 mod display;
+use i18n::{tr, trf};
 mod imgcache;
 mod output;
 mod player;
@@ -46,10 +49,15 @@ fn set_scale(s: f32) {
 }
 /// Sizes chosen in Settings: (label, factor).
 /// Settings → Display → Screensaver: (label, minutes; 0 = off).
-const SAVER_MINS: [(&str, u32); 5] =
-    [("Off", 0), ("After 5 minutes", 5), ("After 10 minutes", 10), ("After 20 minutes", 20), ("After 30 minutes", 30)];
+const SAVER_MINS: [(&str, u32); 5] = [
+    (n_!("Off"), 0),
+    (n_!("After 5 minutes"), 5),
+    (n_!("After 10 minutes"), 10),
+    (n_!("After 20 minutes"), 20),
+    (n_!("After 30 minutes"), 30),
+];
 /// Settings → Display → Screensaver style: (config value, label).
-const SAVER_STYLES: [(&str, &str); 2] = [("backdrops", "Backdrops"), ("clock", "Night clock")];
+const SAVER_STYLES: [(&str, &str); 2] = [("backdrops", n_!("Backdrops")), ("clock", n_!("Night clock"))];
 
 /// Where the night clock sits at its `step`-th move, as a fraction of the room left around it
 /// (0 = against the left/top edge, 1 = against the right/bottom): never right at an edge (TVs
@@ -89,14 +97,14 @@ const CAT_ACCOUNT: usize = 6;
 /// Hindi and Arabic are named in English: TV boxes often have no fonts for them.
 const LANGS: [(&str, &str); 18] = [
     ("en", "English"),
-    ("zh", "中文 (any)"),
+    ("zh", n_!("中文 (any)")),
     ("zh-Hans", "简体中文"),
     ("zh-Hant", "繁體中文"),
     ("ja", "日本語"),
     ("ko", "한국어"),
     ("ms", "Bahasa Melayu"),
     ("id", "Bahasa Indonesia"),
-    ("th", "Thai"),
+    ("th", n_!("Thai")),
     ("vi", "Tiếng Việt"),
     ("fr", "Français"),
     ("de", "Deutsch"),
@@ -104,18 +112,18 @@ const LANGS: [(&str, &str); 18] = [
     ("it", "Italiano"),
     ("pt", "Português"),
     ("ru", "Русский"),
-    ("ar", "Arabic"),
-    ("hi", "Hindi"),
+    ("ar", n_!("Arabic")),
+    ("hi", n_!("Hindi")),
 ];
 
 /// A preference token's name: one of LANGS, else the token as written in config.json.
 fn lang_label(token: &str) -> String {
-    LANGS.iter().find(|l| l.0.eq_ignore_ascii_case(token)).map_or_else(|| token.to_string(), |l| l.1.to_string())
+    LANGS.iter().find(|l| l.0.eq_ignore_ascii_case(token)).map_or_else(|| token.to_string(), |l| tr(l.1).to_string())
 }
-const CONVERSIONS: [(&str, &str); 3] = [("auto", "Automatic"), ("always", "Always"), ("never", "Never")];
-const SIZES: [(&str, f32); 3] = [("Standard", 1.0), ("Large", 1.2), ("Extra large", 1.4)];
+const CONVERSIONS: [(&str, &str); 3] = [("auto", n_!("Automatic")), ("always", n_!("Always")), ("never", n_!("Never"))];
+const SIZES: [(&str, f32); 3] = [(n_!("Standard"), 1.0), (n_!("Large"), 1.2), (n_!("Extra large"), 1.4)];
 /// Interface sound volumes: (label, level).
-const VOLUMES: [(&str, f32); 3] = [("Quiet", 0.15), ("Medium", 0.3), ("Loud", 0.6)];
+const VOLUMES: [(&str, f32); 3] = [(n_!("Quiet"), 0.15), (n_!("Medium"), 0.3), (n_!("Loud"), 0.6)];
 
 fn wide_w() -> f32 {
     288.0 * sc()
@@ -191,10 +199,10 @@ impl Sort {
 
     fn label(self) -> &'static str {
         match self {
-            Sort::Name => "A–Z",
-            Sort::Added => "Newly added",
-            Sort::Year => "Year",
-            Sort::Rating => "Rating",
+            Sort::Name => tr("A–Z"),
+            Sort::Added => tr("Newly added"),
+            Sort::Year => tr("Year"),
+            Sort::Rating => tr("Rating"),
         }
     }
 
@@ -241,13 +249,13 @@ fn build_rows(items: &[Item], sort: Sort, history: bool) -> Vec<ShowRow> {
     let row = |title: &str, idx: Vec<usize>| ShowRow { title: title.into(), idx, col: 0 };
     let all: Vec<usize> = (0..items.len()).collect();
     if history {
-        return vec![row("Recently watched", all)];
+        return vec![row(tr("Recently watched"), all)];
     }
     let mut rows = vec![];
     let going: Vec<usize> =
         all.iter().copied().filter(|&i| items[i].progress > 0.01 && items[i].progress < 0.99).collect();
     if !going.is_empty() {
-        rows.push(row("Continue watching", going));
+        rows.push(row(tr("Continue watching"), going));
     }
     let mut by = |title: &str, key: &dyn Fn(&Item) -> (bool, String)| {
         let mut v: Vec<usize> = all.iter().copied().filter(|&i| key(&items[i]).0).collect();
@@ -257,10 +265,10 @@ fn build_rows(items: &[Item], sort: Sort, history: bool) -> Vec<ShowRow> {
             rows.push(row(title, v));
         }
     };
-    by("Newly added", &|it| (!it.added.is_empty(), it.added.clone()));
-    by("Top rated", &|it| (it.rating > 0.0, format!("{:06.2}", it.rating)));
+    by(tr("Newly added"), &|it| (!it.added.is_empty(), it.added.clone()));
+    by(tr("Top rated"), &|it| (it.rating > 0.0, format!("{:06.2}", it.rating)));
     let unwatched = |it: &Item| !it.played && (it.kind != "Series" || it.unplayed > 0);
-    by("Not watched yet", &|it| (unwatched(it), it.added.clone()));
+    by(tr("Not watched yet"), &|it| (unwatched(it), it.added.clone()));
     // genres, most common first; each row newest first
     let mut count: std::collections::HashMap<&str, usize> = Default::default();
     for it in items {
@@ -276,7 +284,7 @@ fn build_rows(items: &[Item], sort: Sort, history: bool) -> Vec<ShowRow> {
         v.truncate(30);
         rows.push(row(g, v));
     }
-    rows.push(row(&format!("All titles · {}", sort.label()), all));
+    rows.push(row(&trf("All titles · {sort}", &[("sort", sort.label())]), all));
     rows
 }
 
@@ -284,11 +292,11 @@ fn build_rows(items: &[Item], sort: Sort, history: bool) -> Vec<ShowRow> {
 /// common first.
 fn filter_options(all: &[Item]) -> Vec<(String, String)> {
     let mut o: Vec<(String, String)> = [
-        ("all", "All"),
-        ("unwatched", "Not watched"),
-        ("progress", "In progress"),
-        ("watched", "Watched"),
-        ("favorites", "Favourites"),
+        ("all", tr("All")),
+        ("unwatched", tr("Not watched")),
+        ("progress", tr("In progress")),
+        ("watched", tr("Watched")),
+        ("favorites", tr("Favourites")),
     ]
     .iter()
     .map(|(a, b)| (a.to_string(), b.to_string()))
@@ -369,9 +377,9 @@ impl View {
 
     fn label(self) -> &'static str {
         match self {
-            View::Grid => "Grid",
-            View::List => "List",
-            View::Showcase => "Showcase",
+            View::Grid => tr("Grid"),
+            View::List => tr("List"),
+            View::Showcase => tr("Showcase"),
         }
     }
 
@@ -629,6 +637,7 @@ enum SettingId {
     /// choice n
     SubLang(u8),
     TopLang,
+    UiLang,
     AudioLang(u8),
     /// Settings → About → Power: the power menu
     Power,
@@ -897,8 +906,8 @@ fn played_label(rfc3339: &str) -> String {
     let day = t.with_timezone(&chrono::Local).date_naive();
     let today = chrono::Local::now().date_naive();
     match (today - day).num_days() {
-        0 => "Today".into(),
-        1 => "Yesterday".into(),
+        0 => tr("Today").into(),
+        1 => tr("Yesterday").into(),
         _ => day.format("%-d %b").to_string(),
     }
 }
@@ -1130,7 +1139,7 @@ impl App {
         spawn(async move { api.home().await }, move |app, r| match r {
             _ if app.nav_gen != nav || !matches!(app.page, Page::Home) || app.ui.get_page() == "login" => {} // you've moved on
             Ok(shelves) => app.show_home(shelves),
-            Err(e) => app.status(format!("Couldn't load home: {e:#}")),
+            Err(e) => app.status(trf("Couldn't load home: {error}", &[("error", &format!("{e:#}"))])),
         });
     }
 
@@ -1201,8 +1210,8 @@ impl App {
         self.ui.set_hero_title(title.into());
         self.ui.set_hero_subtitle(subtitle.into());
         let meta = match it.kind.as_str() {
-            "CollectionFolder" | "UserView" | "Folder" | "BoxSet" => "Library".to_string(),
-            "App" => "App".to_string(),
+            "CollectionFolder" | "UserView" | "Folder" | "BoxSet" => tr("Library").to_string(),
+            "App" => tr("App").to_string(),
             _ => it.meta.clone(),
         };
         self.ui.set_hero_meta(meta.into());
@@ -1360,9 +1369,11 @@ impl App {
         match std::process::Command::new("sh").arg("-c").arg(&app.command).spawn() {
             Ok(mut child) => {
                 std::thread::spawn(move || child.wait()); // reap it, no zombie
-                self.status(format!("Opening {}…", app.name))
+                self.status(trf("Opening {app}…", &[("app", &app.name)]))
             }
-            Err(e) => self.status(format!("Couldn't open {}: {e}", app.name)),
+            Err(e) => {
+                self.status(trf("Couldn't open {app}: {error}", &[("app", &app.name), ("error", &e.to_string())]))
+            }
         }
     }
 
@@ -1419,8 +1430,8 @@ impl App {
         let (query, results, area, kb, res) = (query.clone(), results.clone(), *area, *kb, *res);
         let scoped = scope.as_ref().map(|s| s.title.clone());
         self.ui.set_search_title(match &scoped {
-            Some(t) => format!("Search in {t}").into(),
-            None => "Search".into(),
+            Some(t) => trf("Search in {library}", &[("library", t)]).into(),
+            None => tr("Search").into(),
         });
         self.epoch += 1;
         self.ui.set_page("search".into());
@@ -1428,13 +1439,15 @@ impl App {
         self.ui.set_search_hint(
             if query.is_empty() {
                 match &scoped {
-                    Some(_) => "Type to search this library (pinyin and romanised Korean work too)".to_string(),
-                    None => "Find movies, shows and episodes".to_string(),
+                    Some(_) => tr("Type to search this library (pinyin and romanised Korean work too)").to_string(),
+                    None => tr("Find movies, shows and episodes").to_string(),
                 }
             } else if results.is_empty() {
-                format!("Nothing found for “{query}”")
+                trf("Nothing found for “{query}”", &[("query", &query)])
+            } else if results.len() == 1 {
+                tr("1 result").to_string()
             } else {
-                format!("{} result{}", results.len(), if results.len() == 1 { "" } else { "s" })
+                trf("{count} results", &[("count", &results.len().to_string())])
             }
             .into(),
         );
@@ -1488,7 +1501,7 @@ impl App {
             self.render_search();
             return;
         }
-        self.ui.set_search_hint("Searching…".into());
+        self.ui.set_search_hint(tr("Searching…").into());
         let api = self.api.clone();
         spawn(
             async move {
@@ -1514,7 +1527,9 @@ impl App {
                         }
                         app.render_search();
                     }
-                    Err(e) => app.ui.set_search_hint(format!("Search failed: {e:#}").into()),
+                    Err(e) => {
+                        app.ui.set_search_hint(trf("Search failed: {error}", &[("error", &format!("{e:#}"))]).into())
+                    }
                 }
             },
         );
@@ -1606,7 +1621,7 @@ impl App {
         self.ui.set_header_focus(-1);
         self.ui.set_focus_row(self.focus_row as i32);
         let (api, nav) = (self.api.clone(), self.nav_gen);
-        self.status("Loading…");
+        self.status(tr("Loading…"));
         spawn(async move { api.history().await }, move |app, r| match r {
             _ if app.nav_gen != nav => {}
             Ok(mut items) if !items.is_empty() => {
@@ -1617,7 +1632,7 @@ impl App {
                 app.push();
                 let view = app.view_for("history");
                 app.page = Page::Grid {
-                    title: "History".into(),
+                    title: tr("History").into(),
                     key: "history".into(),
                     all: items.clone(),
                     items,
@@ -1633,8 +1648,8 @@ impl App {
                 app.ui.set_status("".into());
                 app.render_grid();
             }
-            Ok(_) => app.status("Nothing watched yet"),
-            Err(e) => app.status(format!("Couldn't load history: {e:#}")),
+            Ok(_) => app.status(tr("Nothing watched yet")),
+            Err(e) => app.status(trf("Couldn't load history: {error}", &[("error", &format!("{e:#}"))])),
         });
     }
 
@@ -1667,23 +1682,23 @@ impl App {
         let mut o = vec![];
         if it.progress > 0.01 && it.progress < 0.95 && it.runtime_min > 0 {
             let at = it.progress as f64 * it.runtime_min as f64 * 60.0;
-            o.push((format!("Resume {}", fmt_time(at)), DetailAction::Play { resume: true }));
-            o.push(("Start over".into(), DetailAction::Play { resume: false }));
+            o.push((trf("Resume {time}", &[("time", &fmt_time(at))]), DetailAction::Play { resume: true }));
+            o.push((tr("Start over").into(), DetailAction::Play { resume: false }));
         } else {
-            o.push(("Play".into(), DetailAction::Play { resume: false }));
+            o.push((tr("Play").into(), DetailAction::Play { resume: false }));
         }
         if !ex.local_trailers.is_empty() || (!ex.remote_trailers.is_empty() && player::can_play_web()) {
-            o.push(("Trailer".into(), DetailAction::Trailer));
+            o.push((tr("Trailer").into(), DetailAction::Trailer));
         }
         o.push(if it.played {
-            ("Mark unwatched".into(), DetailAction::SetPlayed(false))
+            (tr("Mark unwatched").into(), DetailAction::SetPlayed(false))
         } else {
-            ("Mark watched".into(), DetailAction::SetPlayed(true))
+            (tr("Mark watched").into(), DetailAction::SetPlayed(true))
         });
         o.push(if it.favorite {
-            ("♥ Favourite".into(), DetailAction::Favorite(false))
+            (tr("♥ Favourite").into(), DetailAction::Favorite(false))
         } else {
-            ("♡ Favourite".into(), DetailAction::Favorite(true))
+            (tr("♡ Favourite").into(), DetailAction::Favorite(true))
         });
         o
     }
@@ -1804,7 +1819,7 @@ impl App {
     /// A person's titles in this library, as a library page.
     fn open_person(&mut self, p: api::Person) {
         let (api, nav, id) = (self.api.clone(), self.nav_gen, p.id.clone());
-        self.status("Loading…");
+        self.status(tr("Loading…"));
         spawn(async move { api.person_items(&id).await }, move |app, r| match r {
             _ if app.nav_gen != nav => {}
             Ok(items) if !items.is_empty() => {
@@ -1812,14 +1827,22 @@ impl App {
                 // one shared key: a person's page remembers its view and sort for every person
                 app.show_list(p.name.clone(), "person".into(), items, Sort::Year);
             }
-            Ok(_) => app.status(format!("Nothing else with {} here", p.name)),
-            Err(e) => app.status(format!("Couldn't load: {e:#}")),
+            Ok(_) => app.status(trf("Nothing else with {person} here", &[("person", &p.name)])),
+            Err(e) => app.status(trf("Couldn't load: {error}", &[("error", &format!("{e:#}"))])),
         });
     }
 
     // ---------------------------------------------------------------- settings
-    const CATS: [&'static str; 8] =
-        ["Playback", "Remote", "Sound", "Bluetooth", "Display", "Language", "Account", "About"];
+    const CATS: [&'static str; 8] = [
+        n_!("Playback"),
+        n_!("Remote"),
+        n_!("Sound"),
+        n_!("Bluetooth"),
+        n_!("Display"),
+        n_!("Language"),
+        n_!("Account"),
+        n_!("About"),
+    ];
 
     fn open_settings(&mut self) {
         self.header_focus = None;
@@ -1839,15 +1862,19 @@ impl App {
         if cat == CAT_SOUND
             && let Some(o) = &self.outputs
         {
-            let mut d = "Where the sound comes out: this box's speakers, the TV over HDMI, or a Bluetooth speaker. Automatic switches to a Bluetooth speaker when it connects and back when it goes. Takes effect from the next video, in every app.".to_string();
+            let mut d = tr("Where the sound comes out: this box's speakers, the TV over HDMI, or a Bluetooth speaker. Automatic switches to a Bluetooth speaker when it connects and back when it goes. Takes effect from the next video, in every app.").to_string();
             if o.choice != output::AUTO && o.choice != o.current {
-                d = format!(
-                    "{} can't play right now, so sound goes to {} until it can. {d}",
-                    o.options().iter().find(|x| x.0 == o.choice).map_or("The chosen output", |x| x.1.as_str()),
-                    o.label(&o.current).unwrap_or("the built-in output")
+                let chosen = o.options().iter().find(|x| x.0 == o.choice).map(|x| x.1.clone());
+                let s = trf(
+                    "{chosen} can't play right now, so sound goes to {current} until it can.",
+                    &[
+                        ("chosen", chosen.as_deref().unwrap_or(tr("The chosen output"))),
+                        ("current", o.label(&o.current).unwrap_or(tr("the built-in output"))),
+                    ],
                 );
+                d = format!("{s} {d}");
             }
-            rows.insert(0, (SettingId::Output, "Sound output".into(), o.value(), d));
+            rows.insert(0, (SettingId::Output, tr("Sound output").into(), o.value(), d));
         }
         for r in rows.iter_mut().filter(|r| r.0 == SettingId::Update) {
             (r.2, r.3) = (self.update_value(), self.update_desc());
@@ -1858,19 +1885,21 @@ impl App {
     /// Settings → Bluetooth: one row while there's no Bluetooth, else the switch, Find speakers
     /// and the speakers BlueZ knows.
     fn bt_rows(&self) -> Vec<(SettingId, String, String, String)> {
-        let how_sound = "Sound goes to the speaker once it's connected, and back to this device's own output when it disconnects. Bluetooth sound runs a fraction of a second late.";
+        let how_sound = tr(
+            "Sound goes to the speaker once it's connected, and back to this device's own output when it disconnects. Bluetooth sound runs a fraction of a second late.",
+        );
         let Some(_) = &self.bt.adapter else {
             let (v, d) = match &self.bt_error {
-                Some(e) => ("Not available".to_string(), e.clone()),
-                None => ("Looking…".to_string(), "Asking the Bluetooth service what's here.".to_string()),
+                Some(e) => (tr("Not available").to_string(), e.clone()),
+                None => (tr("Looking…").to_string(), tr("Asking the Bluetooth service what's here.").to_string()),
             };
-            return vec![(SettingId::Info, "Bluetooth".into(), v, d)];
+            return vec![(SettingId::Info, tr("Bluetooth").into(), v, d)];
         };
         let mut rows = vec![(
             SettingId::BtPower,
-            "Bluetooth".to_string(),
-            if self.bt.powered { "On" } else { "Off" }.to_string(),
-            format!("Play videos through Bluetooth speakers or headphones. {how_sound}"),
+            tr("Bluetooth").to_string(),
+            if self.bt.powered { tr("On") } else { tr("Off") }.to_string(),
+            format!("{} {how_sound}", tr("Play videos through Bluetooth speakers or headphones.")),
         )];
         if !self.bt.powered {
             return rows;
@@ -1878,9 +1907,9 @@ impl App {
         let searching = self.bt_search_until.is_some();
         let search = (
             SettingId::BtSearch,
-            "Find speakers".to_string(),
-            if searching { "Searching…".to_string() } else { String::new() },
-            "Put the speaker in pairing mode (usually a long press on its Bluetooth button), then press OK here. It shows up below in a few seconds.".to_string(),
+            tr("Find speakers").to_string(),
+            if searching { tr("Searching…").to_string() } else { String::new() },
+            tr("Put the speaker in pairing mode (usually a long press on its Bluetooth button), then press OK here. It shows up below in a few seconds.").to_string(),
         );
         // my devices first (connected, then paired), then Find speakers and what it found
         let mine = self.bt.devices.iter().filter(|d| d.paired || d.connected).count();
@@ -1889,16 +1918,16 @@ impl App {
                 rows.push(search.clone());
             }
             let value = if self.bt_busy.as_deref() == Some(d.path.as_str()) {
-                "Working…".to_string()
+                tr("Working…").to_string()
             } else {
                 let st = if self.bt_plays_here(d) {
-                    "Sound plays here"
+                    tr("Sound plays here")
                 } else if d.connected {
-                    "Connected"
+                    tr("Connected")
                 } else if d.paired {
-                    "Not connected"
+                    tr("Not connected")
                 } else {
-                    "New"
+                    tr("New")
                 };
                 match d.battery {
                     Some(b) if d.connected => format!("{st} · {b}%"),
@@ -1906,13 +1935,16 @@ impl App {
                 }
             };
             let desc = match (d.connected, d.paired) {
-                (true, _) if self.bt_can_play_here(d) => format!(
-                    "Connected, but sound goes to {} now. OK to play the sound here, disconnect or forget it.",
-                    self.outputs.as_ref().and_then(|o| o.label(&o.current)).unwrap_or("another output")
+                (true, _) if self.bt_can_play_here(d) => trf(
+                    "Connected, but sound goes to {output} now. OK to play the sound here, disconnect or forget it.",
+                    &[(
+                        "output",
+                        self.outputs.as_ref().and_then(|o| o.label(&o.current)).unwrap_or(tr("another output")),
+                    )],
                 ),
-                (true, _) => format!("Playing through {}. OK to disconnect or forget it.", d.name),
-                (false, true) => format!("Paired. OK to connect, or forget it. {how_sound}"),
-                _ => "Found nearby. OK pairs and connects it.".into(),
+                (true, _) => trf("Playing through {device}. OK to disconnect or forget it.", &[("device", &d.name)]),
+                (false, true) => format!("{} {how_sound}", tr("Paired. OK to connect, or forget it.")),
+                _ => tr("Found nearby. OK pairs and connects it.").into(),
             };
             rows.push((SettingId::BtDevice(i as u8), d.name.clone(), value, desc));
         }
@@ -1925,215 +1957,268 @@ impl App {
     fn fixed_rows(&self, cat: usize) -> Vec<(SettingId, &'static str, String, &'static str)> {
         let c = &self.api.cfg;
         let k = &c.player_keys;
-        let on = |b: bool| if b { "On" } else { "Off" }.to_string();
+        let on = |b: bool| if b { tr("On") } else { tr("Off") }.to_string();
         let vol = match c.sound_volume {
-            v if v < 0.2 => "Quiet",
-            v if v < 0.45 => "Medium",
-            _ => "Loud",
+            v if v < 0.2 => n_!("Quiet"),
+            v if v < 0.45 => n_!("Medium"),
+            _ => n_!("Loud"),
         };
-        let key_desc = "What this remote button does while a video plays.";
+        let key_desc = tr("What this remote button does while a video plays.");
         match cat {
             0 => vec![
                 (
                     SettingId::SecondSub,
-                    "Second subtitle",
+                    tr("Second subtitle"),
                     on(c.second_sub_on()),
-                    "Two subtitles at once, for example one you know and one you're learning. While watching, the subtitle menu (▲) has a Bottom and a Top column: put any track on either line. Each show remembers its pair.",
+                    tr(
+                        "Two subtitles at once, for example one you know and one you're learning. While watching, the subtitle menu (▲) has a Bottom and a Top column: put any track on either line. Each show remembers its pair.",
+                    ),
                 ),
                 (
                     SettingId::Conversion,
-                    "Server conversion",
-                    CONVERSIONS.iter().find(|m| m.0 == c.server_conversion).map_or("Automatic", |m| m.1).into(),
-                    "Automatic: the server converts only videos this device can't play smoothly by itself.",
+                    tr("Server conversion"),
+                    tr(CONVERSIONS.iter().find(|m| m.0 == c.server_conversion).map_or(n_!("Automatic"), |m| m.1))
+                        .into(),
+                    tr("Automatic: the server converts only videos this device can't play smoothly by itself."),
                 ),
                 (
                     SettingId::MatchRate,
-                    "Match frame rate",
+                    tr("Match frame rate"),
                     on(c.match_frame_rate),
-                    "While a video plays, the TV switches to a refresh rate that suits it (a 25 fps film at 50 Hz), so motion doesn't stutter. The screen may go dark for a second when it starts and ends.",
+                    tr(
+                        "While a video plays, the TV switches to a refresh rate that suits it (a 25 fps film at 50 Hz), so motion doesn't stutter. The screen may go dark for a second when it starts and ends.",
+                    ),
                 ),
                 (
                     SettingId::UpNext,
-                    "Up next during credits",
+                    tr("Up next during credits"),
                     on(c.up_next),
-                    "When an episode's end credits start, a card shows the next episode, with Play now and Cancel.",
+                    tr("When an episode's end credits start, a card shows the next episode, with Play now and Cancel."),
                 ),
                 (
                     SettingId::Autoplay,
-                    "Autoplay next episode",
+                    tr("Autoplay next episode"),
                     on(c.autoplay),
-                    "The next episode starts by itself after a short countdown. Cancel stops it for that time.",
+                    tr("The next episode starts by itself after a short countdown. Cancel stops it for that time."),
                 ),
             ],
             1 => vec![
                 (
                     SettingId::RemoteSetup,
-                    "Set up remote",
+                    tr("Set up remote"),
                     if !remote::helper_up() {
-                        "Needs couchfin-remote".into()
+                        tr("Needs couchfin-remote").into()
                     } else if self.remote_map.is_empty() {
-                        "All buttons as they are".into()
+                        tr("All buttons as they are").into()
                     } else {
                         format!("{} button(s) learned", self.remote_map.len())
                     },
                     if remote::helper_up() {
-                        "Press each button of your remote once, so buttons that arrive as something else (OK, Back, Home, Menu, play/pause…) work here."
+                        tr(
+                            "Press each button of your remote once, so buttons that arrive as something else (OK, Back, Home, Menu, play/pause…) work here.",
+                        )
                     } else {
-                        "Learning buttons needs the couchfin-remote helper running on this device (see the README)."
+                        tr("Learning buttons needs the couchfin-remote helper running on this device (see the README).")
                     },
                 ),
-                (SettingId::Key(0), "Up during a video", player::action_label(&k.up).into(), key_desc),
-                (SettingId::Key(1), "Down during a video", player::action_label(&k.down).into(), key_desc),
-                (SettingId::Key(2), "Left during a video", player::action_label(&k.left).into(), key_desc),
-                (SettingId::Key(3), "Right during a video", player::action_label(&k.right).into(), key_desc),
+                (SettingId::Key(0), tr("Up during a video"), player::action_label(&k.up).into(), key_desc),
+                (SettingId::Key(1), tr("Down during a video"), player::action_label(&k.down).into(), key_desc),
+                (SettingId::Key(2), tr("Left during a video"), player::action_label(&k.left).into(), key_desc),
+                (SettingId::Key(3), tr("Right during a video"), player::action_label(&k.right).into(), key_desc),
                 (
                     SettingId::Key(4),
-                    "OK during a video",
+                    tr("OK during a video"),
                     player::action_label(&k.ok).into(),
-                    "\"Show controls\" opens a bar with play/pause, seek, subtitles, audio and next episode.",
+                    tr("\"Show controls\" opens a bar with play/pause, seek, subtitles, audio and next episode."),
                 ),
                 (
                     SettingId::RemoteReset,
-                    "Forget learned buttons",
-                    if self.remote_map.is_empty() { "Nothing learned".into() } else { String::new() },
-                    "Puts every remote back the way it came: every button learned in Set up remote is forgotten. Asks before it does.",
+                    tr("Forget learned buttons"),
+                    if self.remote_map.is_empty() { tr("Nothing learned").into() } else { String::new() },
+                    tr(
+                        "Puts every remote back the way it came: every button learned in Set up remote is forgotten. Asks before it does.",
+                    ),
                 ),
             ],
             2 => vec![
                 (
                     SettingId::SoundMode,
-                    "Video sound",
+                    tr("Video sound"),
                     player::sound_label(&c.sound_mode).into(),
-                    "Night mode evens out the volume: quiet speech comes up, explosions and music come down. Clear voices lifts the dialogue over music and effects. Also on the control bar while watching.",
+                    tr(
+                        "Night mode evens out the volume: quiet speech comes up, explosions and music come down. Clear voices lifts the dialogue over music and effects. Also on the control bar while watching.",
+                    ),
                 ),
                 (
                     SettingId::Boost,
-                    "Volume boost",
+                    tr("Volume boost"),
                     player::boost_label(c.sound_boost),
-                    "Makes videos louder, like Kodi's volume amplification, for quiet speakers or quietly mixed videos. Loud scenes are kept from crackling. Also under the control bar's Sound button, in 1 dB steps.",
+                    tr(
+                        "Makes videos louder, like Kodi's volume amplification, for quiet speakers or quietly mixed videos. Loud scenes are kept from crackling. Also under the control bar's Sound button, in 1 dB steps.",
+                    ),
                 ),
                 (
                     SettingId::AudioDelay,
-                    "Audio delay",
+                    tr("Audio delay"),
                     player::delay_label(self.audio_delay()),
-                    "Moves the sound to match the picture. Bluetooth speakers play late, so choose Sound … earlier when lips move before you hear them. Kept for each speaker or output separately. Also under the control bar's Sound button, in 25 ms steps.",
+                    tr(
+                        "Moves the sound to match the picture. Bluetooth speakers play late, so choose Sound … earlier when lips move before you hear them. Kept for each speaker or output separately. Also under the control bar's Sound button, in 25 ms steps.",
+                    ),
                 ),
-                (SettingId::Sounds, "Interface sounds", on(c.sounds), "Soft clicks when you move, select and go back."),
-                (SettingId::Volume, "Sound volume", vol.into(), "How loud the interface sounds are."),
+                (
+                    SettingId::Sounds,
+                    tr("Interface sounds"),
+                    on(c.sounds),
+                    tr("Soft clicks when you move, select and go back."),
+                ),
+                (SettingId::Volume, tr("Sound volume"), tr(vol).into(), tr("How loud the interface sounds are.")),
             ],
             CAT_DISPLAY => vec![
                 (
                     SettingId::Size,
-                    "Size",
-                    SIZES
+                    tr("Size"),
+                    tr(SIZES
                         .iter()
                         .min_by(|a, b| (a.1 - c.ui_scale).abs().total_cmp(&(b.1 - c.ui_scale).abs()))
                         .unwrap()
-                        .0
-                        .into(),
-                    "How big text and posters are. Choose Large or Extra large for a small TV or a far-away couch.",
+                        .0)
+                    .into(),
+                    tr("How big text and posters are. Choose Large or Extra large for a small TV or a far-away couch."),
                 ),
                 (
                     SettingId::Screensaver,
-                    "Screensaver",
-                    SAVER_MINS.iter().find(|m| m.1 == c.screensaver_min).map_or("Off", |m| m.0).into(),
-                    "Starts when the remote hasn't been touched for a while.",
+                    tr("Screensaver"),
+                    tr(SAVER_MINS.iter().find(|m| m.1 == c.screensaver_min).map_or(n_!("Off"), |m| m.0)).into(),
+                    tr("Starts when the remote hasn't been touched for a while."),
                 ),
                 (
                     SettingId::SaverStyle,
-                    "Screensaver style",
-                    SAVER_STYLES.iter().find(|m| m.0 == c.screensaver_style).map_or("Backdrops", |m| m.1).into(),
-                    "Backdrops: a slideshow of your titles. Night clock: a dim clock on black that drifts slowly, easy on the eyes and on the screen.",
+                    tr("Screensaver style"),
+                    tr(SAVER_STYLES.iter().find(|m| m.0 == c.screensaver_style).map_or(n_!("Backdrops"), |m| m.1))
+                        .into(),
+                    tr(
+                        "Backdrops: a slideshow of your titles. Night clock: a dim clock on black that drifts slowly, easy on the eyes and on the screen.",
+                    ),
                 ),
                 (
                     SettingId::SaverPreview,
-                    "Preview screensaver",
+                    tr("Preview screensaver"),
                     String::new(),
-                    "Press OK to see the screensaver now; any button brings you back here.",
+                    tr("Press OK to see the screensaver now; any button brings you back here."),
                 ),
             ],
             CAT_LANG => {
                 let first = |v: &[String], none: &str| v.first().map_or_else(|| none.to_string(), |t| lang_label(t));
-                let then = |v: &[String]| v.get(1).map_or_else(|| "Nothing else".to_string(), |t| lang_label(t));
+                let then = |v: &[String]| v.get(1).map_or_else(|| tr("Nothing else").to_string(), |t| lang_label(t));
+                let auto = i18n::LANGUAGES
+                    .iter()
+                    .find(|l| l.0 == i18n::resolve("", &system_lang()))
+                    .map_or("English", |l| l.2);
+                let ui = match i18n::LANGUAGES.iter().find(|l| l.0 == c.ui_language) {
+                    Some(l) => l.2.to_string(),
+                    None => trf("Automatic ({language})", &[("language", auto)]),
+                };
                 let mut rows = vec![(
-                    SettingId::SubLang(0),
-                    "Subtitles",
-                    first(&c.subtitle_prefs, "As in your Jellyfin profile"),
-                    "The subtitle a video starts with. 简体中文 and 繁體中文 pick that script when the track says which; 中文 (any) takes either. A show keeps the one you switch to while watching.",
+                    SettingId::UiLang,
+                    tr("Interface language"),
+                    ui,
+                    tr(
+                        "The language of menus, settings and the player's buttons. Titles and descriptions come from your Jellyfin server.",
+                    ),
                 )];
+                rows.push((
+                    SettingId::SubLang(0),
+                    tr("Subtitles"),
+                    first(&c.subtitle_prefs, tr("As in your Jellyfin profile")),
+                    tr(
+                        "The subtitle a video starts with. 简体中文 and 繁體中文 pick that script when the track says which; 中文 (any) takes either. A show keeps the one you switch to while watching.",
+                    ),
+                ));
                 if !c.subtitle_prefs.is_empty() {
                     rows.push((
                         SettingId::SubLang(1),
-                        "Then",
+                        tr("Then"),
                         then(&c.subtitle_prefs),
-                        "When a video has no subtitle in the first choice.",
+                        tr("When a video has no subtitle in the first choice."),
                     ));
                 }
                 if c.second_sub_on() {
                     rows.push((
                         SettingId::TopLang,
-                        "Top subtitle",
-                        first(&c.secondary_subtitle_prefs, "Choose while watching"),
-                        "With the second subtitle on: the line on top in a show's first episode.",
+                        tr("Top subtitle"),
+                        first(&c.secondary_subtitle_prefs, tr("Choose while watching")),
+                        tr("With the second subtitle on: the line on top in a show's first episode."),
                     ));
                 }
                 rows.push((
                     SettingId::AudioLang(0),
-                    "Audio",
-                    first(&c.audio_prefs, "As in your Jellyfin profile"),
-                    "The language a video starts in, when it has more than one.",
+                    tr("Audio"),
+                    first(&c.audio_prefs, tr("As in your Jellyfin profile")),
+                    tr("The language a video starts in, when it has more than one."),
                 ));
                 if !c.audio_prefs.is_empty() {
                     rows.push((
                         SettingId::AudioLang(1),
-                        "Then",
+                        tr("Then"),
                         then(&c.audio_prefs),
-                        "When a video has no audio in the first choice.",
+                        tr("When a video has no audio in the first choice."),
                     ));
                 }
                 rows
             }
             CAT_ACCOUNT => {
                 let mut rows = vec![
-                    (SettingId::Info, "Server", c.server.clone(), "The Jellyfin server Couchfin is connected to."),
+                    (
+                        SettingId::Info,
+                        tr("Server"),
+                        c.server.clone(),
+                        tr("The Jellyfin server Couchfin is connected to."),
+                    ),
                     (
                         SettingId::Profiles,
-                        "Profiles",
+                        tr("Profiles"),
                         on(c.profiles),
-                        "A profile button on Home to switch between people who have signed in here, without signing in again.",
+                        tr(
+                            "A profile button on Home to switch between people who have signed in here, without signing in again.",
+                        ),
                     ),
                 ];
                 if c.profiles {
                     let locked = c.accounts.iter().any(|a| a.user_id == c.user_id && !a.pin.is_empty());
                     rows.push((
                         SettingId::SwitchUser,
-                        "User",
+                        tr("User"),
                         c.user_name.clone(),
-                        "Switch to someone else who has signed in here, or add a user with Quick Connect.",
+                        tr("Switch to someone else who has signed in here, or add a user with Quick Connect."),
                     ));
                     rows.push((
                         SettingId::Pin,
-                        "Profile PIN",
-                        on(locked),
-                        "Asks for a 4-digit PIN before anyone switches to this profile. Kept on this TV only.",
+                        tr("Profile PIN"),
+                        if locked { tr("On") } else { tr("Off") }.into(),
+                        tr("Asks for a 4-digit PIN before anyone switches to this profile. Kept on this TV only."),
                     ));
                 }
                 rows.push((
                     SettingId::SignOut,
-                    "Sign out",
+                    tr("Sign out"),
                     c.user_name.clone(),
-                    "Press OK to sign this user out of this device and show a new Quick Connect code.",
+                    tr("Press OK to sign this user out of this device and show a new Quick Connect code."),
                 ));
                 rows
             }
             _ => vec![
-                (SettingId::Power, "Restart or turn off", String::new(), "Restart this TV box, or turn it off."),
-                (SettingId::Update, "Version", String::new(), ""),
+                (
+                    SettingId::Power,
+                    tr("Restart or turn off"),
+                    String::new(),
+                    tr("Restart this TV box, or turn it off."),
+                ),
+                (SettingId::Update, tr("Version"), String::new(), ""),
                 (
                     SettingId::Info,
-                    "Project",
+                    tr("Project"),
                     "github.com/chengkangzai/couchfin".into(),
-                    "Free and open source (MIT or Apache-2.0). Bug reports and ideas welcome.",
+                    tr("Free and open source (MIT or Apache-2.0). Bug reports and ideas welcome."),
                 ),
             ],
         }
@@ -2148,16 +2233,16 @@ impl App {
             self.outputs = output::read(&self.audio_dir);
         }
         self.ui.set_settings_cats(ModelRc::from(Rc::new(VecModel::from(
-            Self::CATS.iter().map(|c| SharedString::from(*c)).collect::<Vec<_>>(),
+            Self::CATS.iter().map(|c| SharedString::from(tr(c))).collect::<Vec<_>>(),
         ))));
         let rows = self.settings_rows(cat);
         let desc = match pane {
-            0 => "Choose a category with ▲ ▼, then press ▶ or OK.".to_string(),
-            2 => "▲ ▼ choose, OK to pick, Back to cancel.".to_string(),
+            0 => tr("Choose a category with ▲ ▼, then press ▶ or OK.").to_string(),
+            2 => tr("▲ ▼ choose, OK to pick, Back to cancel.").to_string(),
             _ => {
                 let (id, d) = rows.get(focus).map_or((None, ""), |r| (Some(r.0), r.3.as_str()));
                 let how = match id {
-                    Some(SettingId::Sounds) => "  OK switches it on or off.",
+                    Some(SettingId::Sounds) => tr("OK switches it on or off."),
                     Some(
                         SettingId::Key(_)
                         | SettingId::Size
@@ -2167,13 +2252,14 @@ impl App {
                         | SettingId::AudioDelay
                         | SettingId::SubLang(_)
                         | SettingId::TopLang
+                        | SettingId::UiLang
                         | SettingId::AudioLang(_)
                         | SettingId::Output,
-                    ) => "  Press OK to change.",
-                    Some(SettingId::BtPower) => "  OK switches it on or off.",
+                    ) => tr("Press OK to change."),
+                    Some(SettingId::BtPower) => tr("OK switches it on or off."),
                     _ => "",
                 };
-                format!("{d}{how}")
+                if how.is_empty() { d.to_string() } else { format!("{d}  {how}") }
             }
         };
         self.ui.set_settings_desc(desc.into());
@@ -2241,9 +2327,11 @@ impl App {
     fn setting_heading(&self, id: SettingId) -> &'static str {
         match id {
             // a heading of its own above a row that undoes things
-            SettingId::RemoteReset => "Reset",
-            SettingId::BtSearch => "Add a device",
-            SettingId::BtDevice(0) if self.bt.devices.first().is_some_and(|d| d.paired || d.connected) => "My devices",
+            SettingId::RemoteReset => tr("Reset"),
+            SettingId::BtSearch => tr("Add a device"),
+            SettingId::BtDevice(0) if self.bt.devices.first().is_some_and(|d| d.paired || d.connected) => {
+                tr("My devices")
+            }
             _ => "",
         }
     }
@@ -2281,24 +2369,26 @@ impl App {
                 )
             }
             SettingId::Volume => {
-                (VOLUMES.iter().map(|v| v.0.to_string()).collect(), near(c.sound_volume, &VOLUMES.map(|v| v.1)))
+                (VOLUMES.iter().map(|v| tr(v.0).to_string()).collect(), near(c.sound_volume, &VOLUMES.map(|v| v.1)))
             }
-            SettingId::Size => (SIZES.iter().map(|v| v.0.to_string()).collect(), near(c.ui_scale, &SIZES.map(|v| v.1))),
+            SettingId::Size => {
+                (SIZES.iter().map(|v| tr(v.0).to_string()).collect(), near(c.ui_scale, &SIZES.map(|v| v.1)))
+            }
             SettingId::SwitchUser => {
                 let mut names: Vec<String> = c.accounts.iter().map(|a| a.user_name.clone()).collect();
-                names.push("Add a user…".into());
+                names.push(tr("Add a user…").into());
                 (names, c.accounts.iter().position(|a| a.user_id == c.user_id).unwrap_or(0))
             }
             SettingId::Pin => (
-                vec!["Off".into(), "Set a new PIN…".into()],
+                vec![tr("Off").into(), tr("Set a new PIN…").into()],
                 usize::from(c.accounts.iter().any(|a| a.user_id == c.user_id && !a.pin.is_empty())),
             ),
             SettingId::SaverStyle => (
-                SAVER_STYLES.iter().map(|m| m.1.to_string()).collect(),
+                SAVER_STYLES.iter().map(|m| tr(m.1).to_string()).collect(),
                 SAVER_STYLES.iter().position(|m| m.0 == c.screensaver_style).unwrap_or(0),
             ),
             SettingId::Screensaver => (
-                SAVER_MINS.iter().map(|m| m.0.to_string()).collect(),
+                SAVER_MINS.iter().map(|m| tr(m.0).to_string()).collect(),
                 SAVER_MINS.iter().position(|m| m.1 == c.screensaver_min).unwrap_or(0),
             ),
             SettingId::BtDevice(i) => {
@@ -2308,7 +2398,17 @@ impl App {
             }
             SettingId::RemoteReset => {
                 let n = self.remote_map.len();
-                (vec!["Keep them".into(), format!("Forget {n} learned button{}", if n == 1 { "" } else { "s" })], 0)
+                (
+                    vec![
+                        tr("Keep them").into(),
+                        if n == 1 {
+                            tr("Forget 1 learned button").into()
+                        } else {
+                            trf("Forget {count} learned buttons", &[("count", &n.to_string())])
+                        },
+                    ],
+                    0,
+                )
             }
             SettingId::Boost => {
                 let steps: Vec<i32> = (0..=player::BOOST_MAX).step_by(2).collect();
@@ -2317,15 +2417,22 @@ impl App {
                     steps.iter().enumerate().min_by_key(|(_, d)| (*d - c.sound_boost).abs()).map_or(0, |x| x.0),
                 )
             }
+            SettingId::UiLang => {
+                let opts = std::iter::once(tr("Automatic").to_string())
+                    .chain(i18n::LANGUAGES.iter().map(|l| l.2.to_string()))
+                    .collect();
+                let cur = i18n::LANGUAGES.iter().position(|l| l.0 == c.ui_language).map_or(0, |i| i + 1);
+                (opts, cur)
+            }
             SettingId::SubLang(_) | SettingId::AudioLang(_) | SettingId::TopLang => {
                 let (list, n, none) = match id {
-                    SettingId::SubLang(n) => (&c.subtitle_prefs, usize::from(n), "As in your Jellyfin profile"),
-                    SettingId::AudioLang(n) => (&c.audio_prefs, usize::from(n), "As in your Jellyfin profile"),
-                    _ => (&c.secondary_subtitle_prefs, 0, "Choose while watching"),
+                    SettingId::SubLang(n) => (&c.subtitle_prefs, usize::from(n), tr("As in your Jellyfin profile")),
+                    SettingId::AudioLang(n) => (&c.audio_prefs, usize::from(n), tr("As in your Jellyfin profile")),
+                    _ => (&c.secondary_subtitle_prefs, 0, tr("Choose while watching")),
                 };
-                let none = if n > 0 { "Nothing else" } else { none };
+                let none = if n > 0 { tr("Nothing else") } else { none };
                 let mut opts: Vec<String> =
-                    std::iter::once(none.to_string()).chain(LANGS.iter().map(|l| l.1.to_string())).collect();
+                    std::iter::once(none.to_string()).chain(LANGS.iter().map(|l| tr(l.1).to_string())).collect();
                 let cur = match list.get(n) {
                     None => 0,
                     Some(t) => match LANGS.iter().position(|l| l.0.eq_ignore_ascii_case(t)) {
@@ -2356,7 +2463,7 @@ impl App {
                 (o.into_iter().map(|p| p.1).collect(), cur)
             }
             SettingId::Conversion => (
-                CONVERSIONS.iter().map(|m| m.1.to_string()).collect(),
+                CONVERSIONS.iter().map(|m| tr(m.1).to_string()).collect(),
                 CONVERSIONS.iter().position(|m| m.0 == c.server_conversion).unwrap_or(0),
             ),
             _ => return None,
@@ -2371,9 +2478,9 @@ impl App {
                     o.choice = id.to_string();
                 }
                 let label = label.split(':').next().unwrap_or(label);
-                self.status(format!("Sound output: {label}. From the next video on."));
+                self.status(trf("Sound output: {output}. From the next video on.", &[("output", label)]));
             }
-            Err(e) => self.status(format!("Couldn't change the sound output: {e}")),
+            Err(e) => self.status(trf("Couldn't change the sound output: {error}", &[("error", &e.to_string())])),
         }
     }
 
@@ -2420,10 +2527,10 @@ impl App {
 
     fn bt_power(&mut self, on: bool) {
         let Some(adapter) = self.bt.adapter.clone() else { return };
-        self.status(if on { "Turning Bluetooth on…" } else { "Turning Bluetooth off…" });
+        self.status(if on { tr("Turning Bluetooth on…") } else { tr("Turning Bluetooth off…") });
         spawn(async move { bluetooth::set_powered(&adapter, on).await }, move |app, r| {
             match r {
-                Ok(()) => app.status(if on { "Bluetooth is on" } else { "Bluetooth is off" }),
+                Ok(()) => app.status(if on { tr("Bluetooth is on") } else { tr("Bluetooth is off") }),
                 Err(e) => app.status(bluetooth::explain(&e)),
             }
             if !on {
@@ -2437,7 +2544,7 @@ impl App {
     fn bt_search(&mut self) {
         let Some(adapter) = self.bt.adapter.clone() else { return };
         self.bt_search_until = Some(Instant::now() + Duration::from_secs(20));
-        self.status("Looking for speakers in pairing mode…");
+        self.status(tr("Looking for speakers in pairing mode…"));
         self.render_settings();
         spawn(async move { bluetooth::search(&adapter).await }, |app, r| match r {
             Ok(()) => app.bt_poll(),
@@ -2467,9 +2574,9 @@ impl App {
                     }
                     let n = app.bt.devices.iter().filter(|d| !d.paired).count();
                     app.status(match n {
-                        0 => "No speakers found. Is it in pairing mode?".to_string(),
-                        1 => "Found 1 speaker".to_string(),
-                        n => format!("Found {n} speakers"),
+                        0 => tr("No speakers found. Is it in pairing mode?").to_string(),
+                        1 => tr("Found 1 speaker").to_string(),
+                        n => trf("Found {count} speakers", &[("count", &n.to_string())]),
                     });
                 } else {
                     app.bt_poll();
@@ -2489,10 +2596,10 @@ impl App {
         self.render_settings();
         let name = d.name.clone();
         self.status(match a {
-            Action::Connect if !d.paired => format!("Pairing with {name}…"),
-            Action::Connect => format!("Connecting to {name}…"),
-            Action::Disconnect => format!("Disconnecting {name}…"),
-            Action::Forget => format!("Forgetting {name}…"),
+            Action::Connect if !d.paired => trf("Pairing with {device}…", &[("device", &name)]),
+            Action::Connect => trf("Connecting to {device}…", &[("device", &name)]),
+            Action::Disconnect => trf("Disconnecting {device}…", &[("device", &name)]),
+            Action::Forget => trf("Forgetting {device}…", &[("device", &name)]),
             Action::PlayHere => String::new(),
         });
         spawn(
@@ -2508,9 +2615,9 @@ impl App {
                 app.bt_busy = None;
                 match r {
                     Ok(()) => app.status(match a {
-                        Action::Connect => format!("Connected to {name}"),
-                        Action::Disconnect => format!("{name} disconnected"),
-                        Action::Forget => format!("{name} forgotten"),
+                        Action::Connect => trf("Connected to {device}", &[("device", &name)]),
+                        Action::Disconnect => trf("{device} disconnected", &[("device", &name)]),
+                        Action::Forget => trf("{device} forgotten", &[("device", &name)]),
                         Action::PlayHere => String::new(),
                     }),
                     Err(e) => app.status(bluetooth::explain(&e)),
@@ -2532,7 +2639,7 @@ impl App {
             self.api.cfg.use_account(&a);
             self.save_cfg();
             self.refresh_profile_chip();
-            self.status(format!("Switched to {}", a.user_name));
+            self.status(trf("Switched to {user}", &[("user", &a.user_name)]));
             self.go_home();
         } else {
             self.login_return = cfg.accounts.iter().find(|a| a.user_id == cfg.user_id).cloned();
@@ -2540,7 +2647,7 @@ impl App {
             self.page = Page::Home;
             quick_connect(self);
             if self.login_return.is_some() {
-                self.status("Press Back to cancel");
+                self.status(tr("Press Back to cancel"));
             }
         }
     }
@@ -2661,12 +2768,13 @@ impl App {
         spawn(
             async move {
                 let mut api = Jellyfin::new(cfg);
-                let name =
-                    api.server_name().await.map_err(|e| format!("Can't reach a Jellyfin server there: {e:#}"))?;
+                let name = api.server_name().await.map_err(|e| {
+                    trf("Can't reach a Jellyfin server there: {error}", &[("error", &format!("{e:#}"))])
+                })?;
                 if !server_only {
                     api.login_password(&user, &pass).await.map_err(|e| {
                         let e = format!("{e:#}");
-                        if e.contains("401") { "Wrong user name or password".to_string() } else { e }
+                        if e.contains("401") { tr("Wrong user name or password").to_string() } else { e }
                     })?;
                 }
                 Ok::<_, String>((api.cfg, name))
@@ -2691,7 +2799,7 @@ impl App {
                     if server_only {
                         c.token.clear();
                         app.save_cfg();
-                        app.status(format!("Connected to {name}"));
+                        app.status(trf("Connected to {server}", &[("server", &name)]));
                         quick_connect(app);
                         return;
                     }
@@ -2729,7 +2837,7 @@ impl App {
         let keys: Vec<SharedString> = (0..4 * signin::COLS + signin::WIDE.len())
             .map(|i| {
                 match s.key_at(i).as_str() {
-                    "shift" => "⇧ Shift".to_string(),
+                    "shift" => tr("⇧ Shift").to_string(),
                     "symbols" => {
                         if s.symbols {
                             "ABC".into()
@@ -2737,9 +2845,9 @@ impl App {
                             "#+=".into()
                         }
                     }
-                    "space" => "Space".into(),
+                    "space" => tr("Space").into(),
                     "del" => "⌫".into(),
-                    "done" => "Done".into(),
+                    "done" => tr("Done").into(),
                     c => c.to_string(),
                 }
                 .into()
@@ -2758,7 +2866,7 @@ impl App {
     /// Settings → Remote → Set up remote.
     fn open_remote_setup(&mut self) {
         if !remote::helper_up() {
-            self.status("Learning buttons needs the couchfin-remote helper (see the README)");
+            self.status(tr("Learning buttons needs the couchfin-remote helper (see the README)"));
             return;
         }
         let Some(rt) = RT.get() else { return };
@@ -2777,7 +2885,7 @@ impl App {
         self.remote_timer.start(slint::TimerMode::Repeated, Duration::from_secs(5), || {
             with_app(|a| {
                 if a.wizard.is_some() && a.remote_last.elapsed() > Duration::from_secs(60) {
-                    a.close_remote(Some("Remote setup closed: no button for a minute".into()));
+                    a.close_remote(Some(tr("Remote setup closed: no button for a minute").into()));
                 }
             })
         });
@@ -2818,20 +2926,22 @@ impl App {
                     let n = map.len();
                     self.remote_map = map;
                     self.close_remote(Some(if n == 0 {
-                        "Saved: every button already works".into()
+                        tr("Saved: every button already works").into()
+                    } else if n == 1 {
+                        tr("Saved: 1 button learned").into()
                     } else {
-                        format!("Saved: {n} button(s) learned")
+                        trf("Saved: {count} buttons learned", &[("count", &n.to_string())])
                     }));
                 }
             }
             remote::Msg::Error(e) => {
                 if self.wizard.is_some() {
-                    self.close_remote(Some(format!("Remote setup: {e}")));
+                    self.close_remote(Some(trf("Remote setup: {error}", &[("error", &e.to_string())])));
                 }
             }
             remote::Msg::Closed => {
                 if self.wizard.is_some() {
-                    self.close_remote(Some("Remote setup: lost the couchfin-remote helper".into()));
+                    self.close_remote(Some(tr("Remote setup: lost the couchfin-remote helper").into()));
                 }
             }
         }
@@ -2882,24 +2992,30 @@ impl App {
         self.ui.set_remote_can_skip(phase == "learn" && w.can_skip());
         match w.phase {
             remote::Phase::Intro { focus } => {
-                self.ui.set_remote_title("Teach Couchfin your remote".into());
+                self.ui.set_remote_title(tr("Teach Couchfin your remote").into());
                 self.ui.set_remote_focus(focus as i32);
             }
             remote::Phase::Summary { focus } => {
-                self.ui.set_remote_title("All set?".into());
+                self.ui.set_remote_title(tr("All set?").into());
                 self.ui.set_remote_focus(focus as i32);
                 let rows: Vec<RemoteRow> = w
                     .summary()
                     .into_iter()
-                    .map(|(st, v)| RemoteRow { glyph: st.glyph.into(), label: st.label.into(), value: v.into() })
+                    .map(|(st, v)| RemoteRow { glyph: st.glyph.into(), label: tr(st.label).into(), value: v.into() })
                     .collect();
                 self.ui.set_remote_rows(ModelRc::from(Rc::new(VecModel::from(rows))));
             }
             remote::Phase::Learning => {
                 let st = &remote::STEPS[w.i];
                 self.ui.set_remote_key_glyph(st.glyph.into());
-                self.ui.set_remote_key_label(st.label.into());
-                self.ui.set_remote_step(format!("Button {} of {}", w.i + 1, remote::STEPS.len()).into());
+                self.ui.set_remote_key_label(tr(st.label).into());
+                self.ui.set_remote_step(
+                    trf(
+                        "Button {number} of {total}",
+                        &[("number", &(w.i + 1).to_string()), ("total", &remote::STEPS.len().to_string())],
+                    )
+                    .into(),
+                );
                 self.ui.set_remote_step_done(w.i as i32);
             }
         }
@@ -2909,16 +3025,16 @@ impl App {
     /// Settings → Remote → Forget learned buttons.
     fn reset_remote(&mut self) {
         if !remote::helper_up() {
-            self.status("The couchfin-remote helper isn't running");
+            self.status(tr("The couchfin-remote helper isn't running"));
             return;
         }
         spawn(remote::send_once(remote::set_cmd(&[])), |a, r| match r {
             Ok(()) => {
                 a.remote_map.clear();
                 a.render_settings();
-                a.status("Every remote is back the way it came");
+                a.status(tr("Every remote is back the way it came"));
             }
-            Err(e) => a.status(format!("Couldn't reset the remote: {e}")),
+            Err(e) => a.status(trf("Couldn't reset the remote: {error}", &[("error", &e.to_string())])),
         });
     }
 
@@ -2946,7 +3062,7 @@ impl App {
                 add: false,
             })
             .collect();
-        list.push(Profile { name: "Add profile".into(), add: true, ..Default::default() });
+        list.push(Profile { name: tr("Add profile").into(), add: true, ..Default::default() });
         let focus = c.accounts.iter().position(|a| a.user_id == c.user_id).unwrap_or(0);
         self.picker = Some(focus);
         self.ui.set_profiles(ModelRc::from(Rc::new(VecModel::from(list))));
@@ -2984,7 +3100,7 @@ impl App {
         let c = &self.api.cfg;
         match c.accounts.get(i) {
             Some(a) if !a.pin.is_empty() && a.user_id != c.user_id => {
-                let title = format!("Enter {}'s PIN", a.user_name);
+                let title = trf("Enter {user}'s PIN", &[("user", &a.user_name)]);
                 self.open_pin(PinMode::Unlock(i), title);
             }
             _ => self.switch_user(i),
@@ -3036,13 +3152,13 @@ impl App {
                     self.switch_user(i);
                     return true;
                 }
-                self.ui.set_pin_error("Wrong PIN — try again".into());
+                self.ui.set_pin_error(tr("Wrong PIN — try again").into());
             }
             PinMode::Set => {
                 if let Some(p) = self.pin.as_mut() {
                     p.mode = PinMode::Confirm(typed);
                 }
-                self.ui.set_pin_title("Type the same PIN again".into());
+                self.ui.set_pin_title(tr("Type the same PIN again").into());
                 self.ui.set_pin_error("".into());
             }
             PinMode::Confirm(first) => {
@@ -3050,8 +3166,8 @@ impl App {
                     if let Some(p) = self.pin.as_mut() {
                         p.mode = PinMode::Set;
                     }
-                    self.ui.set_pin_title("Choose a 4-digit PIN".into());
-                    self.ui.set_pin_error("The two PINs were different — start again".into());
+                    self.ui.set_pin_title(tr("Choose a 4-digit PIN").into());
+                    self.ui.set_pin_error(tr("The two PINs were different — start again").into());
                 } else {
                     let c = &mut self.api.cfg;
                     let me = c.user_id.clone();
@@ -3060,7 +3176,7 @@ impl App {
                     }
                     self.close_pin();
                     if self.save_cfg() {
-                        self.status("PIN set: it is asked before switching to this profile");
+                        self.status(tr("PIN set: it is asked before switching to this profile"));
                     }
                     self.render_settings();
                     return true;
@@ -3150,10 +3266,10 @@ impl App {
                         let me = c.user_id.clone();
                         c.accounts.iter_mut().filter(|a| a.user_id == me).for_each(|a| a.pin.clear());
                         self.after_setting_change();
-                        self.status("PIN removed");
+                        self.status(tr("PIN removed"));
                     } else {
                         self.render_settings();
-                        self.open_pin(PinMode::Set, "Choose a 4-digit PIN".into());
+                        self.open_pin(PinMode::Set, tr("Choose a 4-digit PIN").into());
                     }
                     return true;
                 }
@@ -3256,7 +3372,7 @@ impl App {
                 }
                 SettingId::RemoteReset => {
                     if self.remote_map.is_empty() {
-                        self.status("No buttons have been learned");
+                        self.status(tr("No buttons have been learned"));
                         return true;
                     }
                     // a question first, with "Keep them" highlighted
@@ -3272,7 +3388,7 @@ impl App {
                     return true;
                 }
                 SettingId::BtDevice(_) if self.bt_busy.is_some() => {
-                    self.status("Wait a moment: Bluetooth is busy");
+                    self.status(tr("Wait a moment: Bluetooth is busy"));
                     return true;
                 }
                 SettingId::Power => {
@@ -3317,6 +3433,10 @@ impl App {
             SettingId::Volume => cfg.sound_volume = VOLUMES[i.min(VOLUMES.len() - 1)].1,
             SettingId::Size => cfg.ui_scale = SIZES[i.min(SIZES.len() - 1)].1,
             SettingId::Boost => cfg.sound_boost = (i as i32 * 2).clamp(0, player::BOOST_MAX),
+            SettingId::UiLang => {
+                cfg.ui_language =
+                    i.checked_sub(1).and_then(|k| i18n::LANGUAGES.get(k)).map_or(String::new(), |l| l.0.into())
+            }
             SettingId::SubLang(_) | SettingId::AudioLang(_) | SettingId::TopLang => {
                 // the token for choice i: 0 = none, then LANGS, then a hand-written one kept as is
                 let (list, n) = match id {
@@ -3368,11 +3488,19 @@ impl App {
     }
 
     fn after_setting_change(&mut self) {
+        self.apply_language();
         self.save_cfg();
         self.arm_saver();
         self.sounds.set(self.api.cfg.sounds, self.api.cfg.sound_volume);
         self.apply_scale();
         self.render_settings();
+    }
+
+    /// Puts the interface in Settings → Language → Interface language (or the system's).
+    fn apply_language(&mut self) {
+        let lang = i18n::resolve(&self.api.cfg.ui_language, &system_lang());
+        i18n::set_language(lang);
+        i18n::select_slint(lang);
     }
 
     /// Pushes Settings → Display → Size to the UI (sizes and how many columns fit).
@@ -3390,7 +3518,7 @@ impl App {
     fn open_grid(&mut self, lib: Item) {
         let (api, nav) = (self.api.clone(), self.nav_gen);
         let (title, key) = (lib.title.clone(), lib.id.clone());
-        self.status("Loading…");
+        self.status(tr("Loading…"));
         spawn(async move { api.library(&lib).await }, move |app, r| match r {
             _ if app.nav_gen != nav => {}
             Ok(mut items) if !items.is_empty() => {
@@ -3415,8 +3543,8 @@ impl App {
                 app.ui.set_status("".into());
                 app.render_grid();
             }
-            Ok(_) => app.status("Nothing here"),
-            Err(e) => app.status(format!("Couldn't open: {e:#}")),
+            Ok(_) => app.status(tr("Nothing here")),
+            Err(e) => app.status(trf("Couldn't open: {error}", &[("error", &format!("{e:#}"))])),
         });
     }
 
@@ -3685,7 +3813,7 @@ impl App {
                             if shown.is_empty() {
                                 // an empty page has nothing to focus: keep what is shown
                                 self.set_grid_zone(Zone::Items);
-                                self.status(format!("No titles match “{label}”"));
+                                self.status(trf("No titles match “{filter}”", &[("filter", &label)]));
                                 return true;
                             }
                             {
@@ -3815,7 +3943,7 @@ impl App {
         match self.api.cfg.save() {
             Ok(()) => true,
             Err(e) => {
-                self.status(format!("Couldn't save: {e:#}"));
+                self.status(trf("Couldn't save: {error}", &[("error", &format!("{e:#}"))]));
                 false
             }
         }
@@ -3838,7 +3966,7 @@ impl App {
                 app.render_series();
                 app.load_episodes();
             }
-            Err(e) => app.status(format!("Couldn't open series: {e:#}")),
+            Err(e) => app.status(trf("Couldn't open series: {error}", &[("error", &format!("{e:#}"))])),
         });
     }
 
@@ -4001,43 +4129,45 @@ impl App {
         if playable {
             if it.progress > 0.01 && it.progress < 0.95 && it.runtime_min > 0 {
                 let at = it.progress as f64 * it.runtime_min as f64 * 60.0;
-                o.push((format!("Resume {}", fmt_time(at)), ChooserAction::Play { resume: true }));
-                o.push(("Start over".into(), ChooserAction::Play { resume: false }));
+                o.push((trf("Resume {time}", &[("time", &fmt_time(at))]), ChooserAction::Play { resume: true }));
+                o.push((tr("Start over").into(), ChooserAction::Play { resume: false }));
             } else {
-                o.push(("Play".into(), ChooserAction::Play { resume: false }));
+                o.push((tr("Play").into(), ChooserAction::Play { resume: false }));
             }
         }
         match it.kind.as_str() {
-            "Series" if !matches!(self.page, Page::Series { .. }) => o.push(("Open show".into(), ChooserAction::Open)),
-            "Movie" | "Video" if !matches!(&self.page, Page::Detail { item: d, .. } if d.id == it.id) => {
-                o.push(("Details".into(), ChooserAction::Open))
+            "Series" if !matches!(self.page, Page::Series { .. }) => {
+                o.push((tr("Open show").into(), ChooserAction::Open))
             }
-            "BoxSet" => o.push(("Open".into(), ChooserAction::Open)),
+            "Movie" | "Video" if !matches!(&self.page, Page::Detail { item: d, .. } if d.id == it.id) => {
+                o.push((tr("Details").into(), ChooserAction::Open))
+            }
+            "BoxSet" => o.push((tr("Open").into(), ChooserAction::Open)),
             _ => {}
         }
         if it.kind == "Episode" && !matches!(self.page, Page::Series { .. }) && !it.series_id.is_empty() {
-            o.push(("Go to series".into(), ChooserAction::OpenSeries(it.series_id.clone())));
+            o.push((tr("Go to series").into(), ChooserAction::OpenSeries(it.series_id.clone())));
         }
         o.push(if it.favorite {
-            ("♥  Remove from Favourites".into(), ChooserAction::Favorite(false))
+            (tr("♥  Remove from Favourites").into(), ChooserAction::Favorite(false))
         } else {
-            ("♡  Add to Favourites".into(), ChooserAction::Favorite(true))
+            (tr("♡  Add to Favourites").into(), ChooserAction::Favorite(true))
         });
         if playable || it.kind == "Series" || it.kind == "Season" {
             let watched = it.played && (it.kind != "Series" || it.unplayed == 0);
             o.push(if watched {
-                ("Mark unwatched".into(), ChooserAction::SetPlayed(false))
+                (tr("Mark unwatched").into(), ChooserAction::SetPlayed(false))
             } else {
-                ("Mark watched".into(), ChooserAction::SetPlayed(true))
+                (tr("Mark watched").into(), ChooserAction::SetPlayed(true))
             });
         }
         if from.continue_row {
-            o.push(("Remove from Continue Watching".into(), ChooserAction::RemoveContinue));
+            o.push((tr("Remove from Continue Watching").into(), ChooserAction::RemoveContinue));
         }
         if from.history {
-            o.push(("Remove from History".into(), ChooserAction::RemoveHistory));
+            o.push((tr("Remove from History").into(), ChooserAction::RemoveHistory));
         }
-        o.push(("Close".into(), ChooserAction::Close));
+        o.push((tr("Close").into(), ChooserAction::Close));
         o
     }
 
@@ -4098,7 +4228,7 @@ impl App {
                 (label, ChooserAction::Version { id: v.id, resume })
             })
             .collect();
-        self.ui.set_chooser_overview("Which version?".into());
+        self.ui.set_chooser_overview(tr("Which version?").into());
         self.ui.set_chooser_options(ModelRc::from(Rc::new(VecModel::from(
             options.iter().map(|(t, _)| SharedString::from(t.as_str())).collect::<Vec<_>>(),
         ))));
@@ -4147,7 +4277,7 @@ impl App {
             .iter()
             .enumerate()
             .map(|(i, (t, _))| match (i, ch.countdown) {
-                (0, Some(n)) => format!("Next episode in {n}").into(),
+                (0, Some(n)) => trf("Next episode in {seconds}", &[("seconds", &n.to_string())]).into(),
                 _ => t.as_str().into(),
             })
             .collect();
@@ -4310,12 +4440,12 @@ impl App {
             _ if app.api.cfg.user_id != uid => {} // someone else is signed in now
             Ok(()) => {
                 app.patch_item(&it.id, |i| i.favorite = fav);
-                app.status(if fav { "Added to Favourites" } else { "Removed from Favourites" });
+                app.status(if fav { tr("Added to Favourites") } else { tr("Removed from Favourites") });
                 if matches!(app.page, Page::Home) {
                     app.load_home(); // the Favourites row changes
                 }
             }
-            Err(e) => app.status(format!("Couldn't update: {e:#}")),
+            Err(e) => app.status(trf("Couldn't update: {error}", &[("error", &format!("{e:#}"))])),
         });
     }
 
@@ -4331,10 +4461,10 @@ impl App {
                         i.unplayed = 0;
                     }
                 });
-                app.status(if played { "Marked as watched" } else { "Marked as unwatched" });
+                app.status(if played { tr("Marked as watched") } else { tr("Marked as unwatched") });
                 app.refresh_current();
             }
-            Err(e) => app.status(format!("Couldn't update: {e:#}")),
+            Err(e) => app.status(trf("Couldn't update: {error}", &[("error", &format!("{e:#}"))])),
         });
     }
 
@@ -4354,14 +4484,14 @@ impl App {
                     if episode {
                         app.hide_next_up(it.id.clone());
                     }
-                    app.status("Removed from Continue Watching");
+                    app.status(tr("Removed from Continue Watching"));
                     app.load_home();
                 }
-                Err(e) => app.status(format!("Couldn't update: {e:#}")),
+                Err(e) => app.status(trf("Couldn't update: {error}", &[("error", &format!("{e:#}"))])),
             });
         } else {
             self.hide_next_up(it.id.clone());
-            self.status("Removed from Continue Watching");
+            self.status(tr("Removed from Continue Watching"));
             self.load_home();
         }
     }
@@ -4385,7 +4515,7 @@ impl App {
         spawn(async move { api.forget_played_date(&id).await }, move |app, r| match r {
             _ if app.api.cfg.user_id != uid => {}
             Ok(()) => {
-                app.status("Removed from History");
+                app.status(tr("Removed from History"));
                 if !from.history {
                     return;
                 }
@@ -4403,7 +4533,7 @@ impl App {
                     app.render_grid();
                 }
             }
-            Err(e) => app.status(format!("Couldn't update: {e:#}")),
+            Err(e) => app.status(trf("Couldn't update: {error}", &[("error", &format!("{e:#}"))])),
         });
     }
 
@@ -4415,17 +4545,17 @@ impl App {
         }
         let it = Item {
             kind: "Power".into(),
-            title: "This TV box".into(),
-            name: "This TV box".into(),
+            title: tr("This TV box").into(),
+            name: tr("This TV box").into(),
             ..Default::default()
         };
         let options = vec![
-            ("Close".to_string(), ChooserAction::Close),
-            ("Restart".to_string(), ChooserAction::Reboot),
-            ("Turn off".to_string(), ChooserAction::PowerOff),
+            (tr("Close").to_string(), ChooserAction::Close),
+            (tr("Restart").to_string(), ChooserAction::Reboot),
+            (tr("Turn off").to_string(), ChooserAction::PowerOff),
         ];
         self.ui.set_chooser_card(Card {
-            title: "This TV box".into(),
+            title: tr("This TV box").into(),
             subtitle:
                 "Restart it when something is stuck. After Turn off, unplug and plug in the power to start it again."
                     .into(),
@@ -4449,23 +4579,24 @@ impl App {
             return m.clone();
         }
         match &self.update_new {
-            Some(v) => format!("{cur} · {v} is out"),
-            None if self.update_checking => format!("{cur} · Checking…"),
-            None if self.update_checked => format!("{cur} · Up to date"),
+            Some(v) => trf("{current} · {version} is out", &[("current", &cur), ("version", v)]),
+            None if self.update_checking => trf("{current} · Checking…", &[("current", &cur)]),
+            None if self.update_checked => trf("{current} · Up to date", &[("current", &cur)]),
             None => cur,
         }
     }
 
     fn update_desc(&self) -> String {
         match &self.update_new {
-            Some(v) if self.update_installer => {
-                format!("Press OK to update to {v}. Couchfin restarts by itself when it's done, in about a minute.")
-            }
-            Some(v) => format!(
-                "Couchfin {v} is out. Get it from github.com/{}/releases, or update it the way you installed it.",
-                update::REPO
+            Some(v) if self.update_installer => trf(
+                "Press OK to update to {version}. Couchfin restarts by itself when it's done, in about a minute.",
+                &[("version", v)],
             ),
-            None => "Couchfin, a remote-first Jellyfin client. Press OK to look for a new version.".into(),
+            Some(v) => trf(
+                "Couchfin {version} is out. Get it from github.com/{repo}/releases, or update it the way you installed it.",
+                &[("version", v), ("repo", update::REPO)],
+            ),
+            None => tr("Couchfin, a remote-first Jellyfin client. Press OK to look for a new version.").into(),
         }
     }
 
@@ -4482,12 +4613,15 @@ impl App {
 
     fn update_ok(&mut self) {
         if self.update_running.is_some() {
-            self.status("Updating: wait a moment");
+            self.status(tr("Updating: wait a moment"));
             return;
         }
         match self.update_new.clone() {
             Some(v) if self.update_installer => self.start_update(v),
-            Some(v) => self.status(format!("Get Couchfin {v} from github.com/{}/releases", update::REPO)),
+            Some(v) => self.status(trf(
+                "Get Couchfin {version} from github.com/{repo}/releases",
+                &[("version", &v), ("repo", update::REPO)],
+            )),
             None => self.check_updates(true),
         }
     }
@@ -4507,8 +4641,8 @@ impl App {
                     app.update_new = v;
                     if manual {
                         match app.update_new.clone() {
-                            Some(v) => app.status(format!("Couchfin {v} is out")),
-                            None => app.status("Couchfin is up to date"),
+                            Some(v) => app.status(trf("Couchfin {version} is out", &[("version", &v)])),
+                            None => app.status(tr("Couchfin is up to date")),
                         }
                     }
                     app.update_notice();
@@ -4516,7 +4650,7 @@ impl App {
                 Err(e) => {
                     eprintln!("[update] check failed: {e:#}");
                     if manual {
-                        app.status(format!("Couldn't check for updates: {e:#}"));
+                        app.status(trf("Couldn't check for updates: {error}", &[("error", &format!("{e:#}"))]));
                     }
                 }
             }
@@ -4532,13 +4666,13 @@ impl App {
         }
         self.api.cfg.update_seen = v.clone();
         let _ = self.api.cfg.save();
-        self.status_for(format!("Couchfin {v} is out: Settings → About to update"), 12);
+        self.status_for(trf("Couchfin {version} is out: Settings → About to update", &[("version", &v)]), 12);
     }
 
     /// Starts the couchfin-update service and follows it; restarts Couchfin when it's done.
     fn start_update(&mut self, v: String) {
-        self.update_running = Some(format!("Updating to {v}…"));
-        self.status(format!("Updating to {v}…"));
+        self.update_running = Some(trf("Updating to {version}…", &[("version", &v)]));
+        self.status(trf("Updating to {version}…", &[("version", &v)]));
         self.refresh_settings();
         let dir = update::dir();
         let since = std::time::SystemTime::now();
@@ -4566,18 +4700,18 @@ impl App {
                     }
                     (Some(s), _) if s.state == "current" => {
                         app.update_new = None;
-                        app.status("Couchfin is up to date");
+                        app.status(tr("Couchfin is up to date"));
                     }
                     (Some(s), _) if s.state == "failed" => {
-                        app.status_for(format!("Couldn't update: {}", s.message), 10)
+                        app.status_for(trf("Couldn't update: {error}", &[("error", &s.message)]), 10)
                     }
                     (_, Ok(o)) => {
                         let err = String::from_utf8_lossy(&o.stderr);
                         let why =
                             err.lines().find(|l| !l.trim().is_empty()).unwrap_or("it didn't start").trim().to_string();
-                        app.status_for(format!("Couldn't update: {why}"), 10);
+                        app.status_for(trf("Couldn't update: {error}", &[("error", &why)]), 10);
                     }
-                    (_, Err(e)) => app.status_for(format!("Couldn't update: {e}"), 10),
+                    (_, Err(e)) => app.status_for(trf("Couldn't update: {error}", &[("error", &e.to_string())]), 10),
                 }
                 app.refresh_settings();
             },
@@ -4593,11 +4727,18 @@ impl App {
                 Ok(exe) => {
                     eprintln!("[update] restarting {}", exe.display());
                     let err = std::process::Command::new(&exe).args(std::env::args_os().skip(1)).exec();
-                    self.status_for(format!("Couldn't restart ({err}). Restart the box to use the new version."), 15);
+                    self.status_for(
+                        trf(
+                            "Couldn't restart ({error}). Restart the box to use the new version.",
+                            &[("error", &err.to_string())],
+                        ),
+                        15,
+                    );
                 }
-                Err(e) => {
-                    self.status_for(format!("Couldn't restart ({e}). Restart the box to use the new version."), 15)
-                }
+                Err(e) => self.status_for(
+                    trf("Couldn't restart ({error}). Restart the box to use the new version.", &[("error", e)]),
+                    15,
+                ),
             }
         }
     }
@@ -4612,7 +4753,7 @@ impl App {
             .filter(|c| !c.trim().is_empty())
             .cloned()
             .unwrap_or_else(|| format!("systemctl {what}"));
-        self.status(if what == "reboot" { "Restarting…" } else { "Turning off…" });
+        self.status(if what == "reboot" { tr("Restarting…") } else { tr("Turning off…") });
         eprintln!("[power] {what}: {cmd}");
         #[cfg(test)]
         HOOKS_RUN.with(|h| h.borrow_mut().push(cmd));
@@ -4629,7 +4770,12 @@ impl App {
             },
             move |app, r: anyhow::Result<()>| {
                 if let Err(e) = r {
-                    app.status(format!("Couldn't {}: {e}", if what == "reboot" { "restart" } else { "turn off" }));
+                    let e = e.to_string();
+                    app.status(if what == "reboot" {
+                        trf("Couldn't restart: {error}", &[("error", &e)])
+                    } else {
+                        trf("Couldn't turn off: {error}", &[("error", &e)])
+                    });
                 }
             },
         );
@@ -4651,7 +4797,7 @@ impl App {
         // Hide our window while mpv plays: under sway our surface was composited over mpv's
         // dmabuf video (video invisible). The event loop keeps running (run_event_loop_until_quit).
         let _ = self.ui.hide();
-        self.status(format!("Starting {}…", it.title));
+        self.status(trf("Starting {title}…", &[("title", &it.title)]));
         let api = self.api.clone();
         let id = it.id.clone();
         // a show remembers the subtitle chosen in its earlier episodes
@@ -4722,7 +4868,7 @@ impl App {
                         }
                         app.after_playback(out, next);
                     }
-                    Err(e) => app.status(format!("Playback failed: {e:#}")),
+                    Err(e) => app.status(trf("Playback failed: {error}", &[("error", &format!("{e:#}"))])),
                 }
             },
         );
@@ -4807,7 +4953,7 @@ impl App {
                 let api = self.api.clone();
                 spawn(async move { api.get_item(&id).await }, |app, r| match r {
                     Ok(it) => app.open(it),
-                    Err(e) => app.status(format!("Couldn't open that: {e:#}")),
+                    Err(e) => app.status(trf("Couldn't open that: {error}", &[("error", &format!("{e:#}"))])),
                 });
             }
             Cmd::Play { ids, index, start } => self.cast_play(ids, index, start),
@@ -4829,7 +4975,7 @@ impl App {
                 app.play(it, false);
             }
             Ok(it) => app.open(it),
-            Err(e) => app.status(format!("Couldn't play that: {e:#}")),
+            Err(e) => app.status(trf("Couldn't play that: {error}", &[("error", &format!("{e:#}"))])),
         });
     }
 
@@ -4882,7 +5028,7 @@ impl App {
         }
         self.playing = true;
         let _ = self.ui.hide();
-        self.status(format!("Starting {title}…"));
+        self.status(trf("Starting {title}…", &[("title", &title)]));
         let api = self.api.clone();
         let sound: player::SoundHook = std::sync::Arc::new(|_: &str| {});
         let (ctl_tx, ctl_rx) = tokio::sync::mpsc::unbounded_channel();
@@ -4897,7 +5043,7 @@ impl App {
                     app.ui.window().set_fullscreen(true);
                 }
                 if let Err(e) = r {
-                    app.status(format!("Couldn't play the trailer: {e:#}"));
+                    app.status(trf("Couldn't play the trailer: {error}", &[("error", &format!("{e:#}"))]));
                 }
             },
         );
@@ -5197,7 +5343,7 @@ impl App {
 fn start(ui_weak: slint::Weak<AppWindow>) {
     let api = with_app_get(|a| a.api.clone());
     if api.cfg.server.is_empty() {
-        with_app(|a| a.ui.set_loading_text("Looking for Jellyfin servers on your network…".into()));
+        with_app(|a| a.ui.set_loading_text(tr("Looking for Jellyfin servers on your network…").into()));
         spawn(api::discover(Duration::from_secs(2)), move |app, found| match found.first() {
             Some(f) => {
                 eprintln!("[discover] {} at {}", f.name, f.address);
@@ -5210,7 +5356,7 @@ fn start(ui_weak: slint::Weak<AppWindow>) {
                 // nothing answered on the network: ask for the address
                 app.ui.set_page("login".into());
                 app.ui.set_login_code("".into());
-                app.ui.set_login_note("No Jellyfin server answered on this network.".into());
+                app.ui.set_login_note(tr("No Jellyfin server answered on this network.").into());
                 app.ui.set_login_can_change_server(true);
                 app.open_signin(true);
                 let _ = ui_weak;
@@ -5230,7 +5376,7 @@ fn start(ui_weak: slint::Weak<AppWindow>) {
         }
         Ok(false) => quick_connect(app),
         Err(e) => {
-            app.status(format!("Server unreachable: {e:#} — retrying"));
+            app.status(trf("Server unreachable: {error} — retrying", &[("error", &format!("{e:#}"))]));
             let w = ui_weak.clone();
             slint::Timer::single_shot(Duration::from_secs(5), move || start(w));
         }
@@ -5297,7 +5443,9 @@ fn quick_connect(app: &mut App) {
             Err(e) => {
                 // e.g. Quick Connect is switched off on the server: offer a password instead
                 eprintln!("[login] quick connect: {e:#}");
-                app.ui.set_login_note(format!("Quick Connect isn't available here ({e:#}).").into());
+                app.ui.set_login_note(
+                    trf("Quick Connect isn't available here ({error}).", &[("error", &format!("{e:#}"))]).into(),
+                );
                 app.login_focus = 0;
                 app.ui.set_login_focus(0);
             }
@@ -5352,6 +5500,15 @@ Settings live in ~/.config/couchfin/config.json.
 fn arg_value(args: &[String], name: &str) -> Option<String> {
     let i = args.iter().position(|a| a == name)?;
     args.get(i + 1).cloned()
+}
+
+/// The system's language setting (LC_ALL, else LC_MESSAGES, else LANG), as gettext reads it.
+fn system_lang() -> String {
+    ["LC_ALL", "LC_MESSAGES", "LANG"]
+        .iter()
+        .filter_map(|k| std::env::var(k).ok())
+        .find(|v| !v.is_empty())
+        .unwrap_or_default()
 }
 
 fn main() -> anyhow::Result<()> {
@@ -5477,6 +5634,7 @@ fn main() -> anyhow::Result<()> {
     let app = new_app(&ui, cfg, fullscreen);
     APP.with(|a| *a.borrow_mut() = Some(app));
     with_app(|a| {
+        a.apply_language();
         a.apply_scale();
         a.arm_saver();
     });
@@ -5994,7 +6152,11 @@ mod tests {
         let ids = |a: &App| a.settings_rows(CAT_LANG).iter().map(|r| r.0).collect::<Vec<_>>();
         let value = |a: &App, id| a.settings_rows(CAT_LANG).into_iter().find(|r| r.0 == id).map(|r| r.2);
         assert_eq!(App::CATS[CAT_LANG], "Language");
-        assert_eq!(ids(&a), [SettingId::SubLang(0), SettingId::AudioLang(0)], "no Then, no Top line yet");
+        assert_eq!(
+            ids(&a),
+            [SettingId::UiLang, SettingId::SubLang(0), SettingId::AudioLang(0)],
+            "no Then, no Top line yet"
+        );
         assert_eq!(value(&a, SettingId::SubLang(0)).as_deref(), Some("As in your Jellyfin profile"));
         let pick = |a: &mut App, id, label: &str| {
             let (opts, _) = a.setting_options(id).unwrap();

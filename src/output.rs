@@ -12,6 +12,7 @@
 //! Without that folder (a desktop with PipeWire, say) the row isn't shown: there the desktop's
 //! own sound settings decide, and a Bluetooth speaker is used as soon as it connects.
 
+use crate::i18n::{tr, trf};
 use std::path::{Path, PathBuf};
 
 pub const AUTO: &str = "auto";
@@ -33,18 +34,22 @@ impl Outputs {
     /// output stays on the list while it can't play (a speaker that's off), so it's clear
     /// what was picked.
     pub fn options(&self) -> Vec<(String, String)> {
-        let mut o = vec![(AUTO.to_string(), "Automatic: a Bluetooth speaker when one is connected".to_string())];
+        let mut o = vec![(AUTO.to_string(), tr("Automatic: a Bluetooth speaker when one is connected").to_string())];
         o.extend(self.list.iter().cloned());
         if self.choice != AUTO && self.label(&self.choice).is_none() && !self.choice.is_empty() {
-            o.push((self.choice.clone(), format!("{} (not connected)", pretty_id(&self.choice))));
+            o.push((self.choice.clone(), trf("{output} (not connected)", &[("output", &pretty_id(&self.choice))])));
         }
         o
     }
 
     /// What Settings shows next to "Sound output".
     pub fn value(&self) -> String {
-        let now = self.label(&self.current).unwrap_or("Nothing");
-        if self.choice == AUTO || self.choice.is_empty() { format!("Automatic · {now}") } else { now.to_string() }
+        let now = self.label(&self.current).unwrap_or(tr("Nothing"));
+        if self.choice == AUTO || self.choice.is_empty() {
+            trf("Automatic · {output}", &[("output", now)])
+        } else {
+            now.to_string()
+        }
     }
 }
 

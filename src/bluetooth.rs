@@ -6,6 +6,7 @@
 //! (see docs/bluetooth.md). BlueZ's D-Bus API is the same on every Linux distribution, so this
 //! page works wherever BlueZ runs. Elsewhere (macOS, no BlueZ, no adapter) it says why not.
 
+use crate::i18n::{tr, trf};
 use anyhow::{Result, anyhow};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -125,11 +126,11 @@ pub fn actions(d: &Device, play_here: bool) -> Vec<Action> {
 
 pub fn action_label(a: Action, d: &Device) -> &'static str {
     match a {
-        Action::PlayHere => "Play the sound here",
-        Action::Connect if d.paired => "Connect",
-        Action::Connect => "Pair and connect",
-        Action::Disconnect => "Disconnect",
-        Action::Forget => "Forget this device",
+        Action::PlayHere => tr("Play the sound here"),
+        Action::Connect if d.paired => tr("Connect"),
+        Action::Connect => tr("Pair and connect"),
+        Action::Disconnect => tr("Disconnect"),
+        Action::Forget => tr("Forget this device"),
     }
 }
 
@@ -144,23 +145,23 @@ pub fn explain(e: &anyhow::Error) -> String {
     let s = format!("{e:#}");
     let has = |k: &str| s.contains(k);
     if has("org.freedesktop.DBus.Error.ServiceUnknown") || has("org.bluez was not provided") {
-        "The Bluetooth service (BlueZ) isn't running on this device.".into()
+        tr("The Bluetooth service (BlueZ) isn't running on this device.").into()
     } else if has("No Bluetooth adapter") {
-        "This device has no Bluetooth adapter.".into()
+        tr("This device has no Bluetooth adapter.").into()
     } else if has("Blocked") || has("rfkill") {
-        "Bluetooth is switched off for the whole system. Turn it on with: sudo rfkill unblock bluetooth".into()
+        tr("Bluetooth is switched off for the whole system. Turn it on with: sudo rfkill unblock bluetooth").into()
     } else if has("profile-unavailable") || has("NotAvailable") || has("Protocol not available") {
-        "Paired, but this device has no Bluetooth audio service to play through it. Install PipeWire, or bluez-alsa (see Couchfin's Bluetooth guide).".into()
+        tr("Paired, but this device has no Bluetooth audio service to play through it. Install PipeWire, or bluez-alsa (see Couchfin's Bluetooth guide).").into()
     } else if has("AuthenticationFailed") || has("AuthenticationRejected") || has("AuthenticationCanceled") {
-        "The speaker refused to pair. Put it in pairing mode and try again.".into()
+        tr("The speaker refused to pair. Put it in pairing mode and try again.").into()
     } else if has("Page Timeout") || has("page-timeout") || has("host-down") || has("ConnectionAttemptFailed") {
-        "The speaker didn't answer. Check it's on and nearby, then try again.".into()
+        tr("The speaker didn't answer. Check it's on and nearby, then try again.").into()
     } else if has("AccessDenied") {
-        "Not allowed to use Bluetooth. Check the D-Bus policy for org.bluez.".into()
+        tr("Not allowed to use Bluetooth. Check the D-Bus policy for org.bluez.").into()
     } else if has("No such file or directory") || has("Connection refused") || has("system bus") {
-        "Bluetooth isn't available here (no system D-Bus).".into()
+        tr("Bluetooth isn't available here (no system D-Bus).").into()
     } else {
-        format!("Bluetooth: {s}")
+        trf("Bluetooth: {error}", &[("error", &s)])
     }
 }
 

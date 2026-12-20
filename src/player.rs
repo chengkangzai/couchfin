@@ -7,6 +7,7 @@
 //!   (vo=gpu with any hwdec dropped ~15 fps at 1080p — never use it on the Pi.)
 
 use crate::api::{Jellyfin, Playback, PlayerKeys, SubPick, SubTrack};
+use crate::i18n::{tr, trf};
 use anyhow::{Context, Result};
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
@@ -109,27 +110,27 @@ pub fn can_play_web() -> bool {
 
 /// What a remote button can do during playback: (id, label shown in Settings, mpv command).
 pub const ACTIONS: &[(&str, &str, &str)] = &[
-    ("controls", "Show controls", "script-binding couchfin/controls"),
-    ("subtitles", "Subtitle menu", "script-binding couchfin/subtitles"),
-    ("audio", "Audio menu", "script-binding select/select-aid"),
-    ("cycle-subtitles", "Next subtitle", "cycle sub; show-text \"Subtitle: ${current-tracks/sub/title:off}\""),
+    ("controls", n_!("Show controls"), "script-binding couchfin/controls"),
+    ("subtitles", n_!("Subtitle menu"), "script-binding couchfin/subtitles"),
+    ("audio", n_!("Audio menu"), "script-binding select/select-aid"),
+    ("cycle-subtitles", n_!("Next subtitle"), "cycle sub; show-text \"Subtitle: ${current-tracks/sub/title:off}\""),
     (
         "cycle-audio",
-        "Next audio track",
+        n_!("Next audio track"),
         "cycle audio; show-text \"Audio: ${current-tracks/audio/lang:?} ${current-tracks/audio/title:}\"",
     ),
-    ("play-pause", "Play / pause", "cycle pause; show-progress"),
-    ("seek-back", "Back 10 s", "seek -10; show-progress"),
-    ("seek-forward", "Forward 30 s", "seek 30; show-progress"),
-    ("volume-up", "Volume up", "add volume 5; show-text \"Volume ${volume}%\""),
-    ("volume-down", "Volume down", "add volume -5; show-text \"Volume ${volume}%\""),
-    ("chapter-next", "Next chapter", "add chapter 1"),
-    ("chapter-prev", "Previous chapter", "add chapter -1"),
-    ("none", "Nothing", "ignore"),
+    ("play-pause", n_!("Play / pause"), "cycle pause; show-progress"),
+    ("seek-back", n_!("Back 10 s"), "seek -10; show-progress"),
+    ("seek-forward", n_!("Forward 30 s"), "seek 30; show-progress"),
+    ("volume-up", n_!("Volume up"), "add volume 5; show-text \"Volume ${volume}%\""),
+    ("volume-down", n_!("Volume down"), "add volume -5; show-text \"Volume ${volume}%\""),
+    ("chapter-next", n_!("Next chapter"), "add chapter 1"),
+    ("chapter-prev", n_!("Previous chapter"), "add chapter -1"),
+    ("none", n_!("Nothing"), "ignore"),
 ];
 
 pub fn action_label(id: &str) -> &'static str {
-    ACTIONS.iter().find(|a| a.0 == id).map_or("Nothing", |a| a.1)
+    tr(ACTIONS.iter().find(|a| a.0 == id).map_or(n_!("Nothing"), |a| a.1))
 }
 
 /// The input.conf mpv gets: fixed keys plus the user's choice for the D-pad and OK.
@@ -157,11 +158,11 @@ pub fn input_conf(keys: &PlayerKeys) -> String {
 ///   the surrounds lowered, narrows stereo music, cuts rumble, adds a presence lift around
 ///   2.5 kHz, then evens out loudness a little.
 pub const SOUND_MODES: [(&str, &str, &str); 3] = [
-    ("off", "Off", ""),
-    ("night", "Night mode", "lavfi=[dynaudnorm=f=200:g=5:m=8:p=0.9]"),
+    ("off", n_!("Off"), ""),
+    ("night", n_!("Night mode"), "lavfi=[dynaudnorm=f=200:g=5:m=8:p=0.9]"),
     (
         "voice",
-        "Clear voices",
+        n_!("Clear voices"),
         "lavfi=[aresample=out_chlayout=stereo:clev=1.6:slev=0.5:lfe_mix_level=0.25,stereotools=slev=0.6,\
 highpass=f=90,equalizer=f=2500:t=q:w=1.2:g=4,dynaudnorm=f=200:g=5:m=6:p=0.9]",
     ),
@@ -175,7 +176,7 @@ pub fn sound_filter(mode: &str) -> Option<&'static str> {
 }
 
 pub fn sound_label(mode: &str) -> &'static str {
-    SOUND_MODES.iter().find(|m| m.0 == mode).map_or(SOUND_MODES[0].1, |m| m.1)
+    tr(SOUND_MODES.iter().find(|m| m.0 == mode).map_or(SOUND_MODES[0].1, |m| m.1))
 }
 
 /// Audio delay: the most either way, and the control bar's step (ms).
@@ -185,9 +186,9 @@ pub const DELAY_STEP_MS: i32 = 25;
 /// "Off", "Sound 150 ms earlier" or "Sound 100 ms later" (mpv's audio-delay: + = later).
 pub fn delay_label(ms: i32) -> String {
     match ms {
-        0 => "Off".into(),
-        m if m < 0 => format!("Sound {} ms earlier", -m),
-        m => format!("Sound {m} ms later"),
+        0 => tr("Off").into(),
+        m if m < 0 => trf("Sound {ms} ms earlier", &[("ms", &(-m).to_string())]),
+        m => trf("Sound {ms} ms later", &[("ms", &m.to_string())]),
     }
 }
 
@@ -201,7 +202,7 @@ const BOOST_FILTER: &str = "lavfi=[volume={db}dB,alimiter=limit=0.95:level=disab
 const BOOST_LABEL: &str = "cfboost";
 
 pub fn boost_label(db: i32) -> String {
-    if db <= 0 { "Off".into() } else { format!("+{db} dB") }
+    if db <= 0 { tr("Off").into() } else { format!("+{db} dB") }
 }
 
 /// mpv's audio filter list for a sound mode and a boost; None when both are off.
@@ -615,15 +616,16 @@ pub fn search_langs(prefs: &[String]) -> Vec<&'static str> {
 }
 
 /// What the subtitle finder shows when the server says no.
-fn sub_error(e: &anyhow::Error, what: &str) -> String {
+/// What the subtitle finder shows when the server says no (`searching`: else downloading).
+fn sub_error(e: &anyhow::Error, searching: bool) -> String {
     let m = e.to_string();
     if m.contains("HTTP 403") || m.contains("HTTP 401") {
-        "This Jellyfin user may not download subtitles. An admin can allow it: Dashboard › Users › \
-         Allow subtitle management."
-            .into()
-    } else {
-        format!("Couldn't {what}: {}", m.rsplit(": ").next().unwrap_or(&m))
+        return tr("This Jellyfin user may not download subtitles. An admin can allow it: Dashboard › Users › \
+            Allow subtitle management.")
+        .into();
     }
+    let error = [("error", m.rsplit(": ").next().unwrap_or(&m))];
+    if searching { trf("Couldn't search: {error}", &error) } else { trf("Couldn't download it: {error}", &error) }
 }
 
 /// Searches the server's subtitle plugins: `{items:[{id,label,detail}]}` or `{error}`.
@@ -640,10 +642,10 @@ async fn find_subs(api: &Jellyfin, p: &Playback) -> Value {
     if items.is_empty() {
         if let Some(e) = err {
             eprintln!("[player] subtitle search: {e:#}");
-            return json!({ "error": sub_error(&e, "search") });
+            return json!({ "error": sub_error(&e, true) });
         }
-        return json!({ "error": "Nothing found. The Jellyfin server needs a subtitle plugin, such as \
-                                 OpenSubtitles (Dashboard › Plugins)." });
+        return json!({ "error": tr("Nothing found. The Jellyfin server needs a subtitle plugin, such as \
+                                    OpenSubtitles (Dashboard › Plugins).") });
     }
     items.sort_by(|a, b| b.hash_match.cmp(&a.hash_match).then(b.downloads.cmp(&a.downloads)));
     items.truncate(30);
@@ -666,7 +668,7 @@ async fn fetch_sub(
     };
     if let Err(e) = api.download_subtitle(&p.id, sub_id).await {
         eprintln!("[player] subtitle download: {e:#}");
-        return json!({ "error": sub_error(&e, "download it") });
+        return json!({ "error": sub_error(&e, false) });
     }
     // the server saves the file, then rescans the video: give it a little while
     for _ in 0..12 {
@@ -677,13 +679,13 @@ async fn fetch_sub(
             let title = if !new.title.is_empty() {
                 new.title.clone()
             } else {
-                lang_name(&lang).unwrap_or("Downloaded").to_string()
+                lang_name(&lang).unwrap_or(tr("Downloaded")).to_string()
             };
             let _ = tx.send(json!(["sub-add", new.url, "select", title, new.lang]));
             return json!({ "done": title });
         }
     }
-    json!({ "error": "Downloaded. It will be there the next time you play this." })
+    json!({ "error": tr("Downloaded. It will be there the next time you play this.") })
 }
 
 pub async fn play(
@@ -903,6 +905,11 @@ pub async fn play(
             }
             if ev["event"] == "file-loaded" && !subs_added {
                 subs_added = true;
+                // the control bar's words in the interface language
+                let words = crate::i18n::all();
+                if words.as_object().is_some_and(|m| !m.is_empty()) {
+                    ipc.cmd(json!(["script-message-to", "couchfin", "set-tr", words.to_string()])).await;
+                }
                 if let Some(label) = &next {
                     ipc.cmd(json!(["script-message-to", "couchfin", "set-next", label])).await;
                     // the Up next card: on/off, whether it counts down, and for how long
@@ -923,7 +930,7 @@ pub async fn play(
                 ipc.cmd(json!(["script-message-to", "couchfin", "set-dual", dual])).await;
                 // the control bar's Sound button: every mode, and the one playing now
                 let modes: Vec<Value> =
-                    SOUND_MODES.iter().map(|m| json!({ "id": m.0, "label": m.1, "filter": m.2 })).collect();
+                    SOUND_MODES.iter().map(|m| json!({ "id": m.0, "label": tr(m.1), "filter": m.2 })).collect();
                 let cur = sound_mode.as_deref().unwrap_or(&api.cfg.sound_mode);
                 let cur = if sound_filter(cur).is_some() { cur } else { "off" };
                 ipc.cmd(json!([

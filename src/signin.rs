@@ -2,6 +2,8 @@
 //! the remote (an on-screen keyboard) or a real keyboard. Also used on its own to change the
 //! server when none was found on the network.
 
+use crate::i18n::tr;
+
 /// The on-screen keyboard: four rows of ten, then a row of wide keys.
 pub const LETTERS: [&str; 4] = ["1234567890", "qwertyuiop", "asdfghjkl@", "zxcvbnm.-_"];
 pub const SYMBOLS: [&str; 4] = ["1234567890", "!#$%&*+=?/", ":;'\"()[]{}", "~^`|\\<>,._"];
@@ -148,10 +150,10 @@ impl SignIn {
 
     fn problem(&self) -> Option<String> {
         if self.fields[SERVER].trim().is_empty() {
-            return Some("Type the server's address first".into());
+            return Some(tr("Type the server's address first").into());
         }
         if !self.server_only && self.fields[USER].trim().is_empty() {
-            return Some("Type your user name".into());
+            return Some(tr("Type your user name").into());
         }
         None
     }

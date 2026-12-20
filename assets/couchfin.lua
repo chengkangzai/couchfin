@@ -81,6 +81,22 @@ card_overlay.res_x, card_overlay.res_y = W, H
 -- without credit markers, the card comes this long before the end
 local UP_NEXT_BEFORE_END = 30
 
+-- The interface language: Couchfin sends its translations (English → this language) with
+-- set-tr; anything without one stays in English. TF fills in "{}" or "{name}" placeholders in order.
+local TR = {}
+local function T(s) return TR[s] or s end
+-- marks English kept in a table and translated later with T, for the string extractor
+local function N_(s) return s end
+local function TF(s, ...)
+    local out, args, n = T(s), { ... }, 0
+    out = out:gsub("{%w*}", function() n = n + 1; return tostring(args[n] or "") end)
+    return out
+end
+mp.register_script_message("set-tr", function(json)
+    local m = require("mp.utils").parse_json(json or "")
+    if type(m) == "table" then TR = m end
+end)
+
 -- titles are plain text: make sure "{", "\\" etc. aren't read as overlay formatting
 local function esc(str)
     local ok, out = pcall(mp.command_native, { "escape-ass", str })
@@ -103,19 +119,19 @@ end
 local function buttons()
     local paused = mp.get_property_bool("pause")
     local b = {
-        { id = "back", label = "Back 10 s", icon = "rewind" },
-        { id = "pause", label = paused and "Play" or "Pause", icon = paused and "play" or "pause" },
-        { id = "fwd", label = "Forward 30 s", icon = "forward" },
-        { id = "subs", label = "Subtitles", icon = "subs", group = true },
-        { id = "substyle", label = "Subtitle size, timing & download", icon = "substyle" },
-        { id = "audio", label = "Audio", icon = "audio" },
+        { id = "back", label = T("Back 10 s"), icon = "rewind" },
+        { id = "pause", label = paused and T("Play") or T("Pause"), icon = paused and "play" or "pause" },
+        { id = "fwd", label = T("Forward 30 s"), icon = "forward" },
+        { id = "subs", label = T("Subtitles"), icon = "subs", group = true },
+        { id = "substyle", label = T("Subtitle size, timing & download"), icon = "substyle" },
+        { id = "audio", label = T("Audio"), icon = "audio" },
     }
     if #sound_modes > 1 then
-        b[#b + 1] = { id = "sound", label = "Sound, boost & delay", icon = "sound",
+        b[#b + 1] = { id = "sound", label = T("Sound, boost & delay"), icon = "sound",
                       on = sound_now > 1 or boost > 0 or delay_ms ~= 0 }
     end
-    if next_label then b[#b + 1] = { id = "next", label = "Next episode", icon = "next" } end
-    b[#b + 1] = { id = "stop", label = "Stop", icon = "stop" }
+    if next_label then b[#b + 1] = { id = "next", label = T("Next episode"), icon = "next" } end
+    b[#b + 1] = { id = "stop", label = T("Stop"), icon = "stop" }
     return b
 end
 
@@ -205,7 +221,23 @@ end
 -- breaks plain text into lines of about `width` characters, escaped for the overlay
 local function wrap(str, width)
     local lines, line = {}, ""
+    -- Chinese and Japanese have no spaces: a run longer than a line is cut between characters
+    local words = {}
     for word in str:gmatch("%S+") do
+        while #word > width do
+            local cut, n = 0, 0
+            for ch in word:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+                if n + #ch > width then break end
+                n = n + #ch
+                cut = n
+            end
+            if cut == 0 then break end
+            words[#words + 1] = word:sub(1, cut)
+            word = word:sub(cut + 1)
+        end
+        words[#words + 1] = word
+    end
+    for _, word in ipairs(words) do
         if line ~= "" and #line + 1 + #word > width then
             lines[#lines + 1] = esc(line)
             line = word
@@ -259,24 +291,25 @@ end
 
 -- ---------------------------------------------------------------- drawing
 local SOUND_ROWS = {
-    { id = "mode", label = "Sound" },
-    { id = "boost", label = "Volume boost" },
-    { id = "delay", label = "Audio delay" },
+    { id = "mode", label = N_("Sound") },
+    { id = "boost", label = N_("Volume boost") },
+    { id = "delay", label = N_("Audio delay") },
 }
 local function sound_value(id)
     if id == "mode" then return sound_modes[sound_now].label end
     if id == "delay" then
-        if delay_ms == 0 then return "Off" end
-        return string.format("Sound %d ms %s", math.abs(delay_ms), delay_ms < 0 and "earlier" or "later")
+        if delay_ms == 0 then return T("Off") end
+        local ms = math.abs(delay_ms)
+        return delay_ms < 0 and TF("Sound {ms} ms earlier", ms) or TF("Sound {ms} ms later", ms)
     end
-    return boost > 0 and string.format("+%d dB", boost) or "Off"
+    return boost > 0 and string.format("+%d dB", boost) or T("Off")
 end
 
 local SUB_ROWS = {
-    { id = "size", label = "Size" },
-    { id = "pos", label = "Height" },
-    { id = "delay", label = "Timing" },
-    { id = "find", label = "Find subtitles online" },
+    { id = "size", label = N_("Size") },
+    { id = "pos", label = N_("Height") },
+    { id = "delay", label = N_("Timing") },
+    { id = "find", label = N_("Find subtitles online") },
 }
 
 -- Subtitles found online (through the Jellyfin server's subtitle plugins). state is
@@ -288,12 +321,12 @@ local finder = { state = "searching", items = {}, row = 1, first = 1, msg = "" }
 local function track_name(id)
     for _, t in ipairs(mp.get_property_native("track-list") or {}) do
         if t.type == "sub" and t.id == id then
-            local name = t.title or t.lang or ("Track " .. id)
+            local name = t.title or t.lang or TF("Track {n}", id)
             if t.title and t.lang and not t.title:find(t.lang, 1, true) then name = t.title end
             return name
         end
     end
-    return "Off"
+    return T("Off")
 end
 
 local function sub_value(id)
@@ -303,12 +336,13 @@ local function sub_value(id)
         return string.format("%d %%", math.floor(mp.get_property_number("sub-scale", 1) * 100 + 0.5))
     elseif id == "pos" then
         local p = mp.get_property_number("sub-pos", 100)
-        if p >= 100 then return "Bottom" end
-        return string.format("%d higher", 100 - p)
+        if p >= 100 then return T("Bottom") end
+        return TF("{percent} higher", 100 - p)
     else
         local d = mp.get_property_number("sub-delay", 0)
-        if math.abs(d) < 0.05 then return "In sync" end
-        return string.format("%+.1f s %s", d, d > 0 and "later" or "earlier")
+        if math.abs(d) < 0.05 then return T("In sync") end
+        local s = string.format("%+.1f", d)
+        return d > 0 and TF("{seconds} s later", s) or TF("{seconds} s earlier", s)
     end
 end
 
@@ -330,14 +364,14 @@ local function draw_pick(a)
     end
     box(a, px0 + #fade * 16, 0, W, H, 0, "17110D", "70")
     -- the header sits below the top subtitle line, which is centred at the very top
-    text(a, x0, 124, 4, 38, TEXT, "Subtitles", true)
+    text(a, x0, 124, 4, 38, TEXT, T("Subtitles"), true)
     if #pick.list > shown then
         text(a, x0 + 190, 126, 4, 24, DIM, pick.row .. " / " .. #pick.list, false)
     end
-    for c, label in ipairs({ "Bottom", "Top" }) do
+    for c, label in ipairs({ T("Bottom"), T("Top") }) do
         local cx = (c == 1) and cb or ct
         local here = (pick.col == c)
-        text(a, cx, 106, 5, 22, here and ACCENT or DIM, (c == 1) and "▁ line" or "▔ line", true)
+        text(a, cx, 106, 5, 22, here and ACCENT or DIM, (c == 1) and ("▁ " .. T("line")) or ("▔ " .. T("line")), true)
         text(a, cx, 140, 5, 28, here and TEXT or DIM, label, here)
     end
     local y0 = 186
@@ -346,7 +380,7 @@ local function draw_pick(a)
         local ry = y0 + (k - pick.first) * rh
         local sel = (k == pick.row)
         if sel then box(a, x0 - 18, ry, x1 + 18, ry + rh - 10, 14, "FFFFFF", "D8") end
-        local name = (id == "no") and "Off" or esc(track_name(id))
+        local name = (id == "no") and T("Off") or esc(track_name(id))
         text(a, x0 + 10, ry + (rh - 10) / 2, 4, 30, TEXT, name, sel)
         for c = 1, 2 do
             local cx, cy = (c == 1) and cb or ct, ry + (rh - 10) / 2
@@ -359,7 +393,7 @@ local function draw_pick(a)
             if on then box(a, cx - 9, cy - 9, cx + 9, cy + 9, 9, focused and "FFFFFF" or ACCENT, "00") end
         end
     end
-    text(a, (px0 + W) / 2, H - 46, 5, 24, DIM, "▲ ▼ track    ◀ ▶ Bottom / Top    OK put it there    Back done", false)
+    text(a, (px0 + W) / 2, H - 46, 5, 24, DIM, T("▲ ▼ track    ◀ ▶ Bottom / Top    OK put it there    Back done"), false)
 end
 
 -- While the control bar is up, the bottom subtitle line moves above it (it would sit on the
@@ -409,7 +443,7 @@ local function render()
     if zone ~= "timeline" then
         local title = mp.get_property("force-media-title") or mp.get_property("media-title") or ""
         text(a, 96, 760, 4, 46, TEXT, esc(title), true)
-        if next_label then text(a, W - 96, 760, 6, 28, DIM, "Up next: " .. esc(next_label), false) end
+        if next_label then text(a, W - 96, 760, 6, 28, DIM, esc(TF("Up next: {title}", next_label)), false) end
     end
 
     -- progress bar with elapsed / remaining time; on the timeline it shows the scrub cursor
@@ -435,7 +469,7 @@ local function render()
         box(a, lx - 78, label_y - 26, lx + 78, label_y + 22, 12, BG, "30")
         text(a, lx, label_y - 2, 5, 34, TEXT, fmt(scrub), true)
         show_thumb(sx, y - 40)
-        text(a, W / 2, 1040, 5, 26, DIM, "◀ ▶ move    OK jump here    ▼ back to the buttons", false)
+        text(a, W / 2, 1040, 5, 26, DIM, T("◀ ▶ move    OK jump here    ▼ back to the buttons"), false)
     else
         hide_thumb()
         box(a, x0 + (x1 - x0) * frac - 11, y - 11, x0 + (x1 - x0) * frac + 11, y + 11, 11, TEXT, "00")
@@ -471,17 +505,17 @@ local function render()
         local px0, py0, pw = W - 96 - 680, 240, 680
         local rh = 92
         box(a, px0, py0, px0 + pw, py0 + 90 + #SUB_ROWS * rh, 22, "221B16", "08")
-        text(a, px0 + 36, py0 + 48, 4, 34, TEXT, "Subtitles", true)
+        text(a, px0 + 36, py0 + 48, 4, 34, TEXT, T("Subtitles"), true)
         for i, r in ipairs(SUB_ROWS) do
             local ry = py0 + 90 + (i - 1) * rh
             local sel = (i == sub_row)
             box(a, px0 + 18, ry, px0 + pw - 18, ry + rh - 12, 14, sel and ACCENT or "FFFFFF", sel and "00" or "E8")
-            text(a, px0 + 46, ry + (rh - 12) / 2, 4, 32, sel and "FFFFFF" or TEXT, r.label, sel)
+            text(a, px0 + 46, ry + (rh - 12) / 2, 4, 32, sel and "FFFFFF" or TEXT, T(r.label), sel)
             text(a, px0 + pw - 46, ry + (rh - 12) / 2, 6, 32, sel and "FFFFFF" or TEXT,
-                r.id == "find" and "OK  ›" or ("◀  " .. sub_value(r.id) .. "  ▶"), sel)
+                r.id == "find" and (T("OK") .. "  ›") or ("◀  " .. sub_value(r.id) .. "  ▶"), sel)
         end
-        local hint = "▲ ▼ choose    ◀ ▶ change    OK done"
-        if SUB_ROWS[sub_row].id == "find" then hint = "Searches through your Jellyfin server" end
+        local hint = T("▲ ▼ choose    ◀ ▶ change    OK done")
+        if SUB_ROWS[sub_row].id == "find" then hint = T("Searches through your Jellyfin server") end
         text(a, px0 + pw / 2, py0 + 90 + #SUB_ROWS * rh + 34, 5, 24, DIM, hint, false)
     end
 
@@ -493,11 +527,11 @@ local function render()
         local shown = math.min(#finder.items, FIND_ROWS)
         local body = (finder.state == "list") and shown * rh or 2 * rh
         box(a, px0, py0, px0 + pw, py0 + 90 + body + 60, 22, "221B16", "08")
-        text(a, px0 + 36, py0 + 48, 4, 34, TEXT, "Find subtitles", true)
+        text(a, px0 + 36, py0 + 48, 4, 34, TEXT, T("Find subtitles"), true)
         if finder.state == "list" and #finder.items > shown then
             text(a, px0 + pw - 36, py0 + 50, 6, 24, DIM, finder.row .. " / " .. #finder.items, false)
         end
-        local hint = "Back done"
+        local hint = T("Back done")
         if finder.state == "list" then
             for k = finder.first, math.min(finder.first + shown - 1, #finder.items) do
                 local it = finder.items[k]
@@ -507,16 +541,16 @@ local function render()
                 text(a, px0 + 46, ry + 26, 4, 30, sel and "FFFFFF" or TEXT, esc(it.label or ""), sel)
                 text(a, px0 + 46, ry + 58, 4, 22, sel and "FFFFFF" or DIM, esc(it.detail or ""), false)
             end
-            hint = "▲ ▼ choose    OK download    Back done"
+            hint = T("▲ ▼ choose    OK download    Back done")
         else
             local say = {
-                searching = "Searching…",
-                downloading = wrap("Downloading " .. finder.msg .. "…", 56),
-                done = wrap("✓  Added and switched on: " .. finder.msg, 56),
+                searching = T("Searching…"),
+                downloading = wrap(TF("Downloading {name}…", finder.msg), 56),
+                done = wrap("✓  " .. TF("Added and switched on: {name}", finder.msg), 56),
                 error = wrap(finder.msg, 56),
             }
             text(a, px0 + 46, py0 + 90 + rh, 4, 30, TEXT, say[finder.state] or "", false)
-            if finder.state == "done" or finder.state == "error" then hint = "OK done" end
+            if finder.state == "done" or finder.state == "error" then hint = T("OK done") end
         end
         text(a, px0 + pw / 2, py0 + 90 + body + 30, 5, 24, DIM, hint, false)
     end
@@ -526,18 +560,18 @@ local function render()
         local px0, py0, pw = W - 96 - 680, 240, 680
         local rh = 92
         box(a, px0, py0, px0 + pw, py0 + 90 + #SOUND_ROWS * rh, 22, "221B16", "08")
-        text(a, px0 + 36, py0 + 48, 4, 34, TEXT, "Sound", true)
+        text(a, px0 + 36, py0 + 48, 4, 34, TEXT, T("Sound"), true)
         for i, r in ipairs(SOUND_ROWS) do
             local ry = py0 + 90 + (i - 1) * rh
             local sel = (i == sound_row)
             box(a, px0 + 18, ry, px0 + pw - 18, ry + rh - 12, 14, sel and ACCENT or "FFFFFF", sel and "00" or "E8")
-            text(a, px0 + 46, ry + (rh - 12) / 2, 4, 32, sel and "FFFFFF" or TEXT, r.label, sel)
+            text(a, px0 + 46, ry + (rh - 12) / 2, 4, 32, sel and "FFFFFF" or TEXT, T(r.label), sel)
             text(a, px0 + pw - 46, ry + (rh - 12) / 2, 6, 32, sel and "FFFFFF" or TEXT,
                 "◀  " .. sound_value(r.id) .. "  ▶", sel)
         end
-        local hint = "▲ ▼ choose    ◀ ▶ change    OK done"
+        local hint = T("▲ ▼ choose    ◀ ▶ change    OK done")
         if SOUND_ROWS[sound_row].id == "delay" then
-            hint = "Lips move before you hear them? ◀ for sound earlier"
+            hint = T("Lips move before you hear them? ◀ for sound earlier")
         end
         text(a, px0 + pw / 2, py0 + 90 + #SOUND_ROWS * rh + 34, 5, 24, DIM, hint, false)
     end
@@ -548,12 +582,12 @@ local function render()
 end
 
 -- ---------------------------------------------------------------- Skip intro / credits
-local SKIP_LABEL = { Intro = "Skip intro", Recap = "Skip recap", Preview = "Skip preview",
-                     Outro = "Skip credits", Commercial = "Skip ad" }
+local SKIP_LABEL = { Intro = N_("Skip intro"), Recap = N_("Skip recap"), Preview = N_("Skip preview"),
+                     Outro = N_("Skip credits"), Commercial = N_("Skip ad") }
 
 local function skip_label(seg)
-    if seg.kind == "Outro" and next_label then return "Next episode" end
-    return SKIP_LABEL[seg.kind] or "Skip"
+    if seg.kind == "Outro" and next_label then return T("Next episode") end
+    return T(SKIP_LABEL[seg.kind] or N_("Skip"))
 end
 
 local function draw_skip()
@@ -568,7 +602,7 @@ local function draw_skip()
     local x1, y1 = W - 96, H - 120
     box(a, x1 - w, y1 - 78, x1, y1, 39, "FFFFFF", "00")
     text(a, x1 - w / 2, y1 - 39, 5, 36, "17110D", label .. "  ›", true)
-    text(a, x1 - w / 2, y1 + 26, 5, 24, TEXT, "Press OK", false)
+    text(a, x1 - w / 2, y1 + 26, 5, 24, TEXT, T("Press OK"), false)
     skip_overlay.data = a.text
     skip_overlay:update()
 end
@@ -658,9 +692,9 @@ local function draw_card()
     local w, h = 640, 250
     local x0, y0 = x1 - w, y1 - h
     box(a, x0, y0, x1, y1, 26, "221B16", "10")
-    text(a, x0 + 40, y0 + 52, 4, 26, DIM, "Up next", false)
+    text(a, x0 + 40, y0 + 52, 4, 26, DIM, T("Up next"), false)
     text(a, x0 + 40, y0 + 98, 4, 36, TEXT, esc(next_label or ""), true)
-    local labels = { upnext.autoplay and ("Play now (" .. card_left(t) .. ")") or "Play now", "Cancel" }
+    local labels = { upnext.autoplay and TF("Play now ({time})", card_left(t)) or T("Play now"), T("Cancel") }
     local bx = x0 + 40
     for i, l in ipairs(labels) do
         local bw = 70 + #l * 15
@@ -884,16 +918,16 @@ mp.register_script_message("set-sub-results", function(json)
     if type(r) ~= "table" then return end
     if r.items then
         finder.state, finder.items, finder.row, finder.first = "list", r.items, 1, 1
-        if #r.items == 0 then finder.state, finder.msg = "error", "Nothing found." end
+        if #r.items == 0 then finder.state, finder.msg = "error", T("Nothing found.") end
     elseif r.done then
         finder.state, finder.msg = "done", r.done
     else
-        finder.state, finder.msg = "error", r.error or "Something went wrong."
+        finder.state, finder.msg = "error", r.error or T("Something went wrong.")
     end
     if is_open and zone == "find" then
         render()
     elseif r.done then
-        mp.osd_message("Subtitles added: " .. r.done, 3)
+        mp.osd_message(TF("Subtitles added: {name}", r.done), 3)
     end
 end)
 

@@ -8,1740 +8,1740 @@ msgstr ""
 
 #: src/api.rs
 msgid "Version {number}"
-msgstr ""
+msgstr "版本 {number}"
 
 #: src/api.rs
 msgid "Matches this file"
-msgstr ""
+msgstr "符合這個檔案"
 
 #: src/api.rs
 msgid "For the hard of hearing"
-msgstr ""
+msgstr "聽障輔助"
 
 #: src/api.rs
 msgid "Machine translated"
-msgstr ""
+msgstr "機器翻譯"
 
 #: src/api.rs
 msgid "{count} downloads"
-msgstr ""
+msgstr "{count} 次下載"
 
 #: src/bluetooth.rs
 msgid "Play the sound here"
-msgstr ""
+msgstr "從這裡播放聲音"
 
 #: src/bluetooth.rs ui/app.slint
 msgid "Connect"
-msgstr ""
+msgstr "連線"
 
 #: src/bluetooth.rs
 msgid "Pair and connect"
-msgstr ""
+msgstr "配對並連線"
 
 #: src/bluetooth.rs
 msgid "Disconnect"
-msgstr ""
+msgstr "中斷連線"
 
 #: src/bluetooth.rs
 msgid "Forget this device"
-msgstr ""
+msgstr "忘記這個裝置"
 
 #: src/bluetooth.rs
 msgid "The Bluetooth service (BlueZ) isn't running on this device."
-msgstr ""
+msgstr "這台裝置上的藍牙服務（BlueZ）沒有在執行。"
 
 #: src/bluetooth.rs
 msgid "This device has no Bluetooth adapter."
-msgstr ""
+msgstr "這台裝置沒有藍牙介面卡。"
 
 #: src/bluetooth.rs
 msgid "Bluetooth is switched off for the whole system. Turn it on with: sudo rfkill unblock bluetooth"
-msgstr ""
+msgstr "整個系統的藍牙已關閉。請用這個指令開啟：sudo rfkill unblock bluetooth"
 
 #: src/bluetooth.rs
 msgid "Paired, but this device has no Bluetooth audio service to play through it. Install PipeWire, or bluez-alsa (see Couchfin's Bluetooth guide)."
-msgstr ""
+msgstr "已配對，但這台裝置沒有可透過它播放的藍牙音訊服務。請安裝 PipeWire 或 bluez-alsa（請參閱 Couchfin 的藍牙說明）。"
 
 #: src/bluetooth.rs
 msgid "The speaker refused to pair. Put it in pairing mode and try again."
-msgstr ""
+msgstr "喇叭拒絕配對。請讓它進入配對模式後再試一次。"
 
 #: src/bluetooth.rs
 msgid "The speaker didn't answer. Check it's on and nearby, then try again."
-msgstr ""
+msgstr "喇叭沒有回應。請確認已開機且在附近，再試一次。"
 
 #: src/bluetooth.rs
 msgid "Not allowed to use Bluetooth. Check the D-Bus policy for org.bluez."
-msgstr ""
+msgstr "沒有使用藍牙的權限。請檢查 org.bluez 的 D-Bus 政策。"
 
 #: src/bluetooth.rs
 msgid "Bluetooth isn't available here (no system D-Bus)."
-msgstr ""
+msgstr "這裡無法使用藍牙（沒有系統 D-Bus）。"
 
 #: src/bluetooth.rs
 msgid "Bluetooth: {error}"
-msgstr ""
+msgstr "藍牙：{error}"
 
 #: src/i18n.rs
 msgid "{n} downloads"
-msgstr ""
+msgstr "{n} 次下載"
 
 #: src/main.rs src/player.rs assets/couchfin.lua
 msgid "Off"
-msgstr ""
+msgstr "關閉"
 
 #: src/main.rs
 msgid "After 5 minutes"
-msgstr ""
+msgstr "5 分鐘後"
 
 #: src/main.rs
 msgid "After 10 minutes"
-msgstr ""
+msgstr "10 分鐘後"
 
 #: src/main.rs
 msgid "After 20 minutes"
-msgstr ""
+msgstr "20 分鐘後"
 
 #: src/main.rs
 msgid "After 30 minutes"
-msgstr ""
+msgstr "30 分鐘後"
 
 #: src/main.rs
 msgid "Backdrops"
-msgstr ""
+msgstr "背景圖"
 
 #: src/main.rs
 msgid "Night clock"
-msgstr ""
+msgstr "夜間時鐘"
 
 #: src/main.rs
 msgid "中文 (any)"
-msgstr ""
+msgstr "中文（不限）"
 
 #: src/main.rs
 msgid "Thai"
-msgstr ""
+msgstr "泰文"
 
 #: src/main.rs
 msgid "Arabic"
-msgstr ""
+msgstr "阿拉伯文"
 
 #: src/main.rs
 msgid "Hindi"
-msgstr ""
+msgstr "印地文"
 
 #: src/main.rs
 msgid "Automatic"
-msgstr ""
+msgstr "自動"
 
 #: src/main.rs
 msgid "Always"
-msgstr ""
+msgstr "一律"
 
 #: src/main.rs
 msgid "Never"
-msgstr ""
+msgstr "永不"
 
 #: src/main.rs
 msgid "Standard"
-msgstr ""
+msgstr "標準"
 
 #: src/main.rs
 msgid "Large"
-msgstr ""
+msgstr "大"
 
 #: src/main.rs
 msgid "Extra large"
-msgstr ""
+msgstr "特大"
 
 #: src/main.rs
 msgid "Quiet"
-msgstr ""
+msgstr "小聲"
 
 #: src/main.rs
 msgid "Medium"
-msgstr ""
+msgstr "中等"
 
 #: src/main.rs
 msgid "Loud"
-msgstr ""
+msgstr "大聲"
 
 #: src/main.rs
 msgid "A–Z"
-msgstr ""
+msgstr "A–Z"
 
 #: src/main.rs
 msgid "Newly added"
-msgstr ""
+msgstr "最新加入"
 
 #: src/main.rs
 msgid "Year"
-msgstr ""
+msgstr "年份"
 
 #: src/main.rs
 msgid "Rating"
-msgstr ""
+msgstr "評分"
 
 #: src/main.rs
 msgid "Recently watched"
-msgstr ""
+msgstr "最近觀看"
 
 #: src/main.rs
 msgid "Continue watching"
-msgstr ""
+msgstr "繼續觀看"
 
 #: src/main.rs
 msgid "Top rated"
-msgstr ""
+msgstr "評分最高"
 
 #: src/main.rs
 msgid "Not watched yet"
-msgstr ""
+msgstr "尚未觀看"
 
 #: src/main.rs
 msgid "All titles · {sort}"
-msgstr ""
+msgstr "所有作品 · {sort}"
 
 #: src/main.rs ui/app.slint
 msgid "All"
-msgstr ""
+msgstr "全部"
 
 #: src/main.rs
 msgid "Not watched"
-msgstr ""
+msgstr "未觀看"
 
 #: src/main.rs
 msgid "In progress"
-msgstr ""
+msgstr "看到一半"
 
 #: src/main.rs
 msgid "Watched"
-msgstr ""
+msgstr "已觀看"
 
 #: src/main.rs
 msgid "Favourites"
-msgstr ""
+msgstr "我的最愛"
 
 #: src/main.rs ui/app.slint
 msgid "Grid"
-msgstr ""
+msgstr "格狀"
 
 #: src/main.rs ui/app.slint
 msgid "List"
-msgstr ""
+msgstr "清單"
 
 #: src/main.rs ui/app.slint
 msgid "Showcase"
-msgstr ""
+msgstr "展示"
 
 #: src/main.rs
 msgid "Today"
-msgstr ""
+msgstr "今天"
 
 #: src/main.rs
 msgid "Yesterday"
-msgstr ""
+msgstr "昨天"
 
 #: src/main.rs
 msgid "Couldn't load home: {error}"
-msgstr ""
+msgstr "無法載入首頁：{error}"
 
 #: src/main.rs
 msgid "Library"
-msgstr ""
+msgstr "媒體庫"
 
 #: src/main.rs
 msgid "App"
-msgstr ""
+msgstr "應用程式"
 
 #: src/main.rs
 msgid "Opening {app}…"
-msgstr ""
+msgstr "正在開啟 {app}…"
 
 #: src/main.rs
 msgid "Couldn't open {app}: {error}"
-msgstr ""
+msgstr "無法開啟 {app}：{error}"
 
 #: src/main.rs
 msgid "Search in {library}"
-msgstr ""
+msgstr "在「{library}」中搜尋"
 
 #: src/main.rs ui/app.slint
 msgid "Search"
-msgstr ""
+msgstr "搜尋"
 
 #: src/main.rs
 msgid "Type to search this library (pinyin and romanised Korean work too)"
-msgstr ""
+msgstr "輸入文字搜尋這個媒體庫（也可以用拼音和韓文羅馬拼音）"
 
 #: src/main.rs
 msgid "Find movies, shows and episodes"
-msgstr ""
+msgstr "搜尋電影、影集和單集"
 
 #: src/main.rs
 msgid "Nothing found for “{query}”"
-msgstr ""
+msgstr "找不到「{query}」"
 
 #: src/main.rs
 msgid "1 result"
-msgstr ""
+msgstr "1 個結果"
 
 #: src/main.rs
 msgid "{count} results"
-msgstr ""
+msgstr "{count} 個結果"
 
 #: src/main.rs assets/couchfin.lua
 msgid "Searching…"
-msgstr ""
+msgstr "搜尋中…"
 
 #: src/main.rs
 msgid "Search failed: {error}"
-msgstr ""
+msgstr "搜尋失敗：{error}"
 
 #: src/main.rs ui/app.slint
 msgid "Loading…"
-msgstr ""
+msgstr "載入中…"
 
 #: src/main.rs ui/app.slint
 msgid "History"
-msgstr ""
+msgstr "觀看紀錄"
 
 #: src/main.rs
 msgid "Nothing watched yet"
-msgstr ""
+msgstr "還沒有看過任何內容"
 
 #: src/main.rs
 msgid "Couldn't load history: {error}"
-msgstr ""
+msgstr "無法載入觀看紀錄：{error}"
 
 #: src/main.rs
 msgid "Resume {time}"
-msgstr ""
+msgstr "從 {time} 繼續"
 
 #: src/main.rs ui/app.slint
 msgid "Start over"
-msgstr ""
+msgstr "從頭開始"
 
 #: src/main.rs ui/app.slint assets/couchfin.lua
 msgid "Play"
-msgstr ""
+msgstr "播放"
 
 #: src/main.rs
 msgid "Trailer"
-msgstr ""
+msgstr "預告片"
 
 #: src/main.rs
 msgid "Mark unwatched"
-msgstr ""
+msgstr "標為未觀看"
 
 #: src/main.rs
 msgid "Mark watched"
-msgstr ""
+msgstr "標為已觀看"
 
 #: src/main.rs
 msgid "♥ Favourite"
-msgstr ""
+msgstr "♥ 最愛"
 
 #: src/main.rs
 msgid "♡ Favourite"
-msgstr ""
+msgstr "♡ 最愛"
 
 #: src/main.rs
 msgid "Nothing else with {person} here"
-msgstr ""
+msgstr "這裡沒有 {person} 的其他作品"
 
 #: src/main.rs
 msgid "Couldn't load: {error}"
-msgstr ""
+msgstr "無法載入：{error}"
 
 #: src/main.rs
 msgid "Playback"
-msgstr ""
+msgstr "播放"
 
 #: src/main.rs
 msgid "Remote"
-msgstr ""
+msgstr "遙控器"
 
 #: src/main.rs assets/couchfin.lua
 msgid "Sound"
-msgstr ""
+msgstr "聲音"
 
 #: src/main.rs
 msgid "Bluetooth"
-msgstr ""
+msgstr "藍牙"
 
 #: src/main.rs
 msgid "Display"
-msgstr ""
+msgstr "顯示"
 
 #: src/main.rs
 msgid "Language"
-msgstr ""
+msgstr "語言"
 
 #: src/main.rs
 msgid "Account"
-msgstr ""
+msgstr "帳號"
 
 #: src/main.rs
 msgid "About"
-msgstr ""
+msgstr "關於"
 
 #: src/main.rs
 msgid "Where the sound comes out: this box's speakers, the TV over HDMI, or a Bluetooth speaker. Automatic switches to a Bluetooth speaker when it connects and back when it goes. Takes effect from the next video, in every app."
-msgstr ""
+msgstr "聲音從哪裡播出：這台機上盒的喇叭、透過 HDMI 的電視，或藍牙喇叭。選「自動」時，藍牙喇叭連線就切換過去，斷線後再切回來。從下一部影片開始生效，所有應用程式皆適用。"
 
 #: src/main.rs
 msgid "{chosen} can't play right now, so sound goes to {current} until it can."
-msgstr ""
+msgstr "{chosen} 目前無法播放，所以聲音暫時改由 {current} 播出，直到它恢復為止。"
 
 #: src/main.rs
 msgid "The chosen output"
-msgstr ""
+msgstr "所選的輸出"
 
 #: src/main.rs
 msgid "the built-in output"
-msgstr ""
+msgstr "內建輸出"
 
 #: src/main.rs
 msgid "Sound output"
-msgstr ""
+msgstr "聲音輸出"
 
 #: src/main.rs
 msgid "Sound goes to the speaker once it's connected, and back to this device's own output when it disconnects. Bluetooth sound runs a fraction of a second late."
-msgstr ""
+msgstr "喇叭連線後聲音就會改由它播出，斷線時再回到這台裝置本身的輸出。藍牙聲音會稍微延遲一點點。"
 
 #: src/main.rs
 msgid "Not available"
-msgstr ""
+msgstr "無法使用"
 
 #: src/main.rs
 msgid "Looking…"
-msgstr ""
+msgstr "尋找中…"
 
 #: src/main.rs
 msgid "Asking the Bluetooth service what's here."
-msgstr ""
+msgstr "正在向藍牙服務查詢附近的裝置。"
 
 #: src/main.rs ui/app.slint
 msgid "On"
-msgstr ""
+msgstr "開啟"
 
 #: src/main.rs
 msgid "Play videos through Bluetooth speakers or headphones."
-msgstr ""
+msgstr "透過藍牙喇叭或耳機播放影片。"
 
 #: src/main.rs
 msgid "Find speakers"
-msgstr ""
+msgstr "尋找喇叭"
 
 #: src/main.rs
 msgid "Put the speaker in pairing mode (usually a long press on its Bluetooth button), then press OK here. It shows up below in a few seconds."
-msgstr ""
+msgstr "請讓喇叭進入配對模式（通常是長按它的藍牙按鈕），然後在這裡按 OK。幾秒後它就會出現在下方。"
 
 #: src/main.rs
 msgid "Working…"
-msgstr ""
+msgstr "處理中…"
 
 #: src/main.rs
 msgid "Sound plays here"
-msgstr ""
+msgstr "聲音從這裡播出"
 
 #: src/main.rs
 msgid "Connected"
-msgstr ""
+msgstr "已連線"
 
 #: src/main.rs
 msgid "Not connected"
-msgstr ""
+msgstr "未連線"
 
 #: src/main.rs
 msgid "New"
-msgstr ""
+msgstr "新裝置"
 
 #: src/main.rs
 msgid "Connected, but sound goes to {output} now. OK to play the sound here, disconnect or forget it."
-msgstr ""
+msgstr "已連線，但目前聲音由 {output} 播出。按 OK 可改從這裡播放、中斷連線或忘記此裝置。"
 
 #: src/main.rs
 msgid "another output"
-msgstr ""
+msgstr "其他輸出"
 
 #: src/main.rs
 msgid "Playing through {device}. OK to disconnect or forget it."
-msgstr ""
+msgstr "正透過 {device} 播放。按 OK 可中斷連線或忘記此裝置。"
 
 #: src/main.rs
 msgid "Paired. OK to connect, or forget it."
-msgstr ""
+msgstr "已配對。按 OK 可連線或忘記此裝置。"
 
 #: src/main.rs
 msgid "Found nearby. OK pairs and connects it."
-msgstr ""
+msgstr "在附近找到。按 OK 即可配對並連線。"
 
 #: src/main.rs
 msgid "What this remote button does while a video plays."
-msgstr ""
+msgstr "播放影片時這個遙控器按鍵的功能。"
 
 #: src/main.rs
 msgid "Second subtitle"
-msgstr ""
+msgstr "第二字幕"
 
 #: src/main.rs
 msgid "Two subtitles at once, for example one you know and one you're learning. While watching, the subtitle menu (▲) has a Bottom and a Top column: put any track on either line. Each show remembers its pair."
-msgstr ""
+msgstr "同時顯示兩種字幕，例如一種你看得懂的、一種你正在學的。觀看時，字幕選單（▲）有「下方」和「上方」兩欄，任何字幕軌都能放在任一行。每部影集會記住各自的組合。"
 
 #: src/main.rs
 msgid "Server conversion"
-msgstr ""
+msgstr "伺服器轉碼"
 
 #: src/main.rs
 msgid "Automatic: the server converts only videos this device can't play smoothly by itself."
-msgstr ""
+msgstr "自動：伺服器只轉碼這台裝置無法自行流暢播放的影片。"
 
 #: src/main.rs
 msgid "Match frame rate"
-msgstr ""
+msgstr "配合影格率"
 
 #: src/main.rs
 msgid "While a video plays, the TV switches to a refresh rate that suits it (a 25 fps film at 50 Hz), so motion doesn't stutter. The screen may go dark for a second when it starts and ends."
-msgstr ""
+msgstr "播放影片時，電視會切換到適合的更新率（例如 25 fps 的影片用 50 Hz），畫面移動就不會卡頓。開始和結束時螢幕可能會暗一秒。"
 
 #: src/main.rs
 msgid "Up next during credits"
-msgstr ""
+msgstr "片尾時顯示下一集"
 
 #: src/main.rs
 msgid "When an episode's end credits start, a card shows the next episode, with Play now and Cancel."
-msgstr ""
+msgstr "單集片尾字幕開始時，會出現下一集的卡片，附有「立即播放」和「取消」。"
 
 #: src/main.rs
 msgid "Autoplay next episode"
-msgstr ""
+msgstr "自動播放下一集"
 
 #: src/main.rs
 msgid "The next episode starts by itself after a short countdown. Cancel stops it for that time."
-msgstr ""
+msgstr "短暫倒數後自動開始播放下一集。按「取消」只會停止這一次。"
 
 #: src/main.rs
 msgid "Set up remote"
-msgstr ""
+msgstr "設定遙控器"
 
 #: src/main.rs
 msgid "Needs couchfin-remote"
-msgstr ""
+msgstr "需要 couchfin-remote"
 
 #: src/main.rs
 msgid "All buttons as they are"
-msgstr ""
+msgstr "所有按鍵維持原樣"
 
 #: src/main.rs
 msgid "Press each button of your remote once, so buttons that arrive as something else (OK, Back, Home, Menu, play/pause…) work here."
-msgstr ""
+msgstr "把遙控器上的每個按鍵各按一次，讓被辨識成其他按鍵的按鍵（OK、返回、首頁、選單、播放/暫停…）在這裡也能正常使用。"
 
 #: src/main.rs
 msgid "Learning buttons needs the couchfin-remote helper running on this device (see the README)."
-msgstr ""
+msgstr "學習按鍵需要這台裝置上正在執行 couchfin-remote 輔助程式（請參閱 README）。"
 
 #: src/main.rs
 msgid "Up during a video"
-msgstr ""
+msgstr "影片播放時按上"
 
 #: src/main.rs
 msgid "Down during a video"
-msgstr ""
+msgstr "影片播放時按下"
 
 #: src/main.rs
 msgid "Left during a video"
-msgstr ""
+msgstr "影片播放時按左"
 
 #: src/main.rs
 msgid "Right during a video"
-msgstr ""
+msgstr "影片播放時按右"
 
 #: src/main.rs
 msgid "OK during a video"
-msgstr ""
+msgstr "影片播放時按 OK"
 
 #: src/main.rs
 msgid "\"Show controls\" opens a bar with play/pause, seek, subtitles, audio and next episode."
-msgstr ""
+msgstr "「顯示控制列」會開啟一列按鈕，包含播放/暫停、快轉倒轉、字幕、音軌和下一集。"
 
 #: src/main.rs
 msgid "Forget learned buttons"
-msgstr ""
+msgstr "忘記已學習的按鍵"
 
 #: src/main.rs
 msgid "Nothing learned"
-msgstr ""
+msgstr "沒有學習過"
 
 #: src/main.rs
 msgid "Puts every remote back the way it came: every button learned in Set up remote is forgotten. Asks before it does."
-msgstr ""
+msgstr "讓所有遙控器恢復原狀：忘記在「設定遙控器」中學習過的所有按鍵。執行前會先詢問。"
 
 #: src/main.rs
 msgid "Video sound"
-msgstr ""
+msgstr "影片聲音"
 
 #: src/main.rs
 msgid "Night mode evens out the volume: quiet speech comes up, explosions and music come down. Clear voices lifts the dialogue over music and effects. Also on the control bar while watching."
-msgstr ""
+msgstr "夜間模式會讓音量更平均：小聲的對白變大聲，爆炸聲和音樂變小聲。清晰人聲會讓對白蓋過音樂和音效。觀看時也可以在控制列上切換。"
 
 #: src/main.rs assets/couchfin.lua
 msgid "Volume boost"
-msgstr ""
+msgstr "音量增強"
 
 #: src/main.rs
 msgid "Makes videos louder, like Kodi's volume amplification, for quiet speakers or quietly mixed videos. Loud scenes are kept from crackling. Also under the control bar's Sound button, in 1 dB steps."
-msgstr ""
+msgstr "讓影片更大聲，就像 Kodi 的音量放大，適合小聲的喇叭或混音偏小聲的影片。大聲的場景不會爆音。也可以在控制列的「聲音」按鈕中調整，每次 1 dB。"
 
 #: src/main.rs assets/couchfin.lua
 msgid "Audio delay"
-msgstr ""
+msgstr "聲音延遲"
 
 #: src/main.rs
 msgid "Moves the sound to match the picture. Bluetooth speakers play late, so choose Sound … earlier when lips move before you hear them. Kept for each speaker or output separately. Also under the control bar's Sound button, in 25 ms steps."
-msgstr ""
+msgstr "調整聲音讓它和畫面同步。藍牙喇叭的聲音會比較晚，如果嘴巴動了才聽到聲音，請選「聲音提早 …」。每個喇叭或輸出會分別記住。也可以在控制列的「聲音」按鈕中調整，每次 25 ms。"
 
 #: src/main.rs
 msgid "Interface sounds"
-msgstr ""
+msgstr "介面音效"
 
 #: src/main.rs
 msgid "Soft clicks when you move, select and go back."
-msgstr ""
+msgstr "移動、選取和返回時發出輕柔的點擊聲。"
 
 #: src/main.rs
 msgid "Sound volume"
-msgstr ""
+msgstr "音效音量"
 
 #: src/main.rs
 msgid "How loud the interface sounds are."
-msgstr ""
+msgstr "介面音效的音量大小。"
 
 #: src/main.rs assets/couchfin.lua
 msgid "Size"
-msgstr ""
+msgstr "大小"
 
 #: src/main.rs
 msgid "How big text and posters are. Choose Large or Extra large for a small TV or a far-away couch."
-msgstr ""
+msgstr "文字和海報的大小。電視較小或沙發離得較遠時，請選「大」或「特大」。"
 
 #: src/main.rs
 msgid "Screensaver"
-msgstr ""
+msgstr "螢幕保護程式"
 
 #: src/main.rs
 msgid "Starts when the remote hasn't been touched for a while."
-msgstr ""
+msgstr "遙控器一段時間沒有操作時啟動。"
 
 #: src/main.rs
 msgid "Screensaver style"
-msgstr ""
+msgstr "螢幕保護樣式"
 
 #: src/main.rs
 msgid "Backdrops: a slideshow of your titles. Night clock: a dim clock on black that drifts slowly, easy on the eyes and on the screen."
-msgstr ""
+msgstr "背景圖：輪播你的影片圖片。夜間時鐘：黑底上緩慢移動的暗色時鐘，不傷眼也不傷螢幕。"
 
 #: src/main.rs
 msgid "Preview screensaver"
-msgstr ""
+msgstr "預覽螢幕保護程式"
 
 #: src/main.rs
 msgid "Press OK to see the screensaver now; any button brings you back here."
-msgstr ""
+msgstr "按 OK 立即預覽螢幕保護程式，按任意鍵即可回到這裡。"
 
 #: src/main.rs
 msgid "Nothing else"
-msgstr ""
+msgstr "無"
 
 #: src/main.rs
 msgid "Automatic ({language})"
-msgstr ""
+msgstr "自動（{language}）"
 
 #: src/main.rs
 msgid "Interface language"
-msgstr ""
+msgstr "介面語言"
 
 #: src/main.rs
 msgid "The language of menus, settings and the player's buttons. Titles and descriptions come from your Jellyfin server."
-msgstr ""
+msgstr "選單、設定和播放器按鈕所用的語言。片名和簡介來自你的 Jellyfin 伺服器。"
 
 #: src/main.rs assets/couchfin.lua
 msgid "Subtitles"
-msgstr ""
+msgstr "字幕"
 
 #: src/main.rs
 msgid "As in your Jellyfin profile"
-msgstr ""
+msgstr "依照 Jellyfin 個人資料"
 
 #: src/main.rs
 msgid "The subtitle a video starts with. 简体中文 and 繁體中文 pick that script when the track says which; 中文 (any) takes either. A show keeps the one you switch to while watching."
-msgstr ""
+msgstr "影片開始時使用的字幕。若字幕軌有標明字體，選 简体中文 或 繁體中文 就會挑選對應的字體；選「中文（不限）」則兩者皆可。觀看時切換的字幕會被該影集記住。"
 
 #: src/main.rs
 msgid "Then"
-msgstr ""
+msgstr "其次"
 
 #: src/main.rs
 msgid "When a video has no subtitle in the first choice."
-msgstr ""
+msgstr "影片沒有第一選擇的字幕時使用。"
 
 #: src/main.rs
 msgid "Top subtitle"
-msgstr ""
+msgstr "上方字幕"
 
 #: src/main.rs
 msgid "Choose while watching"
-msgstr ""
+msgstr "觀看時選擇"
 
 #: src/main.rs
 msgid "With the second subtitle on: the line on top in a show's first episode."
-msgstr ""
+msgstr "開啟第二字幕時：影集第一集顯示在上方的那一行。"
 
 #: src/main.rs assets/couchfin.lua
 msgid "Audio"
-msgstr ""
+msgstr "音軌"
 
 #: src/main.rs
 msgid "The language a video starts in, when it has more than one."
-msgstr ""
+msgstr "影片有多種語言時，開始播放所使用的語言。"
 
 #: src/main.rs
 msgid "When a video has no audio in the first choice."
-msgstr ""
+msgstr "影片沒有第一選擇的音軌時使用。"
 
 #: src/main.rs ui/app.slint
 msgid "Server"
-msgstr ""
+msgstr "伺服器"
 
 #: src/main.rs
 msgid "The Jellyfin server Couchfin is connected to."
-msgstr ""
+msgstr "Couchfin 目前連線的 Jellyfin 伺服器。"
 
 #: src/main.rs
 msgid "Profiles"
-msgstr ""
+msgstr "個人檔案"
 
 #: src/main.rs
 msgid "A profile button on Home to switch between people who have signed in here, without signing in again."
-msgstr ""
+msgstr "在首頁顯示個人檔案按鈕，不用重新登入就能在曾於此登入的使用者之間切換。"
 
 #: src/main.rs
 msgid "User"
-msgstr ""
+msgstr "使用者"
 
 #: src/main.rs
 msgid "Switch to someone else who has signed in here, or add a user with Quick Connect."
-msgstr ""
+msgstr "切換到曾在這裡登入的其他使用者，或用快速連線新增使用者。"
 
 #: src/main.rs
 msgid "Profile PIN"
-msgstr ""
+msgstr "個人檔案 PIN 碼"
 
 #: src/main.rs
 msgid "Asks for a 4-digit PIN before anyone switches to this profile. Kept on this TV only."
-msgstr ""
+msgstr "切換到這個個人檔案前需要輸入 4 位數 PIN 碼。只儲存在這台電視上。"
 
 #: src/main.rs
 msgid "Sign out"
-msgstr ""
+msgstr "登出"
 
 #: src/main.rs
 msgid "Press OK to sign this user out of this device and show a new Quick Connect code."
-msgstr ""
+msgstr "按 OK 讓這位使用者從這台裝置登出，並顯示新的快速連線代碼。"
 
 #: src/main.rs
 msgid "Restart or turn off"
-msgstr ""
+msgstr "重新啟動或關機"
 
 #: src/main.rs
 msgid "Restart this TV box, or turn it off."
-msgstr ""
+msgstr "重新啟動這台電視盒，或將它關機。"
 
 #: src/main.rs
 msgid "Version"
-msgstr ""
+msgstr "版本"
 
 #: src/main.rs
 msgid "Project"
-msgstr ""
+msgstr "專案"
 
 #: src/main.rs
 msgid "Free and open source (MIT or Apache-2.0). Bug reports and ideas welcome."
-msgstr ""
+msgstr "免費開放原始碼（MIT 或 Apache-2.0）。歡迎回報問題和提供建議。"
 
 #: src/main.rs
 msgid "Choose a category with ▲ ▼, then press ▶ or OK."
-msgstr ""
+msgstr "用 ▲ ▼ 選擇類別，再按 ▶ 或 OK。"
 
 #: src/main.rs
 msgid "▲ ▼ choose, OK to pick, Back to cancel."
-msgstr ""
+msgstr "▲ ▼ 選擇，OK 確定，返回鍵取消。"
 
 #: src/main.rs
 msgid "OK switches it on or off."
-msgstr ""
+msgstr "按 OK 開啟或關閉。"
 
 #: src/main.rs
 msgid "Press OK to change."
-msgstr ""
+msgstr "按 OK 變更。"
 
 #: src/main.rs
 msgid "Reset"
-msgstr ""
+msgstr "重設"
 
 #: src/main.rs
 msgid "Add a device"
-msgstr ""
+msgstr "新增裝置"
 
 #: src/main.rs
 msgid "My devices"
-msgstr ""
+msgstr "我的裝置"
 
 #: src/main.rs
 msgid "Add a user…"
-msgstr ""
+msgstr "新增使用者…"
 
 #: src/main.rs
 msgid "Set a new PIN…"
-msgstr ""
+msgstr "設定新的 PIN 碼…"
 
 #: src/main.rs
 msgid "Keep them"
-msgstr ""
+msgstr "保留"
 
 #: src/main.rs
 msgid "Forget 1 learned button"
-msgstr ""
+msgstr "忘記 1 個已學習的按鍵"
 
 #: src/main.rs
 msgid "Forget {count} learned buttons"
-msgstr ""
+msgstr "忘記 {count} 個已學習的按鍵"
 
 #: src/main.rs
 msgid "Sound output: {output}. From the next video on."
-msgstr ""
+msgstr "聲音輸出：{output}。從下一部影片開始生效。"
 
 #: src/main.rs
 msgid "Couldn't change the sound output: {error}"
-msgstr ""
+msgstr "無法變更聲音輸出：{error}"
 
 #: src/main.rs
 msgid "Turning Bluetooth on…"
-msgstr ""
+msgstr "正在開啟藍牙…"
 
 #: src/main.rs
 msgid "Turning Bluetooth off…"
-msgstr ""
+msgstr "正在關閉藍牙…"
 
 #: src/main.rs
 msgid "Bluetooth is on"
-msgstr ""
+msgstr "藍牙已開啟"
 
 #: src/main.rs
 msgid "Bluetooth is off"
-msgstr ""
+msgstr "藍牙已關閉"
 
 #: src/main.rs
 msgid "Looking for speakers in pairing mode…"
-msgstr ""
+msgstr "正在尋找配對模式中的喇叭…"
 
 #: src/main.rs
 msgid "No speakers found. Is it in pairing mode?"
-msgstr ""
+msgstr "找不到喇叭。它在配對模式中嗎？"
 
 #: src/main.rs
 msgid "Found 1 speaker"
-msgstr ""
+msgstr "找到 1 個喇叭"
 
 #: src/main.rs
 msgid "Found {count} speakers"
-msgstr ""
+msgstr "找到 {count} 個喇叭"
 
 #: src/main.rs
 msgid "Pairing with {device}…"
-msgstr ""
+msgstr "正在與 {device} 配對…"
 
 #: src/main.rs
 msgid "Connecting to {device}…"
-msgstr ""
+msgstr "正在連線到 {device}…"
 
 #: src/main.rs
 msgid "Disconnecting {device}…"
-msgstr ""
+msgstr "正在中斷 {device} 的連線…"
 
 #: src/main.rs
 msgid "Forgetting {device}…"
-msgstr ""
+msgstr "正在忘記 {device}…"
 
 #: src/main.rs
 msgid "Connected to {device}"
-msgstr ""
+msgstr "已連線到 {device}"
 
 #: src/main.rs
 msgid "{device} disconnected"
-msgstr ""
+msgstr "{device} 已中斷連線"
 
 #: src/main.rs
 msgid "{device} forgotten"
-msgstr ""
+msgstr "已忘記 {device}"
 
 #: src/main.rs
 msgid "Switched to {user}"
-msgstr ""
+msgstr "已切換到 {user}"
 
 #: src/main.rs
 msgid "Press Back to cancel"
-msgstr ""
+msgstr "按返回鍵取消"
 
 #: src/main.rs
 msgid "Can't reach a Jellyfin server there: {error}"
-msgstr ""
+msgstr "無法連上該位址的 Jellyfin 伺服器：{error}"
 
 #: src/main.rs
 msgid "Wrong user name or password"
-msgstr ""
+msgstr "使用者名稱或密碼錯誤"
 
 #: src/main.rs
 msgid "Connected to {server}"
-msgstr ""
+msgstr "已連線到 {server}"
 
 #: src/main.rs
 msgid "⇧ Shift"
-msgstr ""
+msgstr "⇧ Shift"
 
 #: src/main.rs ui/app.slint
 msgid "Space"
-msgstr ""
+msgstr "空格"
 
 #: src/main.rs
 msgid "Done"
-msgstr ""
+msgstr "完成"
 
 #: src/main.rs
 msgid "Learning buttons needs the couchfin-remote helper (see the README)"
-msgstr ""
+msgstr "學習按鍵需要 couchfin-remote 輔助程式（請參閱 README）"
 
 #: src/main.rs
 msgid "Remote setup closed: no button for a minute"
-msgstr ""
+msgstr "遙控器設定已關閉：一分鐘內沒有按任何鍵"
 
 #: src/main.rs
 msgid "Saved: every button already works"
-msgstr ""
+msgstr "已儲存：所有按鍵都能正常使用"
 
 #: src/main.rs
 msgid "Saved: 1 button learned"
-msgstr ""
+msgstr "已儲存：學會 1 個按鍵"
 
 #: src/main.rs
 msgid "Saved: {count} buttons learned"
-msgstr ""
+msgstr "已儲存：學會 {count} 個按鍵"
 
 #: src/main.rs
 msgid "Remote setup: {error}"
-msgstr ""
+msgstr "遙控器設定：{error}"
 
 #: src/main.rs
 msgid "Remote setup: lost the couchfin-remote helper"
-msgstr ""
+msgstr "遙控器設定：與 couchfin-remote 輔助程式失去連線"
 
 #: src/main.rs
 msgid "Teach Couchfin your remote"
-msgstr ""
+msgstr "讓 Couchfin 認識你的遙控器"
 
 #: src/main.rs
 msgid "All set?"
-msgstr ""
+msgstr "都設定好了嗎？"
 
 #: src/main.rs
 msgid "Button {number} of {total}"
-msgstr ""
+msgstr "第 {number} 個按鍵，共 {total} 個"
 
 #: src/main.rs
 msgid "The couchfin-remote helper isn't running"
-msgstr ""
+msgstr "couchfin-remote 輔助程式沒有在執行"
 
 #: src/main.rs
 msgid "Every remote is back the way it came"
-msgstr ""
+msgstr "所有遙控器都已恢復原狀"
 
 #: src/main.rs
 msgid "Couldn't reset the remote: {error}"
-msgstr ""
+msgstr "無法重設遙控器：{error}"
 
 #: src/main.rs
 msgid "Add profile"
-msgstr ""
+msgstr "新增個人檔案"
 
 #: src/main.rs
 msgid "Enter {user}'s PIN"
-msgstr ""
+msgstr "輸入 {user} 的 PIN 碼"
 
 #: src/main.rs
 msgid "Wrong PIN — try again"
-msgstr ""
+msgstr "PIN 碼錯誤，請再試一次"
 
 #: src/main.rs
 msgid "Type the same PIN again"
-msgstr ""
+msgstr "再輸入一次相同的 PIN 碼"
 
 #: src/main.rs
 msgid "Choose a 4-digit PIN"
-msgstr ""
+msgstr "設定 4 位數 PIN 碼"
 
 #: src/main.rs
 msgid "The two PINs were different — start again"
-msgstr ""
+msgstr "兩次輸入的 PIN 碼不同，請重新開始"
 
 #: src/main.rs
 msgid "PIN set: it is asked before switching to this profile"
-msgstr ""
+msgstr "PIN 碼已設定：切換到這個個人檔案前會要求輸入"
 
 #: src/main.rs
 msgid "PIN removed"
-msgstr ""
+msgstr "PIN 碼已移除"
 
 #: src/main.rs
 msgid "No buttons have been learned"
-msgstr ""
+msgstr "尚未學習任何按鍵"
 
 #: src/main.rs
 msgid "Wait a moment: Bluetooth is busy"
-msgstr ""
+msgstr "請稍候：藍牙忙碌中"
 
 #: src/main.rs
 msgid "Nothing here"
-msgstr ""
+msgstr "這裡沒有內容"
 
 #: src/main.rs
 msgid "Couldn't open: {error}"
-msgstr ""
+msgstr "無法開啟：{error}"
 
 #: src/main.rs
 msgid "No titles match “{filter}”"
-msgstr ""
+msgstr "沒有符合「{filter}」的作品"
 
 #: src/main.rs
 msgid "Couldn't save: {error}"
-msgstr ""
+msgstr "無法儲存：{error}"
 
 #: src/main.rs
 msgid "Couldn't open series: {error}"
-msgstr ""
+msgstr "無法開啟影集：{error}"
 
 #: src/main.rs
 msgid "Open show"
-msgstr ""
+msgstr "開啟影集"
 
 #: src/main.rs
 msgid "Details"
-msgstr ""
+msgstr "詳細資訊"
 
 #: src/main.rs
 msgid "Open"
-msgstr ""
+msgstr "開啟"
 
 #: src/main.rs
 msgid "Go to series"
-msgstr ""
+msgstr "前往影集"
 
 #: src/main.rs
 msgid "♥  Remove from Favourites"
-msgstr ""
+msgstr "♥  從我的最愛移除"
 
 #: src/main.rs
 msgid "♡  Add to Favourites"
-msgstr ""
+msgstr "♡  加入我的最愛"
 
 #: src/main.rs
 msgid "Remove from Continue Watching"
-msgstr ""
+msgstr "從繼續觀看移除"
 
 #: src/main.rs
 msgid "Remove from History"
-msgstr ""
+msgstr "從觀看紀錄移除"
 
 #: src/main.rs
 msgid "Close"
-msgstr ""
+msgstr "關閉"
 
 #: src/main.rs
 msgid "Which version?"
-msgstr ""
+msgstr "要播放哪個版本？"
 
 #: src/main.rs
 msgid "Next episode in {seconds}"
-msgstr ""
+msgstr "{seconds} 秒後播放下一集"
 
 #: src/main.rs
 msgid "Added to Favourites"
-msgstr ""
+msgstr "已加入我的最愛"
 
 #: src/main.rs
 msgid "Removed from Favourites"
-msgstr ""
+msgstr "已從我的最愛移除"
 
 #: src/main.rs
 msgid "Couldn't update: {error}"
-msgstr ""
+msgstr "無法更新：{error}"
 
 #: src/main.rs
 msgid "Marked as watched"
-msgstr ""
+msgstr "已標為已觀看"
 
 #: src/main.rs
 msgid "Marked as unwatched"
-msgstr ""
+msgstr "已標為未觀看"
 
 #: src/main.rs
 msgid "Removed from Continue Watching"
-msgstr ""
+msgstr "已從繼續觀看移除"
 
 #: src/main.rs
 msgid "Removed from History"
-msgstr ""
+msgstr "已從觀看紀錄移除"
 
 #: src/main.rs
 msgid "This TV box"
-msgstr ""
+msgstr "這台電視盒"
 
 #: src/main.rs
 msgid "Restart"
-msgstr ""
+msgstr "重新啟動"
 
 #: src/main.rs
 msgid "Turn off"
-msgstr ""
+msgstr "關機"
 
 #: src/main.rs
 msgid "{current} · {version} is out"
-msgstr ""
+msgstr "{current} · {version} 已推出"
 
 #: src/main.rs
 msgid "{current} · Checking…"
-msgstr ""
+msgstr "{current} · 檢查中…"
 
 #: src/main.rs
 msgid "{current} · Up to date"
-msgstr ""
+msgstr "{current} · 已是最新版本"
 
 #: src/main.rs
 msgid "Press OK to update to {version}. Couchfin restarts by itself when it's done, in about a minute."
-msgstr ""
+msgstr "按 OK 更新到 {version}。完成後 Couchfin 會自動重新啟動，大約需要一分鐘。"
 
 #: src/main.rs
 msgid "Couchfin {version} is out. Get it from github.com/{repo}/releases, or update it the way you installed it."
-msgstr ""
+msgstr "Couchfin {version} 已推出。請到 github.com/{repo}/releases 下載，或用當初安裝的方式更新。"
 
 #: src/main.rs
 msgid "Couchfin, a remote-first Jellyfin client. Press OK to look for a new version."
-msgstr ""
+msgstr "Couchfin，一款以遙控器操作為主的 Jellyfin 用戶端。按 OK 檢查新版本。"
 
 #: src/main.rs
 msgid "Updating: wait a moment"
-msgstr ""
+msgstr "更新中，請稍候"
 
 #: src/main.rs
 msgid "Get Couchfin {version} from github.com/{repo}/releases"
-msgstr ""
+msgstr "請到 github.com/{repo}/releases 下載 Couchfin {version}"
 
 #: src/main.rs
 msgid "Couchfin {version} is out"
-msgstr ""
+msgstr "Couchfin {version} 已推出"
 
 #: src/main.rs
 msgid "Couchfin is up to date"
-msgstr ""
+msgstr "Couchfin 已是最新版本"
 
 #: src/main.rs
 msgid "Couldn't check for updates: {error}"
-msgstr ""
+msgstr "無法檢查更新：{error}"
 
 #: src/main.rs
 msgid "Couchfin {version} is out: Settings → About to update"
-msgstr ""
+msgstr "Couchfin {version} 已推出：前往 設定 → 關於 進行更新"
 
 #: src/main.rs
 msgid "Updating to {version}…"
-msgstr ""
+msgstr "正在更新到 {version}…"
 
 #: src/main.rs
 msgid "Couldn't restart ({error}). Restart the box to use the new version."
-msgstr ""
+msgstr "無法重新啟動（{error}）。請重新啟動電視盒以使用新版本。"
 
 #: src/main.rs
 msgid "Restarting…"
-msgstr ""
+msgstr "正在重新啟動…"
 
 #: src/main.rs
 msgid "Turning off…"
-msgstr ""
+msgstr "正在關機…"
 
 #: src/main.rs
 msgid "Couldn't restart: {error}"
-msgstr ""
+msgstr "無法重新啟動：{error}"
 
 #: src/main.rs
 msgid "Couldn't turn off: {error}"
-msgstr ""
+msgstr "無法關機：{error}"
 
 #: src/main.rs
 msgid "Starting {title}…"
-msgstr ""
+msgstr "正在開始播放《{title}》…"
 
 #: src/main.rs
 msgid "Playback failed: {error}"
-msgstr ""
+msgstr "播放失敗：{error}"
 
 #: src/main.rs
 msgid "Couldn't open that: {error}"
-msgstr ""
+msgstr "無法開啟：{error}"
 
 #: src/main.rs
 msgid "Couldn't play that: {error}"
-msgstr ""
+msgstr "無法播放：{error}"
 
 #: src/main.rs
 msgid "Couldn't play the trailer: {error}"
-msgstr ""
+msgstr "無法播放預告片：{error}"
 
 #: src/main.rs
 msgid "Looking for Jellyfin servers on your network…"
-msgstr ""
+msgstr "正在網路上尋找 Jellyfin 伺服器…"
 
 #: src/main.rs
 msgid "No Jellyfin server answered on this network."
-msgstr ""
+msgstr "這個網路上沒有 Jellyfin 伺服器回應。"
 
 #: src/main.rs
 msgid "Server unreachable: {error} — retrying"
-msgstr ""
+msgstr "無法連上伺服器：{error}，正在重試"
 
 #: src/main.rs
 msgid "Quick Connect isn't available here ({error})."
-msgstr ""
+msgstr "這裡無法使用快速連線（{error}）。"
 
 #: src/output.rs
 msgid "Automatic: a Bluetooth speaker when one is connected"
-msgstr ""
+msgstr "自動：有藍牙喇叭連線時就使用它"
 
 #: src/output.rs
 msgid "{output} (not connected)"
-msgstr ""
+msgstr "{output}（未連線）"
 
 #: src/output.rs src/player.rs
 msgid "Nothing"
-msgstr ""
+msgstr "無"
 
 #: src/output.rs
 msgid "Automatic · {output}"
-msgstr ""
+msgstr "自動 · {output}"
 
 #: src/player.rs
 msgid "Show controls"
-msgstr ""
+msgstr "顯示控制列"
 
 #: src/player.rs
 msgid "Subtitle menu"
-msgstr ""
+msgstr "字幕選單"
 
 #: src/player.rs
 msgid "Audio menu"
-msgstr ""
+msgstr "音軌選單"
 
 #: src/player.rs
 msgid "Next subtitle"
-msgstr ""
+msgstr "下一個字幕"
 
 #: src/player.rs
 msgid "Next audio track"
-msgstr ""
+msgstr "下一個音軌"
 
 #: src/player.rs src/remote.rs
 msgid "Play / pause"
-msgstr ""
+msgstr "播放 / 暫停"
 
 #: src/player.rs assets/couchfin.lua
 msgid "Back 10 s"
-msgstr ""
+msgstr "倒轉 10 秒"
 
 #: src/player.rs assets/couchfin.lua
 msgid "Forward 30 s"
-msgstr ""
+msgstr "快轉 30 秒"
 
 #: src/player.rs src/remote.rs
 msgid "Volume up"
-msgstr ""
+msgstr "音量加大"
 
 #: src/player.rs src/remote.rs
 msgid "Volume down"
-msgstr ""
+msgstr "音量減小"
 
 #: src/player.rs
 msgid "Next chapter"
-msgstr ""
+msgstr "下一章節"
 
 #: src/player.rs
 msgid "Previous chapter"
-msgstr ""
+msgstr "上一章節"
 
 #: src/player.rs
 msgid "Night mode"
-msgstr ""
+msgstr "夜間模式"
 
 #: src/player.rs
 msgid "Clear voices"
-msgstr ""
+msgstr "清晰人聲"
 
 #: src/player.rs assets/couchfin.lua
 msgid "Sound {ms} ms earlier"
-msgstr ""
+msgstr "聲音提早 {ms} ms"
 
 #: src/player.rs assets/couchfin.lua
 msgid "Sound {ms} ms later"
-msgstr ""
+msgstr "聲音延後 {ms} ms"
 
 #: src/player.rs
 msgid "This Jellyfin user may not download subtitles. An admin can allow it: Dashboard › Users › Allow subtitle management."
-msgstr ""
+msgstr "這位 Jellyfin 使用者沒有下載字幕的權限。管理員可以開啟：控制台 › 使用者 › 允許字幕管理。"
 
 #: src/player.rs
 msgid "Couldn't search: {error}"
-msgstr ""
+msgstr "無法搜尋：{error}"
 
 #: src/player.rs
 msgid "Couldn't download it: {error}"
-msgstr ""
+msgstr "無法下載：{error}"
 
 #: src/player.rs
 msgid "Nothing found. The Jellyfin server needs a subtitle plugin, such as OpenSubtitles (Dashboard › Plugins)."
-msgstr ""
+msgstr "找不到字幕。Jellyfin 伺服器需要安裝字幕外掛，例如 OpenSubtitles（控制台 › 外掛）。"
 
 #: src/player.rs
 msgid "Downloaded"
-msgstr ""
+msgstr "已下載"
 
 #: src/player.rs
 msgid "Downloaded. It will be there the next time you play this."
-msgstr ""
+msgstr "已下載。下次播放時就會有這個字幕。"
 
 #: src/remote.rs
 msgid "Up"
-msgstr ""
+msgstr "上"
 
 #: src/remote.rs
 msgid "Down"
-msgstr ""
+msgstr "下"
 
 #: src/remote.rs
 msgid "Left"
-msgstr ""
+msgstr "左"
 
 #: src/remote.rs
 msgid "Right"
-msgstr ""
+msgstr "右"
 
 #: src/remote.rs assets/couchfin.lua
 msgid "OK"
-msgstr ""
+msgstr "OK"
 
 #: src/remote.rs ui/app.slint
 msgid "Back"
-msgstr ""
+msgstr "返回"
 
 #: src/remote.rs ui/app.slint
 msgid "Home"
-msgstr ""
+msgstr "首頁"
 
 #: src/remote.rs ui/app.slint
 msgid "Menu"
-msgstr ""
+msgstr "選單"
 
 #: src/remote.rs ui/app.slint assets/couchfin.lua
 msgid "Stop"
-msgstr ""
+msgstr "停止"
 
 #: src/remote.rs ui/app.slint
 msgid "Rewind"
-msgstr ""
+msgstr "倒轉"
 
 #: src/remote.rs
 msgid "Fast forward"
-msgstr ""
+msgstr "快轉"
 
 #: src/remote.rs
 msgid "Skipped {button}"
-msgstr ""
+msgstr "已略過「{button}」"
 
 #: src/remote.rs
 msgid "That button is already {button}"
-msgstr ""
+msgstr "這個按鍵已經是「{button}」"
 
 #: src/remote.rs ui/app.slint
 msgid "Skipped"
-msgstr ""
+msgstr "已略過"
 
 #: src/remote.rs ui/app.slint
 msgid "Works as it is"
-msgstr ""
+msgstr "可直接使用"
 
 #: src/remote.rs
 msgid "Learned ({key})"
-msgstr ""
+msgstr "已學會（{key}）"
 
 #: src/signin.rs
 msgid "Type the server's address first"
-msgstr ""
+msgstr "請先輸入伺服器位址"
 
 #: src/signin.rs
 msgid "Type your user name"
-msgstr ""
+msgstr "請輸入使用者名稱"
 
 #: ui/app.slint
 msgid "Settings"
-msgstr ""
+msgstr "設定"
 
 #: ui/app.slint
 msgid "Sign in with Quick Connect"
-msgstr ""
+msgstr "用快速連線登入"
 
 #: ui/app.slint
 msgid "On your phone or browser: Jellyfin → Profile → Quick Connect, enter this code."
-msgstr ""
+msgstr "在手機或瀏覽器上開啟 Jellyfin → 個人資料 → 快速連線，輸入這組代碼。"
 
 #: ui/app.slint
 msgid "Sign in with a password"
-msgstr ""
+msgstr "用密碼登入"
 
 #: ui/app.slint
 msgid "Change server"
-msgstr ""
+msgstr "變更伺服器"
 
 #: ui/app.slint
 msgid "Your Jellyfin server"
-msgstr ""
+msgstr "你的 Jellyfin 伺服器"
 
 #: ui/app.slint
 msgid "Sign in"
-msgstr ""
+msgstr "登入"
 
 #: ui/app.slint
 msgid "Type its address, for example 192.168.1.20 or jellyfin.example.com."
-msgstr ""
+msgstr "請輸入位址，例如 192.168.1.20 或 jellyfin.example.com。"
 
 #: ui/app.slint
 msgid "User name"
-msgstr ""
+msgstr "使用者名稱"
 
 #: ui/app.slint
 msgid "Password"
-msgstr ""
+msgstr "密碼"
 
 #: ui/app.slint
 msgid "Checking…"
-msgstr ""
+msgstr "檢查中…"
 
 #: ui/app.slint
 msgid "◀ ▶ ▲ ▼ choose a key · OK types it · Back hides the keyboard"
-msgstr ""
+msgstr "◀ ▶ ▲ ▼ 選擇按鍵 · OK 輸入 · 返回鍵收起鍵盤"
 
 #: ui/app.slint
 msgid "▲ ▼ choose · OK on a field opens the keyboard · or just type · Back to cancel"
-msgstr ""
+msgstr "▲ ▼ 選擇 · 在欄位上按 OK 開啟鍵盤 · 或直接輸入 · 返回鍵取消"
 
 #: ui/app.slint
 msgid "Type with the keys below"
-msgstr ""
+msgstr "用下方的按鍵輸入"
 
 #: ui/app.slint
 msgid "Clear"
-msgstr ""
+msgstr "清除"
 
 #: ui/app.slint
 msgid "Sort: {}"
-msgstr ""
+msgstr "排序：{}"
 
 #: ui/app.slint
 msgid "View: {}"
-msgstr ""
+msgstr "檢視：{}"
 
 #: ui/app.slint
 msgid "Filter"
-msgstr ""
+msgstr "篩選"
 
 #: ui/app.slint
 msgid "Cast & crew"
-msgstr ""
+msgstr "演員與工作人員"
 
 #: ui/app.slint
 msgid "More like this"
-msgstr ""
+msgstr "類似內容"
 
 #: ui/app.slint
 msgid "Show options"
-msgstr ""
+msgstr "顯示選項"
 
 #: ui/app.slint
 msgid "Who's watching?"
-msgstr ""
+msgstr "誰在看？"
 
 #: ui/app.slint
 msgid "◀ ▶ choose · OK switch · Back cancel"
-msgstr ""
+msgstr "◀ ▶ 選擇 · OK 切換 · 返回鍵取消"
 
 #: ui/app.slint
 msgid "▲ ▼ digit · OK next · ◀ delete · or type with number keys"
-msgstr ""
+msgstr "▲ ▼ 數字 · OK 下一位 · ◀ 刪除 · 或用數字鍵輸入"
 
 #: ui/app.slint
 msgid "Forward"
-msgstr ""
+msgstr "快轉"
 
 #: ui/app.slint
 msgid "Vol +"
-msgstr ""
+msgstr "音量 +"
 
 #: ui/app.slint
 msgid "Vol −"
-msgstr ""
+msgstr "音量 −"
 
 #: ui/app.slint
 msgid "SKIP"
-msgstr ""
+msgstr "略過"
 
 #: ui/app.slint
 msgid "Settings  ›  Remote"
-msgstr ""
+msgstr "設定  ›  遙控器"
 
 #: ui/app.slint
 msgid "The button to press lights up on the drawing."
-msgstr ""
+msgstr "要按的按鍵會在圖上亮起。"
 
 #: ui/app.slint
 msgid "Press that button on your remote, once. Couchfin hears it and moves on."
-msgstr ""
+msgstr "在遙控器上按一次那個按鍵。Couchfin 收到後就會繼續下一個。"
 
 #: ui/app.slint
 msgid "Your remote hasn't got that button? Press OK to skip it."
-msgstr ""
+msgstr "遙控器沒有這個按鍵嗎？按 OK 略過。"
 
 #: ui/app.slint
 msgid "Back  × 2"
-msgstr ""
+msgstr "返回  × 2"
 
 #: ui/app.slint
 msgid "Changed your mind? Press Back twice to leave. Nothing is changed."
-msgstr ""
+msgstr "改變主意了嗎？按兩次返回鍵即可離開，不會有任何變更。"
 
 #: ui/app.slint
 msgid "Start"
-msgstr ""
+msgstr "開始"
 
 #: ui/app.slint
 msgid "Not now"
-msgstr ""
+msgstr "稍後再說"
 
 #: ui/app.slint
 msgid "Only buttons that reach Couchfin as something else are changed, and only while Couchfin is open."
-msgstr ""
+msgstr "只會變更被 Couchfin 辨識成其他按鍵的按鍵，而且只在 Couchfin 開啟時生效。"
 
 #: ui/app.slint
 msgid "Press"
-msgstr ""
+msgstr "請按"
 
 #: ui/app.slint
 msgid "on your remote, once."
-msgstr ""
+msgstr "遙控器上的這個按鍵，按一次就好。"
 
 #: ui/app.slint
 msgid "Skip: my remote hasn't got a {} button"
-msgstr ""
+msgstr "略過：我的遙控器沒有「{}」鍵"
 
 #: ui/app.slint
 msgid "The arrows and OK are needed: every remote has them."
-msgstr ""
+msgstr "方向鍵和 OK 鍵是必要的，每支遙控器都有。"
 
 #: ui/app.slint
 msgid "Leave, nothing is changed"
-msgstr ""
+msgstr "離開，不做任何變更"
 
 #: ui/app.slint
 msgid "Saving…"
-msgstr ""
+msgstr "儲存中…"
 
 #: ui/app.slint
 msgid "choose"
-msgstr ""
+msgstr "選擇"
 
 #: ui/app.slint
 msgid "confirm — with the buttons you just taught"
-msgstr ""
+msgstr "確認（用你剛教會的按鍵）"
 
 #: ui/app.slint
 msgid "Save"
-msgstr ""
+msgstr "儲存"
 
 #: ui/app.slint assets/couchfin.lua
 msgid "Cancel"
-msgstr ""
+msgstr "取消"
 
 #: assets/couchfin.lua
 msgid "Pause"
-msgstr ""
+msgstr "暫停"
 
 #: assets/couchfin.lua
 msgid "Subtitle size, timing & download"
-msgstr ""
+msgstr "字幕大小、時間與下載"
 
 #: assets/couchfin.lua
 msgid "Sound, boost & delay"
-msgstr ""
+msgstr "聲音、增強與延遲"
 
 #: assets/couchfin.lua
 msgid "Next episode"
-msgstr ""
+msgstr "下一集"
 
 #: assets/couchfin.lua
 msgid "Height"
-msgstr ""
+msgstr "高度"
 
 #: assets/couchfin.lua
 msgid "Timing"
-msgstr ""
+msgstr "時間"
 
 #: assets/couchfin.lua
 msgid "Find subtitles online"
-msgstr ""
+msgstr "在線上尋找字幕"
 
 #: assets/couchfin.lua
 msgid "Track {n}"
-msgstr ""
+msgstr "第 {n} 軌"
 
 #: assets/couchfin.lua
 msgid "Bottom"
-msgstr ""
+msgstr "下方"
 
 #: assets/couchfin.lua
 msgid "{percent} higher"
-msgstr ""
+msgstr "上移 {percent}"
 
 #: assets/couchfin.lua
 msgid "In sync"
-msgstr ""
+msgstr "已同步"
 
 #: assets/couchfin.lua
 msgid "{seconds} s later"
-msgstr ""
+msgstr "延後 {seconds} 秒"
 
 #: assets/couchfin.lua
 msgid "{seconds} s earlier"
-msgstr ""
+msgstr "提早 {seconds} 秒"
 
 #: assets/couchfin.lua
 msgid "Top"
-msgstr ""
+msgstr "上方"
 
 #: assets/couchfin.lua
 msgid "line"
-msgstr ""
+msgstr "行"
 
 #: assets/couchfin.lua
 msgid "▲ ▼ track    ◀ ▶ Bottom / Top    OK put it there    Back done"
-msgstr ""
+msgstr "▲ ▼ 字幕軌    ◀ ▶ 下方 / 上方    OK 放到這裡    返回鍵 完成"
 
 #: assets/couchfin.lua
 msgid "Up next: {title}"
-msgstr ""
+msgstr "接著播放：{title}"
 
 #: assets/couchfin.lua
 msgid "◀ ▶ move    OK jump here    ▼ back to the buttons"
-msgstr ""
+msgstr "◀ ▶ 移動    OK 跳到這裡    ▼ 回到按鈕"
 
 #: assets/couchfin.lua
 msgid "▲ ▼ choose    ◀ ▶ change    OK done"
-msgstr ""
+msgstr "▲ ▼ 選擇    ◀ ▶ 調整    OK 完成"
 
 #: assets/couchfin.lua
 msgid "Searches through your Jellyfin server"
-msgstr ""
+msgstr "透過你的 Jellyfin 伺服器搜尋"
 
 #: assets/couchfin.lua
 msgid "Find subtitles"
-msgstr ""
+msgstr "尋找字幕"
 
 #: assets/couchfin.lua
 msgid "Back done"
-msgstr ""
+msgstr "返回鍵 完成"
 
 #: assets/couchfin.lua
 msgid "▲ ▼ choose    OK download    Back done"
-msgstr ""
+msgstr "▲ ▼ 選擇    OK 下載    返回鍵 完成"
 
 #: assets/couchfin.lua
 msgid "Downloading {name}…"
-msgstr ""
+msgstr "正在下載 {name}…"
 
 #: assets/couchfin.lua
 msgid "Added and switched on: {name}"
-msgstr ""
+msgstr "已加入並開啟：{name}"
 
 #: assets/couchfin.lua
 msgid "OK done"
-msgstr ""
+msgstr "OK 完成"
 
 #: assets/couchfin.lua
 msgid "Lips move before you hear them? ◀ for sound earlier"
-msgstr ""
+msgstr "嘴巴動了才聽到聲音？按 ◀ 讓聲音提早"
 
 #: assets/couchfin.lua
 msgid "Skip intro"
-msgstr ""
+msgstr "略過片頭"
 
 #: assets/couchfin.lua
 msgid "Skip recap"
-msgstr ""
+msgstr "略過前情提要"
 
 #: assets/couchfin.lua
 msgid "Skip preview"
-msgstr ""
+msgstr "略過預告"
 
 #: assets/couchfin.lua
 msgid "Skip credits"
-msgstr ""
+msgstr "略過片尾"
 
 #: assets/couchfin.lua
 msgid "Skip ad"
-msgstr ""
+msgstr "略過廣告"
 
 #: assets/couchfin.lua
 msgid "Skip"
-msgstr ""
+msgstr "略過"
 
 #: assets/couchfin.lua
 msgid "Press OK"
-msgstr ""
+msgstr "按 OK"
 
 #: assets/couchfin.lua
 msgid "Up next"
-msgstr ""
+msgstr "接著播放"
 
 #: assets/couchfin.lua
 msgid "Play now ({time})"
-msgstr ""
+msgstr "立即播放（{time}）"
 
 #: assets/couchfin.lua
 msgid "Play now"
-msgstr ""
+msgstr "立即播放"
 
 #: assets/couchfin.lua
 msgid "Nothing found."
-msgstr ""
+msgstr "找不到結果。"
 
 #: assets/couchfin.lua
 msgid "Something went wrong."
-msgstr ""
+msgstr "發生錯誤。"
 
 #: assets/couchfin.lua
 msgid "Subtitles added: {name}"
-msgstr ""
+msgstr "已加入字幕：{name}"

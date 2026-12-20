@@ -6604,6 +6604,25 @@ mod tests {
     }
 
     #[test]
+    fn the_interface_language_can_be_chosen_in_settings() {
+        let mut a = app(cfg(false));
+        let (opts, cur) = a.setting_options(SettingId::UiLang).unwrap();
+        assert_eq!(cur, 0, "Automatic");
+        let zh = opts.iter().position(|o| o == "简体中文").unwrap();
+        a.set_option(SettingId::UiLang, zh);
+        a.after_setting_change();
+        assert_eq!(a.api.cfg.ui_language, "zh-Hans");
+        assert_eq!(App::CATS.map(tr)[CAT_LANG], "语言");
+        let row = a.settings_rows(CAT_LANG).into_iter().find(|r| r.0 == SettingId::UiLang).unwrap();
+        assert_eq!(row.2, "简体中文");
+        assert_ne!(row.1, "Interface language");
+        assert_eq!(a.ui.get_search_title(), "搜索", "Slint's own strings follow");
+        a.set_option(SettingId::UiLang, 0);
+        a.after_setting_change();
+        assert_eq!(tr("Settings"), "Settings", "back to the system's (English here)");
+    }
+
+    #[test]
     fn match_frame_rate_is_an_opt_in_playback_setting() {
         let mut a = app(cfg(false));
         assert!(!a.api.cfg.match_frame_rate, "off unless chosen");

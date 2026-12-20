@@ -8,1740 +8,1740 @@ msgstr ""
 
 #: src/api.rs
 msgid "Version {number}"
-msgstr ""
+msgstr "Versi {number}"
 
 #: src/api.rs
 msgid "Matches this file"
-msgstr ""
+msgstr "Sepadan dengan fail ini"
 
 #: src/api.rs
 msgid "For the hard of hearing"
-msgstr ""
+msgstr "Untuk pekak atau kurang pendengaran"
 
 #: src/api.rs
 msgid "Machine translated"
-msgstr ""
+msgstr "Terjemahan mesin"
 
 #: src/api.rs
 msgid "{count} downloads"
-msgstr ""
+msgstr "{count} muat turun"
 
 #: src/bluetooth.rs
 msgid "Play the sound here"
-msgstr ""
+msgstr "Main bunyi di sini"
 
 #: src/bluetooth.rs ui/app.slint
 msgid "Connect"
-msgstr ""
+msgstr "Sambung"
 
 #: src/bluetooth.rs
 msgid "Pair and connect"
-msgstr ""
+msgstr "Pasang dan sambung"
 
 #: src/bluetooth.rs
 msgid "Disconnect"
-msgstr ""
+msgstr "Putuskan"
 
 #: src/bluetooth.rs
 msgid "Forget this device"
-msgstr ""
+msgstr "Lupakan peranti ini"
 
 #: src/bluetooth.rs
 msgid "The Bluetooth service (BlueZ) isn't running on this device."
-msgstr ""
+msgstr "Perkhidmatan Bluetooth (BlueZ) tidak berjalan pada peranti ini."
 
 #: src/bluetooth.rs
 msgid "This device has no Bluetooth adapter."
-msgstr ""
+msgstr "Peranti ini tiada penyesuai Bluetooth."
 
 #: src/bluetooth.rs
 msgid "Bluetooth is switched off for the whole system. Turn it on with: sudo rfkill unblock bluetooth"
-msgstr ""
+msgstr "Bluetooth dimatikan untuk seluruh sistem. Hidupkannya dengan: sudo rfkill unblock bluetooth"
 
 #: src/bluetooth.rs
 msgid "Paired, but this device has no Bluetooth audio service to play through it. Install PipeWire, or bluez-alsa (see Couchfin's Bluetooth guide)."
-msgstr ""
+msgstr "Sudah dipasangkan, tetapi peranti ini tiada perkhidmatan audio Bluetooth untuk memainkan bunyi melaluinya. Pasang PipeWire atau bluez-alsa (lihat panduan Bluetooth Couchfin)."
 
 #: src/bluetooth.rs
 msgid "The speaker refused to pair. Put it in pairing mode and try again."
-msgstr ""
+msgstr "Pembesar suara menolak untuk dipasangkan. Letakkannya dalam mod berpasangan dan cuba lagi."
 
 #: src/bluetooth.rs
 msgid "The speaker didn't answer. Check it's on and nearby, then try again."
-msgstr ""
+msgstr "Pembesar suara tidak menjawab. Pastikan ia hidup dan berdekatan, kemudian cuba lagi."
 
 #: src/bluetooth.rs
 msgid "Not allowed to use Bluetooth. Check the D-Bus policy for org.bluez."
-msgstr ""
+msgstr "Tidak dibenarkan menggunakan Bluetooth. Semak dasar D-Bus untuk org.bluez."
 
 #: src/bluetooth.rs
 msgid "Bluetooth isn't available here (no system D-Bus)."
-msgstr ""
+msgstr "Bluetooth tidak tersedia di sini (tiada D-Bus sistem)."
 
 #: src/bluetooth.rs
 msgid "Bluetooth: {error}"
-msgstr ""
+msgstr "Bluetooth: {error}"
 
 #: src/i18n.rs
 msgid "{n} downloads"
-msgstr ""
+msgstr "{n} muat turun"
 
 #: src/main.rs src/player.rs assets/couchfin.lua
 msgid "Off"
-msgstr ""
+msgstr "Mati"
 
 #: src/main.rs
 msgid "After 5 minutes"
-msgstr ""
+msgstr "Selepas 5 minit"
 
 #: src/main.rs
 msgid "After 10 minutes"
-msgstr ""
+msgstr "Selepas 10 minit"
 
 #: src/main.rs
 msgid "After 20 minutes"
-msgstr ""
+msgstr "Selepas 20 minit"
 
 #: src/main.rs
 msgid "After 30 minutes"
-msgstr ""
+msgstr "Selepas 30 minit"
 
 #: src/main.rs
 msgid "Backdrops"
-msgstr ""
+msgstr "Latar"
 
 #: src/main.rs
 msgid "Night clock"
-msgstr ""
+msgstr "Jam malam"
 
 #: src/main.rs
 msgid "中文 (any)"
-msgstr ""
+msgstr "Bahasa Cina (mana-mana)"
 
 #: src/main.rs
 msgid "Thai"
-msgstr ""
+msgstr "Bahasa Thai"
 
 #: src/main.rs
 msgid "Arabic"
-msgstr ""
+msgstr "Bahasa Arab"
 
 #: src/main.rs
 msgid "Hindi"
-msgstr ""
+msgstr "Bahasa Hindi"
 
 #: src/main.rs
 msgid "Automatic"
-msgstr ""
+msgstr "Automatik"
 
 #: src/main.rs
 msgid "Always"
-msgstr ""
+msgstr "Sentiasa"
 
 #: src/main.rs
 msgid "Never"
-msgstr ""
+msgstr "Tidak pernah"
 
 #: src/main.rs
 msgid "Standard"
-msgstr ""
+msgstr "Standard"
 
 #: src/main.rs
 msgid "Large"
-msgstr ""
+msgstr "Besar"
 
 #: src/main.rs
 msgid "Extra large"
-msgstr ""
+msgstr "Sangat besar"
 
 #: src/main.rs
 msgid "Quiet"
-msgstr ""
+msgstr "Perlahan"
 
 #: src/main.rs
 msgid "Medium"
-msgstr ""
+msgstr "Sederhana"
 
 #: src/main.rs
 msgid "Loud"
-msgstr ""
+msgstr "Kuat"
 
 #: src/main.rs
 msgid "A–Z"
-msgstr ""
+msgstr "A–Z"
 
 #: src/main.rs
 msgid "Newly added"
-msgstr ""
+msgstr "Baru ditambah"
 
 #: src/main.rs
 msgid "Year"
-msgstr ""
+msgstr "Tahun"
 
 #: src/main.rs
 msgid "Rating"
-msgstr ""
+msgstr "Penilaian"
 
 #: src/main.rs
 msgid "Recently watched"
-msgstr ""
+msgstr "Baru ditonton"
 
 #: src/main.rs
 msgid "Continue watching"
-msgstr ""
+msgstr "Teruskan menonton"
 
 #: src/main.rs
 msgid "Top rated"
-msgstr ""
+msgstr "Penilaian tertinggi"
 
 #: src/main.rs
 msgid "Not watched yet"
-msgstr ""
+msgstr "Belum ditonton"
 
 #: src/main.rs
 msgid "All titles · {sort}"
-msgstr ""
+msgstr "Semua tajuk · {sort}"
 
 #: src/main.rs ui/app.slint
 msgid "All"
-msgstr ""
+msgstr "Semua"
 
 #: src/main.rs
 msgid "Not watched"
-msgstr ""
+msgstr "Belum ditonton"
 
 #: src/main.rs
 msgid "In progress"
-msgstr ""
+msgstr "Sedang ditonton"
 
 #: src/main.rs
 msgid "Watched"
-msgstr ""
+msgstr "Sudah ditonton"
 
 #: src/main.rs
 msgid "Favourites"
-msgstr ""
+msgstr "Kegemaran"
 
 #: src/main.rs ui/app.slint
 msgid "Grid"
-msgstr ""
+msgstr "Grid"
 
 #: src/main.rs ui/app.slint
 msgid "List"
-msgstr ""
+msgstr "Senarai"
 
 #: src/main.rs ui/app.slint
 msgid "Showcase"
-msgstr ""
+msgstr "Pameran"
 
 #: src/main.rs
 msgid "Today"
-msgstr ""
+msgstr "Hari ini"
 
 #: src/main.rs
 msgid "Yesterday"
-msgstr ""
+msgstr "Semalam"
 
 #: src/main.rs
 msgid "Couldn't load home: {error}"
-msgstr ""
+msgstr "Tidak dapat memuatkan Laman Utama: {error}"
 
 #: src/main.rs
 msgid "Library"
-msgstr ""
+msgstr "Pustaka"
 
 #: src/main.rs
 msgid "App"
-msgstr ""
+msgstr "Aplikasi"
 
 #: src/main.rs
 msgid "Opening {app}…"
-msgstr ""
+msgstr "Membuka {app}…"
 
 #: src/main.rs
 msgid "Couldn't open {app}: {error}"
-msgstr ""
+msgstr "Tidak dapat membuka {app}: {error}"
 
 #: src/main.rs
 msgid "Search in {library}"
-msgstr ""
+msgstr "Cari dalam {library}"
 
 #: src/main.rs ui/app.slint
 msgid "Search"
-msgstr ""
+msgstr "Cari"
 
 #: src/main.rs
 msgid "Type to search this library (pinyin and romanised Korean work too)"
-msgstr ""
+msgstr "Taip untuk mencari dalam pustaka ini (pinyin dan bahasa Korea rumi juga boleh)"
 
 #: src/main.rs
 msgid "Find movies, shows and episodes"
-msgstr ""
+msgstr "Cari filem, rancangan dan episod"
 
 #: src/main.rs
 msgid "Nothing found for “{query}”"
-msgstr ""
+msgstr "Tiada hasil untuk “{query}”"
 
 #: src/main.rs
 msgid "1 result"
-msgstr ""
+msgstr "1 hasil"
 
 #: src/main.rs
 msgid "{count} results"
-msgstr ""
+msgstr "{count} hasil"
 
 #: src/main.rs assets/couchfin.lua
 msgid "Searching…"
-msgstr ""
+msgstr "Mencari…"
 
 #: src/main.rs
 msgid "Search failed: {error}"
-msgstr ""
+msgstr "Carian gagal: {error}"
 
 #: src/main.rs ui/app.slint
 msgid "Loading…"
-msgstr ""
+msgstr "Memuatkan…"
 
 #: src/main.rs ui/app.slint
 msgid "History"
-msgstr ""
+msgstr "Sejarah"
 
 #: src/main.rs
 msgid "Nothing watched yet"
-msgstr ""
+msgstr "Belum ada yang ditonton"
 
 #: src/main.rs
 msgid "Couldn't load history: {error}"
-msgstr ""
+msgstr "Tidak dapat memuatkan sejarah: {error}"
 
 #: src/main.rs
 msgid "Resume {time}"
-msgstr ""
+msgstr "Sambung {time}"
 
 #: src/main.rs ui/app.slint
 msgid "Start over"
-msgstr ""
+msgstr "Mula semula"
 
 #: src/main.rs ui/app.slint assets/couchfin.lua
 msgid "Play"
-msgstr ""
+msgstr "Main"
 
 #: src/main.rs
 msgid "Trailer"
-msgstr ""
+msgstr "Treler"
 
 #: src/main.rs
 msgid "Mark unwatched"
-msgstr ""
+msgstr "Tanda belum ditonton"
 
 #: src/main.rs
 msgid "Mark watched"
-msgstr ""
+msgstr "Tanda sudah ditonton"
 
 #: src/main.rs
 msgid "♥ Favourite"
-msgstr ""
+msgstr "♥ Kegemaran"
 
 #: src/main.rs
 msgid "♡ Favourite"
-msgstr ""
+msgstr "♡ Kegemaran"
 
 #: src/main.rs
 msgid "Nothing else with {person} here"
-msgstr ""
+msgstr "Tiada lagi tajuk lain dengan {person} di sini"
 
 #: src/main.rs
 msgid "Couldn't load: {error}"
-msgstr ""
+msgstr "Tidak dapat memuatkan: {error}"
 
 #: src/main.rs
 msgid "Playback"
-msgstr ""
+msgstr "Main balik"
 
 #: src/main.rs
 msgid "Remote"
-msgstr ""
+msgstr "Alat kawalan jauh"
 
 #: src/main.rs assets/couchfin.lua
 msgid "Sound"
-msgstr ""
+msgstr "Bunyi"
 
 #: src/main.rs
 msgid "Bluetooth"
-msgstr ""
+msgstr "Bluetooth"
 
 #: src/main.rs
 msgid "Display"
-msgstr ""
+msgstr "Paparan"
 
 #: src/main.rs
 msgid "Language"
-msgstr ""
+msgstr "Bahasa"
 
 #: src/main.rs
 msgid "Account"
-msgstr ""
+msgstr "Akaun"
 
 #: src/main.rs
 msgid "About"
-msgstr ""
+msgstr "Perihal"
 
 #: src/main.rs
 msgid "Where the sound comes out: this box's speakers, the TV over HDMI, or a Bluetooth speaker. Automatic switches to a Bluetooth speaker when it connects and back when it goes. Takes effect from the next video, in every app."
-msgstr ""
+msgstr "Tempat bunyi keluar: pembesar suara kotak ini, TV melalui HDMI atau pembesar suara Bluetooth. Automatik bertukar ke pembesar suara Bluetooth apabila ia bersambung dan bertukar semula apabila ia terputus. Berkuat kuasa mulai video seterusnya, dalam setiap aplikasi."
 
 #: src/main.rs
 msgid "{chosen} can't play right now, so sound goes to {current} until it can."
-msgstr ""
+msgstr "{chosen} tidak dapat dimainkan sekarang, jadi bunyi keluar melalui {current} sehingga ia boleh."
 
 #: src/main.rs
 msgid "The chosen output"
-msgstr ""
+msgstr "Output yang dipilih"
 
 #: src/main.rs
 msgid "the built-in output"
-msgstr ""
+msgstr "output terbina dalam"
 
 #: src/main.rs
 msgid "Sound output"
-msgstr ""
+msgstr "Output bunyi"
 
 #: src/main.rs
 msgid "Sound goes to the speaker once it's connected, and back to this device's own output when it disconnects. Bluetooth sound runs a fraction of a second late."
-msgstr ""
+msgstr "Bunyi keluar melalui pembesar suara sebaik sahaja ia bersambung, dan kembali ke output peranti ini apabila ia terputus. Bunyi Bluetooth lewat sepersekian saat."
 
 #: src/main.rs
 msgid "Not available"
-msgstr ""
+msgstr "Tidak tersedia"
 
 #: src/main.rs
 msgid "Looking…"
-msgstr ""
+msgstr "Mencari…"
 
 #: src/main.rs
 msgid "Asking the Bluetooth service what's here."
-msgstr ""
+msgstr "Menyemak peranti yang ada dengan perkhidmatan Bluetooth."
 
 #: src/main.rs ui/app.slint
 msgid "On"
-msgstr ""
+msgstr "Hidup"
 
 #: src/main.rs
 msgid "Play videos through Bluetooth speakers or headphones."
-msgstr ""
+msgstr "Mainkan video melalui pembesar suara atau fon kepala Bluetooth."
 
 #: src/main.rs
 msgid "Find speakers"
-msgstr ""
+msgstr "Cari pembesar suara"
 
 #: src/main.rs
 msgid "Put the speaker in pairing mode (usually a long press on its Bluetooth button), then press OK here. It shows up below in a few seconds."
-msgstr ""
+msgstr "Letakkan pembesar suara dalam mod berpasangan (biasanya tekan lama butang Bluetoothnya), kemudian tekan OK di sini. Ia akan muncul di bawah dalam beberapa saat."
 
 #: src/main.rs
 msgid "Working…"
-msgstr ""
+msgstr "Sedang diproses…"
 
 #: src/main.rs
 msgid "Sound plays here"
-msgstr ""
+msgstr "Bunyi dimainkan di sini"
 
 #: src/main.rs
 msgid "Connected"
-msgstr ""
+msgstr "Bersambung"
 
 #: src/main.rs
 msgid "Not connected"
-msgstr ""
+msgstr "Tidak bersambung"
 
 #: src/main.rs
 msgid "New"
-msgstr ""
+msgstr "Baharu"
 
 #: src/main.rs
 msgid "Connected, but sound goes to {output} now. OK to play the sound here, disconnect or forget it."
-msgstr ""
+msgstr "Bersambung, tetapi bunyi kini keluar melalui {output}. OK untuk memainkan bunyi di sini, memutuskan atau melupakannya."
 
 #: src/main.rs
 msgid "another output"
-msgstr ""
+msgstr "output lain"
 
 #: src/main.rs
 msgid "Playing through {device}. OK to disconnect or forget it."
-msgstr ""
+msgstr "Dimainkan melalui {device}. OK untuk memutuskan atau melupakannya."
 
 #: src/main.rs
 msgid "Paired. OK to connect, or forget it."
-msgstr ""
+msgstr "Sudah dipasangkan. OK untuk menyambung atau melupakannya."
 
 #: src/main.rs
 msgid "Found nearby. OK pairs and connects it."
-msgstr ""
+msgstr "Ditemui berdekatan. OK untuk memasangkan dan menyambungnya."
 
 #: src/main.rs
 msgid "What this remote button does while a video plays."
-msgstr ""
+msgstr "Fungsi butang alat kawalan jauh ini semasa video dimainkan."
 
 #: src/main.rs
 msgid "Second subtitle"
-msgstr ""
+msgstr "Sari kata kedua"
 
 #: src/main.rs
 msgid "Two subtitles at once, for example one you know and one you're learning. While watching, the subtitle menu (▲) has a Bottom and a Top column: put any track on either line. Each show remembers its pair."
-msgstr ""
+msgstr "Dua sari kata serentak, contohnya satu bahasa yang anda tahu dan satu yang anda sedang pelajari. Semasa menonton, menu sari kata (▲) ada lajur Bawah dan Atas: letakkan mana-mana trek pada mana-mana baris. Setiap rancangan mengingati pasangannya."
 
 #: src/main.rs
 msgid "Server conversion"
-msgstr ""
+msgstr "Penukaran pelayan"
 
 #: src/main.rs
 msgid "Automatic: the server converts only videos this device can't play smoothly by itself."
-msgstr ""
+msgstr "Automatik: pelayan hanya menukar video yang tidak dapat dimainkan dengan lancar oleh peranti ini sendiri."
 
 #: src/main.rs
 msgid "Match frame rate"
-msgstr ""
+msgstr "Padankan kadar bingkai"
 
 #: src/main.rs
 msgid "While a video plays, the TV switches to a refresh rate that suits it (a 25 fps film at 50 Hz), so motion doesn't stutter. The screen may go dark for a second when it starts and ends."
-msgstr ""
+msgstr "Semasa video dimainkan, TV bertukar ke kadar segar semula yang sesuai (filem 25 fps pada 50 Hz), supaya gerakan tidak tersekat-sekat. Skrin mungkin gelap seketika apabila video bermula dan tamat."
 
 #: src/main.rs
 msgid "Up next during credits"
-msgstr ""
+msgstr "Seterusnya semasa kredit"
 
 #: src/main.rs
 msgid "When an episode's end credits start, a card shows the next episode, with Play now and Cancel."
-msgstr ""
+msgstr "Apabila kredit akhir episod bermula, kad episod seterusnya dipaparkan, dengan Main sekarang dan Batal."
 
 #: src/main.rs
 msgid "Autoplay next episode"
-msgstr ""
+msgstr "Auto main episod seterusnya"
 
 #: src/main.rs
 msgid "The next episode starts by itself after a short countdown. Cancel stops it for that time."
-msgstr ""
+msgstr "Episod seterusnya bermula sendiri selepas kiraan detik yang singkat. Batal menghentikannya untuk kali itu."
 
 #: src/main.rs
 msgid "Set up remote"
-msgstr ""
+msgstr "Sediakan alat kawalan jauh"
 
 #: src/main.rs
 msgid "Needs couchfin-remote"
-msgstr ""
+msgstr "Perlukan couchfin-remote"
 
 #: src/main.rs
 msgid "All buttons as they are"
-msgstr ""
+msgstr "Semua butang seperti asal"
 
 #: src/main.rs
 msgid "Press each button of your remote once, so buttons that arrive as something else (OK, Back, Home, Menu, play/pause…) work here."
-msgstr ""
+msgstr "Tekan setiap butang alat kawalan jauh anda sekali, supaya butang yang diterima sebagai butang lain (OK, Kembali, Utama, Menu, main/jeda…) berfungsi di sini."
 
 #: src/main.rs
 msgid "Learning buttons needs the couchfin-remote helper running on this device (see the README)."
-msgstr ""
+msgstr "Untuk mempelajari butang, pembantu couchfin-remote perlu berjalan pada peranti ini (lihat README)."
 
 #: src/main.rs
 msgid "Up during a video"
-msgstr ""
+msgstr "Atas semasa video"
 
 #: src/main.rs
 msgid "Down during a video"
-msgstr ""
+msgstr "Bawah semasa video"
 
 #: src/main.rs
 msgid "Left during a video"
-msgstr ""
+msgstr "Kiri semasa video"
 
 #: src/main.rs
 msgid "Right during a video"
-msgstr ""
+msgstr "Kanan semasa video"
 
 #: src/main.rs
 msgid "OK during a video"
-msgstr ""
+msgstr "OK semasa video"
 
 #: src/main.rs
 msgid "\"Show controls\" opens a bar with play/pause, seek, subtitles, audio and next episode."
-msgstr ""
+msgstr "\"Tunjuk kawalan\" membuka bar dengan main/jeda, cari kedudukan, sari kata, audio dan episod seterusnya."
 
 #: src/main.rs
 msgid "Forget learned buttons"
-msgstr ""
+msgstr "Lupakan butang yang dipelajari"
 
 #: src/main.rs
 msgid "Nothing learned"
-msgstr ""
+msgstr "Tiada yang dipelajari"
 
 #: src/main.rs
 msgid "Puts every remote back the way it came: every button learned in Set up remote is forgotten. Asks before it does."
-msgstr ""
+msgstr "Kembalikan semua alat kawalan jauh seperti asal: setiap butang yang dipelajari dalam Sediakan alat kawalan jauh dilupakan. Pengesahan diminta dahulu."
 
 #: src/main.rs
 msgid "Video sound"
-msgstr ""
+msgstr "Bunyi video"
 
 #: src/main.rs
 msgid "Night mode evens out the volume: quiet speech comes up, explosions and music come down. Clear voices lifts the dialogue over music and effects. Also on the control bar while watching."
-msgstr ""
+msgstr "Mod malam meratakan kelantangan: pertuturan perlahan dikuatkan, letupan dan muzik diperlahankan. Suara jelas menonjolkan dialog berbanding muzik dan kesan bunyi. Juga ada pada bar kawalan semasa menonton."
 
 #: src/main.rs assets/couchfin.lua
 msgid "Volume boost"
-msgstr ""
+msgstr "Penguat kelantangan"
 
 #: src/main.rs
 msgid "Makes videos louder, like Kodi's volume amplification, for quiet speakers or quietly mixed videos. Loud scenes are kept from crackling. Also under the control bar's Sound button, in 1 dB steps."
-msgstr ""
+msgstr "Menjadikan video lebih kuat, seperti penguatan kelantangan Kodi, untuk pembesar suara yang perlahan atau video yang diadun perlahan. Adegan yang kuat tidak akan berderak. Juga di bawah butang Bunyi pada bar kawalan, dalam langkah 1 dB."
 
 #: src/main.rs assets/couchfin.lua
 msgid "Audio delay"
-msgstr ""
+msgstr "Lengah audio"
 
 #: src/main.rs
 msgid "Moves the sound to match the picture. Bluetooth speakers play late, so choose Sound … earlier when lips move before you hear them. Kept for each speaker or output separately. Also under the control bar's Sound button, in 25 ms steps."
-msgstr ""
+msgstr "Mengalihkan bunyi supaya sepadan dengan gambar. Pembesar suara Bluetooth lewat, jadi pilih Bunyi … lebih awal apabila bibir bergerak sebelum anda mendengarnya. Disimpan berasingan untuk setiap pembesar suara atau output. Juga di bawah butang Bunyi pada bar kawalan, dalam langkah 25 ms."
 
 #: src/main.rs
 msgid "Interface sounds"
-msgstr ""
+msgstr "Bunyi antara muka"
 
 #: src/main.rs
 msgid "Soft clicks when you move, select and go back."
-msgstr ""
+msgstr "Bunyi klik lembut apabila anda bergerak, memilih dan kembali."
 
 #: src/main.rs
 msgid "Sound volume"
-msgstr ""
+msgstr "Kelantangan bunyi"
 
 #: src/main.rs
 msgid "How loud the interface sounds are."
-msgstr ""
+msgstr "Kekuatan bunyi antara muka."
 
 #: src/main.rs assets/couchfin.lua
 msgid "Size"
-msgstr ""
+msgstr "Saiz"
 
 #: src/main.rs
 msgid "How big text and posters are. Choose Large or Extra large for a small TV or a far-away couch."
-msgstr ""
+msgstr "Saiz teks dan poster. Pilih Besar atau Sangat besar untuk TV kecil atau sofa yang jauh."
 
 #: src/main.rs
 msgid "Screensaver"
-msgstr ""
+msgstr "Penyelamat skrin"
 
 #: src/main.rs
 msgid "Starts when the remote hasn't been touched for a while."
-msgstr ""
+msgstr "Bermula apabila alat kawalan jauh tidak disentuh untuk seketika."
 
 #: src/main.rs
 msgid "Screensaver style"
-msgstr ""
+msgstr "Gaya penyelamat skrin"
 
 #: src/main.rs
 msgid "Backdrops: a slideshow of your titles. Night clock: a dim clock on black that drifts slowly, easy on the eyes and on the screen."
-msgstr ""
+msgstr "Latar: tayangan slaid tajuk anda. Jam malam: jam malap berlatar hitam yang beralih perlahan-lahan, selesa untuk mata dan selamat untuk skrin."
 
 #: src/main.rs
 msgid "Preview screensaver"
-msgstr ""
+msgstr "Pratonton penyelamat skrin"
 
 #: src/main.rs
 msgid "Press OK to see the screensaver now; any button brings you back here."
-msgstr ""
+msgstr "Tekan OK untuk melihat penyelamat skrin sekarang; tekan mana-mana butang untuk kembali ke sini."
 
 #: src/main.rs
 msgid "Nothing else"
-msgstr ""
+msgstr "Tiada yang lain"
 
 #: src/main.rs
 msgid "Automatic ({language})"
-msgstr ""
+msgstr "Automatik ({language})"
 
 #: src/main.rs
 msgid "Interface language"
-msgstr ""
+msgstr "Bahasa antara muka"
 
 #: src/main.rs
 msgid "The language of menus, settings and the player's buttons. Titles and descriptions come from your Jellyfin server."
-msgstr ""
+msgstr "Bahasa menu, tetapan dan butang pemain. Tajuk dan penerangan datang daripada pelayan Jellyfin anda."
 
 #: src/main.rs assets/couchfin.lua
 msgid "Subtitles"
-msgstr ""
+msgstr "Sari kata"
 
 #: src/main.rs
 msgid "As in your Jellyfin profile"
-msgstr ""
+msgstr "Seperti dalam profil Jellyfin anda"
 
 #: src/main.rs
 msgid "The subtitle a video starts with. 简体中文 and 繁體中文 pick that script when the track says which; 中文 (any) takes either. A show keeps the one you switch to while watching."
-msgstr ""
+msgstr "Sari kata semasa video bermula. 简体中文 dan 繁體中文 memilih tulisan itu jika trek menyatakannya; Bahasa Cina (mana-mana) menerima kedua-duanya. Rancangan mengekalkan pilihan yang anda tukar semasa menonton."
 
 #: src/main.rs
 msgid "Then"
-msgstr ""
+msgstr "Kemudian"
 
 #: src/main.rs
 msgid "When a video has no subtitle in the first choice."
-msgstr ""
+msgstr "Apabila video tiada sari kata dalam pilihan pertama."
 
 #: src/main.rs
 msgid "Top subtitle"
-msgstr ""
+msgstr "Sari kata atas"
 
 #: src/main.rs
 msgid "Choose while watching"
-msgstr ""
+msgstr "Pilih semasa menonton"
 
 #: src/main.rs
 msgid "With the second subtitle on: the line on top in a show's first episode."
-msgstr ""
+msgstr "Apabila sari kata kedua dihidupkan: baris di atas dalam episod pertama sesebuah rancangan."
 
 #: src/main.rs assets/couchfin.lua
 msgid "Audio"
-msgstr ""
+msgstr "Audio"
 
 #: src/main.rs
 msgid "The language a video starts in, when it has more than one."
-msgstr ""
+msgstr "Bahasa semasa video bermula, jika ada lebih daripada satu."
 
 #: src/main.rs
 msgid "When a video has no audio in the first choice."
-msgstr ""
+msgstr "Apabila video tiada audio dalam pilihan pertama."
 
 #: src/main.rs ui/app.slint
 msgid "Server"
-msgstr ""
+msgstr "Pelayan"
 
 #: src/main.rs
 msgid "The Jellyfin server Couchfin is connected to."
-msgstr ""
+msgstr "Pelayan Jellyfin yang disambungkan dengan Couchfin."
 
 #: src/main.rs
 msgid "Profiles"
-msgstr ""
+msgstr "Profil"
 
 #: src/main.rs
 msgid "A profile button on Home to switch between people who have signed in here, without signing in again."
-msgstr ""
+msgstr "Butang profil di Laman Utama untuk bertukar antara orang yang pernah log masuk di sini, tanpa perlu log masuk semula."
 
 #: src/main.rs
 msgid "User"
-msgstr ""
+msgstr "Pengguna"
 
 #: src/main.rs
 msgid "Switch to someone else who has signed in here, or add a user with Quick Connect."
-msgstr ""
+msgstr "Tukar kepada orang lain yang pernah log masuk di sini, atau tambah pengguna dengan Quick Connect."
 
 #: src/main.rs
 msgid "Profile PIN"
-msgstr ""
+msgstr "PIN profil"
 
 #: src/main.rs
 msgid "Asks for a 4-digit PIN before anyone switches to this profile. Kept on this TV only."
-msgstr ""
+msgstr "Meminta PIN 4 digit sebelum sesiapa bertukar ke profil ini. Disimpan pada TV ini sahaja."
 
 #: src/main.rs
 msgid "Sign out"
-msgstr ""
+msgstr "Log keluar"
 
 #: src/main.rs
 msgid "Press OK to sign this user out of this device and show a new Quick Connect code."
-msgstr ""
+msgstr "Tekan OK untuk log keluar pengguna ini daripada peranti ini dan memaparkan kod Quick Connect baharu."
 
 #: src/main.rs
 msgid "Restart or turn off"
-msgstr ""
+msgstr "Mula semula atau matikan"
 
 #: src/main.rs
 msgid "Restart this TV box, or turn it off."
-msgstr ""
+msgstr "Mulakan semula kotak TV ini, atau matikannya."
 
 #: src/main.rs
 msgid "Version"
-msgstr ""
+msgstr "Versi"
 
 #: src/main.rs
 msgid "Project"
-msgstr ""
+msgstr "Projek"
 
 #: src/main.rs
 msgid "Free and open source (MIT or Apache-2.0). Bug reports and ideas welcome."
-msgstr ""
+msgstr "Percuma dan sumber terbuka (MIT atau Apache-2.0). Laporan pepijat dan idea dialu-alukan."
 
 #: src/main.rs
 msgid "Choose a category with ▲ ▼, then press ▶ or OK."
-msgstr ""
+msgstr "Pilih kategori dengan ▲ ▼, kemudian tekan ▶ atau OK."
 
 #: src/main.rs
 msgid "▲ ▼ choose, OK to pick, Back to cancel."
-msgstr ""
+msgstr "▲ ▼ pilih, OK untuk memilih, Kembali untuk batal."
 
 #: src/main.rs
 msgid "OK switches it on or off."
-msgstr ""
+msgstr "OK untuk menghidupkan atau mematikannya."
 
 #: src/main.rs
 msgid "Press OK to change."
-msgstr ""
+msgstr "Tekan OK untuk menukar."
 
 #: src/main.rs
 msgid "Reset"
-msgstr ""
+msgstr "Tetap semula"
 
 #: src/main.rs
 msgid "Add a device"
-msgstr ""
+msgstr "Tambah peranti"
 
 #: src/main.rs
 msgid "My devices"
-msgstr ""
+msgstr "Peranti saya"
 
 #: src/main.rs
 msgid "Add a user…"
-msgstr ""
+msgstr "Tambah pengguna…"
 
 #: src/main.rs
 msgid "Set a new PIN…"
-msgstr ""
+msgstr "Tetapkan PIN baharu…"
 
 #: src/main.rs
 msgid "Keep them"
-msgstr ""
+msgstr "Simpan"
 
 #: src/main.rs
 msgid "Forget 1 learned button"
-msgstr ""
+msgstr "Lupakan 1 butang yang dipelajari"
 
 #: src/main.rs
 msgid "Forget {count} learned buttons"
-msgstr ""
+msgstr "Lupakan {count} butang yang dipelajari"
 
 #: src/main.rs
 msgid "Sound output: {output}. From the next video on."
-msgstr ""
+msgstr "Output bunyi: {output}. Mulai video seterusnya."
 
 #: src/main.rs
 msgid "Couldn't change the sound output: {error}"
-msgstr ""
+msgstr "Tidak dapat menukar output bunyi: {error}"
 
 #: src/main.rs
 msgid "Turning Bluetooth on…"
-msgstr ""
+msgstr "Menghidupkan Bluetooth…"
 
 #: src/main.rs
 msgid "Turning Bluetooth off…"
-msgstr ""
+msgstr "Mematikan Bluetooth…"
 
 #: src/main.rs
 msgid "Bluetooth is on"
-msgstr ""
+msgstr "Bluetooth hidup"
 
 #: src/main.rs
 msgid "Bluetooth is off"
-msgstr ""
+msgstr "Bluetooth mati"
 
 #: src/main.rs
 msgid "Looking for speakers in pairing mode…"
-msgstr ""
+msgstr "Mencari pembesar suara dalam mod berpasangan…"
 
 #: src/main.rs
 msgid "No speakers found. Is it in pairing mode?"
-msgstr ""
+msgstr "Tiada pembesar suara ditemui. Adakah ia dalam mod berpasangan?"
 
 #: src/main.rs
 msgid "Found 1 speaker"
-msgstr ""
+msgstr "1 pembesar suara ditemui"
 
 #: src/main.rs
 msgid "Found {count} speakers"
-msgstr ""
+msgstr "{count} pembesar suara ditemui"
 
 #: src/main.rs
 msgid "Pairing with {device}…"
-msgstr ""
+msgstr "Memasangkan dengan {device}…"
 
 #: src/main.rs
 msgid "Connecting to {device}…"
-msgstr ""
+msgstr "Menyambung ke {device}…"
 
 #: src/main.rs
 msgid "Disconnecting {device}…"
-msgstr ""
+msgstr "Memutuskan {device}…"
 
 #: src/main.rs
 msgid "Forgetting {device}…"
-msgstr ""
+msgstr "Melupakan {device}…"
 
 #: src/main.rs
 msgid "Connected to {device}"
-msgstr ""
+msgstr "Bersambung ke {device}"
 
 #: src/main.rs
 msgid "{device} disconnected"
-msgstr ""
+msgstr "{device} terputus"
 
 #: src/main.rs
 msgid "{device} forgotten"
-msgstr ""
+msgstr "{device} dilupakan"
 
 #: src/main.rs
 msgid "Switched to {user}"
-msgstr ""
+msgstr "Bertukar ke {user}"
 
 #: src/main.rs
 msgid "Press Back to cancel"
-msgstr ""
+msgstr "Tekan Kembali untuk batal"
 
 #: src/main.rs
 msgid "Can't reach a Jellyfin server there: {error}"
-msgstr ""
+msgstr "Tidak dapat mencapai pelayan Jellyfin di situ: {error}"
 
 #: src/main.rs
 msgid "Wrong user name or password"
-msgstr ""
+msgstr "Nama pengguna atau kata laluan salah"
 
 #: src/main.rs
 msgid "Connected to {server}"
-msgstr ""
+msgstr "Bersambung ke {server}"
 
 #: src/main.rs
 msgid "⇧ Shift"
-msgstr ""
+msgstr "⇧ Shift"
 
 #: src/main.rs ui/app.slint
 msgid "Space"
-msgstr ""
+msgstr "Ruang"
 
 #: src/main.rs
 msgid "Done"
-msgstr ""
+msgstr "Selesai"
 
 #: src/main.rs
 msgid "Learning buttons needs the couchfin-remote helper (see the README)"
-msgstr ""
+msgstr "Untuk mempelajari butang, pembantu couchfin-remote diperlukan (lihat README)"
 
 #: src/main.rs
 msgid "Remote setup closed: no button for a minute"
-msgstr ""
+msgstr "Persediaan alat kawalan jauh ditutup: tiada butang ditekan selama seminit"
 
 #: src/main.rs
 msgid "Saved: every button already works"
-msgstr ""
+msgstr "Disimpan: semua butang sudah berfungsi"
 
 #: src/main.rs
 msgid "Saved: 1 button learned"
-msgstr ""
+msgstr "Disimpan: 1 butang dipelajari"
 
 #: src/main.rs
 msgid "Saved: {count} buttons learned"
-msgstr ""
+msgstr "Disimpan: {count} butang dipelajari"
 
 #: src/main.rs
 msgid "Remote setup: {error}"
-msgstr ""
+msgstr "Persediaan alat kawalan jauh: {error}"
 
 #: src/main.rs
 msgid "Remote setup: lost the couchfin-remote helper"
-msgstr ""
+msgstr "Persediaan alat kawalan jauh: hubungan dengan pembantu couchfin-remote terputus"
 
 #: src/main.rs
 msgid "Teach Couchfin your remote"
-msgstr ""
+msgstr "Ajar Couchfin alat kawalan jauh anda"
 
 #: src/main.rs
 msgid "All set?"
-msgstr ""
+msgstr "Sudah siap?"
 
 #: src/main.rs
 msgid "Button {number} of {total}"
-msgstr ""
+msgstr "Butang {number} daripada {total}"
 
 #: src/main.rs
 msgid "The couchfin-remote helper isn't running"
-msgstr ""
+msgstr "Pembantu couchfin-remote tidak berjalan"
 
 #: src/main.rs
 msgid "Every remote is back the way it came"
-msgstr ""
+msgstr "Semua alat kawalan jauh kembali seperti asal"
 
 #: src/main.rs
 msgid "Couldn't reset the remote: {error}"
-msgstr ""
+msgstr "Tidak dapat menetapkan semula alat kawalan jauh: {error}"
 
 #: src/main.rs
 msgid "Add profile"
-msgstr ""
+msgstr "Tambah profil"
 
 #: src/main.rs
 msgid "Enter {user}'s PIN"
-msgstr ""
+msgstr "Masukkan PIN {user}"
 
 #: src/main.rs
 msgid "Wrong PIN — try again"
-msgstr ""
+msgstr "PIN salah — cuba lagi"
 
 #: src/main.rs
 msgid "Type the same PIN again"
-msgstr ""
+msgstr "Taip PIN yang sama sekali lagi"
 
 #: src/main.rs
 msgid "Choose a 4-digit PIN"
-msgstr ""
+msgstr "Pilih PIN 4 digit"
 
 #: src/main.rs
 msgid "The two PINs were different — start again"
-msgstr ""
+msgstr "Kedua-dua PIN tidak sama — mula semula"
 
 #: src/main.rs
 msgid "PIN set: it is asked before switching to this profile"
-msgstr ""
+msgstr "PIN ditetapkan: ia diminta sebelum bertukar ke profil ini"
 
 #: src/main.rs
 msgid "PIN removed"
-msgstr ""
+msgstr "PIN dibuang"
 
 #: src/main.rs
 msgid "No buttons have been learned"
-msgstr ""
+msgstr "Tiada butang yang dipelajari"
 
 #: src/main.rs
 msgid "Wait a moment: Bluetooth is busy"
-msgstr ""
+msgstr "Tunggu sebentar: Bluetooth sibuk"
 
 #: src/main.rs
 msgid "Nothing here"
-msgstr ""
+msgstr "Tiada apa-apa di sini"
 
 #: src/main.rs
 msgid "Couldn't open: {error}"
-msgstr ""
+msgstr "Tidak dapat membuka: {error}"
 
 #: src/main.rs
 msgid "No titles match “{filter}”"
-msgstr ""
+msgstr "Tiada tajuk yang sepadan dengan “{filter}”"
 
 #: src/main.rs
 msgid "Couldn't save: {error}"
-msgstr ""
+msgstr "Tidak dapat menyimpan: {error}"
 
 #: src/main.rs
 msgid "Couldn't open series: {error}"
-msgstr ""
+msgstr "Tidak dapat membuka siri: {error}"
 
 #: src/main.rs
 msgid "Open show"
-msgstr ""
+msgstr "Buka rancangan"
 
 #: src/main.rs
 msgid "Details"
-msgstr ""
+msgstr "Butiran"
 
 #: src/main.rs
 msgid "Open"
-msgstr ""
+msgstr "Buka"
 
 #: src/main.rs
 msgid "Go to series"
-msgstr ""
+msgstr "Pergi ke siri"
 
 #: src/main.rs
 msgid "♥  Remove from Favourites"
-msgstr ""
+msgstr "♥  Buang daripada Kegemaran"
 
 #: src/main.rs
 msgid "♡  Add to Favourites"
-msgstr ""
+msgstr "♡  Tambah ke Kegemaran"
 
 #: src/main.rs
 msgid "Remove from Continue Watching"
-msgstr ""
+msgstr "Buang daripada Teruskan Menonton"
 
 #: src/main.rs
 msgid "Remove from History"
-msgstr ""
+msgstr "Buang daripada Sejarah"
 
 #: src/main.rs
 msgid "Close"
-msgstr ""
+msgstr "Tutup"
 
 #: src/main.rs
 msgid "Which version?"
-msgstr ""
+msgstr "Versi yang mana?"
 
 #: src/main.rs
 msgid "Next episode in {seconds}"
-msgstr ""
+msgstr "Episod seterusnya dalam {seconds}"
 
 #: src/main.rs
 msgid "Added to Favourites"
-msgstr ""
+msgstr "Ditambah ke Kegemaran"
 
 #: src/main.rs
 msgid "Removed from Favourites"
-msgstr ""
+msgstr "Dibuang daripada Kegemaran"
 
 #: src/main.rs
 msgid "Couldn't update: {error}"
-msgstr ""
+msgstr "Tidak dapat mengemas kini: {error}"
 
 #: src/main.rs
 msgid "Marked as watched"
-msgstr ""
+msgstr "Ditanda sudah ditonton"
 
 #: src/main.rs
 msgid "Marked as unwatched"
-msgstr ""
+msgstr "Ditanda belum ditonton"
 
 #: src/main.rs
 msgid "Removed from Continue Watching"
-msgstr ""
+msgstr "Dibuang daripada Teruskan Menonton"
 
 #: src/main.rs
 msgid "Removed from History"
-msgstr ""
+msgstr "Dibuang daripada Sejarah"
 
 #: src/main.rs
 msgid "This TV box"
-msgstr ""
+msgstr "Kotak TV ini"
 
 #: src/main.rs
 msgid "Restart"
-msgstr ""
+msgstr "Mula semula"
 
 #: src/main.rs
 msgid "Turn off"
-msgstr ""
+msgstr "Matikan"
 
 #: src/main.rs
 msgid "{current} · {version} is out"
-msgstr ""
+msgstr "{current} · {version} sudah keluar"
 
 #: src/main.rs
 msgid "{current} · Checking…"
-msgstr ""
+msgstr "{current} · Menyemak…"
 
 #: src/main.rs
 msgid "{current} · Up to date"
-msgstr ""
+msgstr "{current} · Terkini"
 
 #: src/main.rs
 msgid "Press OK to update to {version}. Couchfin restarts by itself when it's done, in about a minute."
-msgstr ""
+msgstr "Tekan OK untuk mengemas kini ke {version}. Couchfin akan bermula semula sendiri apabila selesai, dalam kira-kira seminit."
 
 #: src/main.rs
 msgid "Couchfin {version} is out. Get it from github.com/{repo}/releases, or update it the way you installed it."
-msgstr ""
+msgstr "Couchfin {version} sudah keluar. Dapatkannya dari github.com/{repo}/releases, atau kemas kini mengikut cara anda memasangnya."
 
 #: src/main.rs
 msgid "Couchfin, a remote-first Jellyfin client. Press OK to look for a new version."
-msgstr ""
+msgstr "Couchfin, klien Jellyfin yang direka untuk alat kawalan jauh. Tekan OK untuk mencari versi baharu."
 
 #: src/main.rs
 msgid "Updating: wait a moment"
-msgstr ""
+msgstr "Mengemas kini: tunggu sebentar"
 
 #: src/main.rs
 msgid "Get Couchfin {version} from github.com/{repo}/releases"
-msgstr ""
+msgstr "Dapatkan Couchfin {version} dari github.com/{repo}/releases"
 
 #: src/main.rs
 msgid "Couchfin {version} is out"
-msgstr ""
+msgstr "Couchfin {version} sudah keluar"
 
 #: src/main.rs
 msgid "Couchfin is up to date"
-msgstr ""
+msgstr "Couchfin sudah terkini"
 
 #: src/main.rs
 msgid "Couldn't check for updates: {error}"
-msgstr ""
+msgstr "Tidak dapat menyemak kemas kini: {error}"
 
 #: src/main.rs
 msgid "Couchfin {version} is out: Settings → About to update"
-msgstr ""
+msgstr "Couchfin {version} sudah keluar: Tetapan → Perihal untuk mengemas kini"
 
 #: src/main.rs
 msgid "Updating to {version}…"
-msgstr ""
+msgstr "Mengemas kini ke {version}…"
 
 #: src/main.rs
 msgid "Couldn't restart ({error}). Restart the box to use the new version."
-msgstr ""
+msgstr "Tidak dapat bermula semula ({error}). Mulakan semula kotak untuk menggunakan versi baharu."
 
 #: src/main.rs
 msgid "Restarting…"
-msgstr ""
+msgstr "Bermula semula…"
 
 #: src/main.rs
 msgid "Turning off…"
-msgstr ""
+msgstr "Mematikan…"
 
 #: src/main.rs
 msgid "Couldn't restart: {error}"
-msgstr ""
+msgstr "Tidak dapat bermula semula: {error}"
 
 #: src/main.rs
 msgid "Couldn't turn off: {error}"
-msgstr ""
+msgstr "Tidak dapat dimatikan: {error}"
 
 #: src/main.rs
 msgid "Starting {title}…"
-msgstr ""
+msgstr "Memulakan {title}…"
 
 #: src/main.rs
 msgid "Playback failed: {error}"
-msgstr ""
+msgstr "Main balik gagal: {error}"
 
 #: src/main.rs
 msgid "Couldn't open that: {error}"
-msgstr ""
+msgstr "Tidak dapat membukanya: {error}"
 
 #: src/main.rs
 msgid "Couldn't play that: {error}"
-msgstr ""
+msgstr "Tidak dapat memainkannya: {error}"
 
 #: src/main.rs
 msgid "Couldn't play the trailer: {error}"
-msgstr ""
+msgstr "Tidak dapat memainkan treler: {error}"
 
 #: src/main.rs
 msgid "Looking for Jellyfin servers on your network…"
-msgstr ""
+msgstr "Mencari pelayan Jellyfin dalam rangkaian anda…"
 
 #: src/main.rs
 msgid "No Jellyfin server answered on this network."
-msgstr ""
+msgstr "Tiada pelayan Jellyfin yang menjawab dalam rangkaian ini."
 
 #: src/main.rs
 msgid "Server unreachable: {error} — retrying"
-msgstr ""
+msgstr "Pelayan tidak dapat dicapai: {error} — mencuba semula"
 
 #: src/main.rs
 msgid "Quick Connect isn't available here ({error})."
-msgstr ""
+msgstr "Quick Connect tidak tersedia di sini ({error})."
 
 #: src/output.rs
 msgid "Automatic: a Bluetooth speaker when one is connected"
-msgstr ""
+msgstr "Automatik: pembesar suara Bluetooth apabila ada yang bersambung"
 
 #: src/output.rs
 msgid "{output} (not connected)"
-msgstr ""
+msgstr "{output} (tidak bersambung)"
 
 #: src/output.rs src/player.rs
 msgid "Nothing"
-msgstr ""
+msgstr "Tiada"
 
 #: src/output.rs
 msgid "Automatic · {output}"
-msgstr ""
+msgstr "Automatik · {output}"
 
 #: src/player.rs
 msgid "Show controls"
-msgstr ""
+msgstr "Tunjuk kawalan"
 
 #: src/player.rs
 msgid "Subtitle menu"
-msgstr ""
+msgstr "Menu sari kata"
 
 #: src/player.rs
 msgid "Audio menu"
-msgstr ""
+msgstr "Menu audio"
 
 #: src/player.rs
 msgid "Next subtitle"
-msgstr ""
+msgstr "Sari kata seterusnya"
 
 #: src/player.rs
 msgid "Next audio track"
-msgstr ""
+msgstr "Trek audio seterusnya"
 
 #: src/player.rs src/remote.rs
 msgid "Play / pause"
-msgstr ""
+msgstr "Main / jeda"
 
 #: src/player.rs assets/couchfin.lua
 msgid "Back 10 s"
-msgstr ""
+msgstr "Undur 10 s"
 
 #: src/player.rs assets/couchfin.lua
 msgid "Forward 30 s"
-msgstr ""
+msgstr "Maju 30 s"
 
 #: src/player.rs src/remote.rs
 msgid "Volume up"
-msgstr ""
+msgstr "Kuatkan"
 
 #: src/player.rs src/remote.rs
 msgid "Volume down"
-msgstr ""
+msgstr "Perlahankan"
 
 #: src/player.rs
 msgid "Next chapter"
-msgstr ""
+msgstr "Bab seterusnya"
 
 #: src/player.rs
 msgid "Previous chapter"
-msgstr ""
+msgstr "Bab sebelumnya"
 
 #: src/player.rs
 msgid "Night mode"
-msgstr ""
+msgstr "Mod malam"
 
 #: src/player.rs
 msgid "Clear voices"
-msgstr ""
+msgstr "Suara jelas"
 
 #: src/player.rs assets/couchfin.lua
 msgid "Sound {ms} ms earlier"
-msgstr ""
+msgstr "Bunyi {ms} ms lebih awal"
 
 #: src/player.rs assets/couchfin.lua
 msgid "Sound {ms} ms later"
-msgstr ""
+msgstr "Bunyi {ms} ms lebih lewat"
 
 #: src/player.rs
 msgid "This Jellyfin user may not download subtitles. An admin can allow it: Dashboard › Users › Allow subtitle management."
-msgstr ""
+msgstr "Pengguna Jellyfin ini tidak dibenarkan memuat turun sari kata. Pentadbir boleh membenarkannya: Dashboard › Users › Allow subtitle management."
 
 #: src/player.rs
 msgid "Couldn't search: {error}"
-msgstr ""
+msgstr "Tidak dapat mencari: {error}"
 
 #: src/player.rs
 msgid "Couldn't download it: {error}"
-msgstr ""
+msgstr "Tidak dapat memuat turunnya: {error}"
 
 #: src/player.rs
 msgid "Nothing found. The Jellyfin server needs a subtitle plugin, such as OpenSubtitles (Dashboard › Plugins)."
-msgstr ""
+msgstr "Tiada yang ditemui. Pelayan Jellyfin memerlukan pemalam sari kata, seperti OpenSubtitles (Dashboard › Plugins)."
 
 #: src/player.rs
 msgid "Downloaded"
-msgstr ""
+msgstr "Dimuat turun"
 
 #: src/player.rs
 msgid "Downloaded. It will be there the next time you play this."
-msgstr ""
+msgstr "Dimuat turun. Ia akan tersedia apabila anda memainkan ini lagi."
 
 #: src/remote.rs
 msgid "Up"
-msgstr ""
+msgstr "Atas"
 
 #: src/remote.rs
 msgid "Down"
-msgstr ""
+msgstr "Bawah"
 
 #: src/remote.rs
 msgid "Left"
-msgstr ""
+msgstr "Kiri"
 
 #: src/remote.rs
 msgid "Right"
-msgstr ""
+msgstr "Kanan"
 
 #: src/remote.rs assets/couchfin.lua
 msgid "OK"
-msgstr ""
+msgstr "OK"
 
 #: src/remote.rs ui/app.slint
 msgid "Back"
-msgstr ""
+msgstr "Kembali"
 
 #: src/remote.rs ui/app.slint
 msgid "Home"
-msgstr ""
+msgstr "Utama"
 
 #: src/remote.rs ui/app.slint
 msgid "Menu"
-msgstr ""
+msgstr "Menu"
 
 #: src/remote.rs ui/app.slint assets/couchfin.lua
 msgid "Stop"
-msgstr ""
+msgstr "Henti"
 
 #: src/remote.rs ui/app.slint
 msgid "Rewind"
-msgstr ""
+msgstr "Undur"
 
 #: src/remote.rs
 msgid "Fast forward"
-msgstr ""
+msgstr "Maju laju"
 
 #: src/remote.rs
 msgid "Skipped {button}"
-msgstr ""
+msgstr "{button} dilangkau"
 
 #: src/remote.rs
 msgid "That button is already {button}"
-msgstr ""
+msgstr "Butang itu sudah pun {button}"
 
 #: src/remote.rs ui/app.slint
 msgid "Skipped"
-msgstr ""
+msgstr "Dilangkau"
 
 #: src/remote.rs ui/app.slint
 msgid "Works as it is"
-msgstr ""
+msgstr "Berfungsi seperti asal"
 
 #: src/remote.rs
 msgid "Learned ({key})"
-msgstr ""
+msgstr "Dipelajari ({key})"
 
 #: src/signin.rs
 msgid "Type the server's address first"
-msgstr ""
+msgstr "Taip alamat pelayan dahulu"
 
 #: src/signin.rs
 msgid "Type your user name"
-msgstr ""
+msgstr "Taip nama pengguna anda"
 
 #: ui/app.slint
 msgid "Settings"
-msgstr ""
+msgstr "Tetapan"
 
 #: ui/app.slint
 msgid "Sign in with Quick Connect"
-msgstr ""
+msgstr "Log masuk dengan Quick Connect"
 
 #: ui/app.slint
 msgid "On your phone or browser: Jellyfin → Profile → Quick Connect, enter this code."
-msgstr ""
+msgstr "Pada telefon atau pelayar anda: Jellyfin → Profil → Quick Connect, masukkan kod ini."
 
 #: ui/app.slint
 msgid "Sign in with a password"
-msgstr ""
+msgstr "Log masuk dengan kata laluan"
 
 #: ui/app.slint
 msgid "Change server"
-msgstr ""
+msgstr "Tukar pelayan"
 
 #: ui/app.slint
 msgid "Your Jellyfin server"
-msgstr ""
+msgstr "Pelayan Jellyfin anda"
 
 #: ui/app.slint
 msgid "Sign in"
-msgstr ""
+msgstr "Log masuk"
 
 #: ui/app.slint
 msgid "Type its address, for example 192.168.1.20 or jellyfin.example.com."
-msgstr ""
+msgstr "Taip alamatnya, contohnya 192.168.1.20 atau jellyfin.example.com."
 
 #: ui/app.slint
 msgid "User name"
-msgstr ""
+msgstr "Nama pengguna"
 
 #: ui/app.slint
 msgid "Password"
-msgstr ""
+msgstr "Kata laluan"
 
 #: ui/app.slint
 msgid "Checking…"
-msgstr ""
+msgstr "Menyemak…"
 
 #: ui/app.slint
 msgid "◀ ▶ ▲ ▼ choose a key · OK types it · Back hides the keyboard"
-msgstr ""
+msgstr "◀ ▶ ▲ ▼ pilih kekunci · OK menaip · Kembali sembunyikan papan kekunci"
 
 #: ui/app.slint
 msgid "▲ ▼ choose · OK on a field opens the keyboard · or just type · Back to cancel"
-msgstr ""
+msgstr "▲ ▼ pilih · OK pada medan membuka papan kekunci · atau terus taip · Kembali untuk batal"
 
 #: ui/app.slint
 msgid "Type with the keys below"
-msgstr ""
+msgstr "Taip dengan kekunci di bawah"
 
 #: ui/app.slint
 msgid "Clear"
-msgstr ""
+msgstr "Kosongkan"
 
 #: ui/app.slint
 msgid "Sort: {}"
-msgstr ""
+msgstr "Isih: {}"
 
 #: ui/app.slint
 msgid "View: {}"
-msgstr ""
+msgstr "Paparan: {}"
 
 #: ui/app.slint
 msgid "Filter"
-msgstr ""
+msgstr "Tapis"
 
 #: ui/app.slint
 msgid "Cast & crew"
-msgstr ""
+msgstr "Pelakon & kru"
 
 #: ui/app.slint
 msgid "More like this"
-msgstr ""
+msgstr "Lagi seperti ini"
 
 #: ui/app.slint
 msgid "Show options"
-msgstr ""
+msgstr "Pilihan rancangan"
 
 #: ui/app.slint
 msgid "Who's watching?"
-msgstr ""
+msgstr "Siapa yang menonton?"
 
 #: ui/app.slint
 msgid "◀ ▶ choose · OK switch · Back cancel"
-msgstr ""
+msgstr "◀ ▶ pilih · OK tukar · Kembali batal"
 
 #: ui/app.slint
 msgid "▲ ▼ digit · OK next · ◀ delete · or type with number keys"
-msgstr ""
+msgstr "▲ ▼ digit · OK seterusnya · ◀ padam · atau taip dengan kekunci nombor"
 
 #: ui/app.slint
 msgid "Forward"
-msgstr ""
+msgstr "Maju"
 
 #: ui/app.slint
 msgid "Vol +"
-msgstr ""
+msgstr "Vol +"
 
 #: ui/app.slint
 msgid "Vol −"
-msgstr ""
+msgstr "Vol −"
 
 #: ui/app.slint
 msgid "SKIP"
-msgstr ""
+msgstr "LANGKAU"
 
 #: ui/app.slint
 msgid "Settings  ›  Remote"
-msgstr ""
+msgstr "Tetapan  ›  Alat kawalan jauh"
 
 #: ui/app.slint
 msgid "The button to press lights up on the drawing."
-msgstr ""
+msgstr "Butang yang perlu ditekan akan menyala pada lukisan."
 
 #: ui/app.slint
 msgid "Press that button on your remote, once. Couchfin hears it and moves on."
-msgstr ""
+msgstr "Tekan butang itu pada alat kawalan jauh anda, sekali. Couchfin akan mengesannya dan teruskan."
 
 #: ui/app.slint
 msgid "Your remote hasn't got that button? Press OK to skip it."
-msgstr ""
+msgstr "Alat kawalan jauh anda tiada butang itu? Tekan OK untuk melangkaunya."
 
 #: ui/app.slint
 msgid "Back  × 2"
-msgstr ""
+msgstr "Kembali  × 2"
 
 #: ui/app.slint
 msgid "Changed your mind? Press Back twice to leave. Nothing is changed."
-msgstr ""
+msgstr "Ubah fikiran? Tekan Kembali dua kali untuk keluar. Tiada apa yang diubah."
 
 #: ui/app.slint
 msgid "Start"
-msgstr ""
+msgstr "Mula"
 
 #: ui/app.slint
 msgid "Not now"
-msgstr ""
+msgstr "Bukan sekarang"
 
 #: ui/app.slint
 msgid "Only buttons that reach Couchfin as something else are changed, and only while Couchfin is open."
-msgstr ""
+msgstr "Hanya butang yang diterima Couchfin sebagai butang lain akan diubah, dan hanya semasa Couchfin dibuka."
 
 #: ui/app.slint
 msgid "Press"
-msgstr ""
+msgstr "Tekan"
 
 #: ui/app.slint
 msgid "on your remote, once."
-msgstr ""
+msgstr "pada alat kawalan jauh anda, sekali."
 
 #: ui/app.slint
 msgid "Skip: my remote hasn't got a {} button"
-msgstr ""
+msgstr "Langkau: alat kawalan jauh saya tiada butang {}"
 
 #: ui/app.slint
 msgid "The arrows and OK are needed: every remote has them."
-msgstr ""
+msgstr "Anak panah dan OK diperlukan: setiap alat kawalan jauh ada butang ini."
 
 #: ui/app.slint
 msgid "Leave, nothing is changed"
-msgstr ""
+msgstr "Keluar, tiada apa yang diubah"
 
 #: ui/app.slint
 msgid "Saving…"
-msgstr ""
+msgstr "Menyimpan…"
 
 #: ui/app.slint
 msgid "choose"
-msgstr ""
+msgstr "pilih"
 
 #: ui/app.slint
 msgid "confirm — with the buttons you just taught"
-msgstr ""
+msgstr "sahkan — dengan butang yang baru anda ajar"
 
 #: ui/app.slint
 msgid "Save"
-msgstr ""
+msgstr "Simpan"
 
 #: ui/app.slint assets/couchfin.lua
 msgid "Cancel"
-msgstr ""
+msgstr "Batal"
 
 #: assets/couchfin.lua
 msgid "Pause"
-msgstr ""
+msgstr "Jeda"
 
 #: assets/couchfin.lua
 msgid "Subtitle size, timing & download"
-msgstr ""
+msgstr "Saiz, masa & muat turun sari kata"
 
 #: assets/couchfin.lua
 msgid "Sound, boost & delay"
-msgstr ""
+msgstr "Bunyi, penguat & lengah"
 
 #: assets/couchfin.lua
 msgid "Next episode"
-msgstr ""
+msgstr "Episod seterusnya"
 
 #: assets/couchfin.lua
 msgid "Height"
-msgstr ""
+msgstr "Ketinggian"
 
 #: assets/couchfin.lua
 msgid "Timing"
-msgstr ""
+msgstr "Masa"
 
 #: assets/couchfin.lua
 msgid "Find subtitles online"
-msgstr ""
+msgstr "Cari sari kata dalam talian"
 
 #: assets/couchfin.lua
 msgid "Track {n}"
-msgstr ""
+msgstr "Trek {n}"
 
 #: assets/couchfin.lua
 msgid "Bottom"
-msgstr ""
+msgstr "Bawah"
 
 #: assets/couchfin.lua
 msgid "{percent} higher"
-msgstr ""
+msgstr "{percent} lebih tinggi"
 
 #: assets/couchfin.lua
 msgid "In sync"
-msgstr ""
+msgstr "Selari"
 
 #: assets/couchfin.lua
 msgid "{seconds} s later"
-msgstr ""
+msgstr "{seconds} s lebih lewat"
 
 #: assets/couchfin.lua
 msgid "{seconds} s earlier"
-msgstr ""
+msgstr "{seconds} s lebih awal"
 
 #: assets/couchfin.lua
 msgid "Top"
-msgstr ""
+msgstr "Atas"
 
 #: assets/couchfin.lua
 msgid "line"
-msgstr ""
+msgstr "baris"
 
 #: assets/couchfin.lua
 msgid "▲ ▼ track    ◀ ▶ Bottom / Top    OK put it there    Back done"
-msgstr ""
+msgstr "▲ ▼ trek    ◀ ▶ Bawah / Atas    OK letak di situ    Kembali selesai"
 
 #: assets/couchfin.lua
 msgid "Up next: {title}"
-msgstr ""
+msgstr "Seterusnya: {title}"
 
 #: assets/couchfin.lua
 msgid "◀ ▶ move    OK jump here    ▼ back to the buttons"
-msgstr ""
+msgstr "◀ ▶ alih    OK lompat ke sini    ▼ kembali ke butang"
 
 #: assets/couchfin.lua
 msgid "▲ ▼ choose    ◀ ▶ change    OK done"
-msgstr ""
+msgstr "▲ ▼ pilih    ◀ ▶ tukar    OK selesai"
 
 #: assets/couchfin.lua
 msgid "Searches through your Jellyfin server"
-msgstr ""
+msgstr "Mencari melalui pelayan Jellyfin anda"
 
 #: assets/couchfin.lua
 msgid "Find subtitles"
-msgstr ""
+msgstr "Cari sari kata"
 
 #: assets/couchfin.lua
 msgid "Back done"
-msgstr ""
+msgstr "Kembali selesai"
 
 #: assets/couchfin.lua
 msgid "▲ ▼ choose    OK download    Back done"
-msgstr ""
+msgstr "▲ ▼ pilih    OK muat turun    Kembali selesai"
 
 #: assets/couchfin.lua
 msgid "Downloading {name}…"
-msgstr ""
+msgstr "Memuat turun {name}…"
 
 #: assets/couchfin.lua
 msgid "Added and switched on: {name}"
-msgstr ""
+msgstr "Ditambah dan dihidupkan: {name}"
 
 #: assets/couchfin.lua
 msgid "OK done"
-msgstr ""
+msgstr "OK selesai"
 
 #: assets/couchfin.lua
 msgid "Lips move before you hear them? ◀ for sound earlier"
-msgstr ""
+msgstr "Bibir bergerak sebelum anda mendengarnya? ◀ untuk bunyi lebih awal"
 
 #: assets/couchfin.lua
 msgid "Skip intro"
-msgstr ""
+msgstr "Langkau intro"
 
 #: assets/couchfin.lua
 msgid "Skip recap"
-msgstr ""
+msgstr "Langkau imbasan"
 
 #: assets/couchfin.lua
 msgid "Skip preview"
-msgstr ""
+msgstr "Langkau pratonton"
 
 #: assets/couchfin.lua
 msgid "Skip credits"
-msgstr ""
+msgstr "Langkau kredit"
 
 #: assets/couchfin.lua
 msgid "Skip ad"
-msgstr ""
+msgstr "Langkau iklan"
 
 #: assets/couchfin.lua
 msgid "Skip"
-msgstr ""
+msgstr "Langkau"
 
 #: assets/couchfin.lua
 msgid "Press OK"
-msgstr ""
+msgstr "Tekan OK"
 
 #: assets/couchfin.lua
 msgid "Up next"
-msgstr ""
+msgstr "Seterusnya"
 
 #: assets/couchfin.lua
 msgid "Play now ({time})"
-msgstr ""
+msgstr "Main sekarang ({time})"
 
 #: assets/couchfin.lua
 msgid "Play now"
-msgstr ""
+msgstr "Main sekarang"
 
 #: assets/couchfin.lua
 msgid "Nothing found."
-msgstr ""
+msgstr "Tiada yang ditemui."
 
 #: assets/couchfin.lua
 msgid "Something went wrong."
-msgstr ""
+msgstr "Ada masalah berlaku."
 
 #: assets/couchfin.lua
 msgid "Subtitles added: {name}"
-msgstr ""
+msgstr "Sari kata ditambah: {name}"

@@ -8,1740 +8,1740 @@ msgstr ""
 
 #: src/api.rs
 msgid "Version {number}"
-msgstr ""
+msgstr "バージョン {number}"
 
 #: src/api.rs
 msgid "Matches this file"
-msgstr ""
+msgstr "このファイルに一致"
 
 #: src/api.rs
 msgid "For the hard of hearing"
-msgstr ""
+msgstr "聴覚障害者向け"
 
 #: src/api.rs
 msgid "Machine translated"
-msgstr ""
+msgstr "機械翻訳"
 
 #: src/api.rs
 msgid "{count} downloads"
-msgstr ""
+msgstr "{count} ダウンロード"
 
 #: src/bluetooth.rs
 msgid "Play the sound here"
-msgstr ""
+msgstr "ここで音を出す"
 
 #: src/bluetooth.rs ui/app.slint
 msgid "Connect"
-msgstr ""
+msgstr "接続"
 
 #: src/bluetooth.rs
 msgid "Pair and connect"
-msgstr ""
+msgstr "ペアリングして接続"
 
 #: src/bluetooth.rs
 msgid "Disconnect"
-msgstr ""
+msgstr "切断"
 
 #: src/bluetooth.rs
 msgid "Forget this device"
-msgstr ""
+msgstr "このデバイスを削除"
 
 #: src/bluetooth.rs
 msgid "The Bluetooth service (BlueZ) isn't running on this device."
-msgstr ""
+msgstr "このデバイスでは Bluetooth サービス (BlueZ) が動いていません。"
 
 #: src/bluetooth.rs
 msgid "This device has no Bluetooth adapter."
-msgstr ""
+msgstr "このデバイスには Bluetooth アダプターがありません。"
 
 #: src/bluetooth.rs
 msgid "Bluetooth is switched off for the whole system. Turn it on with: sudo rfkill unblock bluetooth"
-msgstr ""
+msgstr "Bluetooth がシステム全体でオフになっています。次のコマンドでオンにできます: sudo rfkill unblock bluetooth"
 
 #: src/bluetooth.rs
 msgid "Paired, but this device has no Bluetooth audio service to play through it. Install PipeWire, or bluez-alsa (see Couchfin's Bluetooth guide)."
-msgstr ""
+msgstr "ペアリングはできましたが、このデバイスには音声を流す Bluetooth オーディオサービスがありません。PipeWire か bluez-alsa をインストールしてください (Couchfin の Bluetooth ガイドを参照)。"
 
 #: src/bluetooth.rs
 msgid "The speaker refused to pair. Put it in pairing mode and try again."
-msgstr ""
+msgstr "スピーカーがペアリングを拒否しました。ペアリングモードにしてもう一度お試しください。"
 
 #: src/bluetooth.rs
 msgid "The speaker didn't answer. Check it's on and nearby, then try again."
-msgstr ""
+msgstr "スピーカーが応答しません。電源が入っていて近くにあるか確認し、もう一度お試しください。"
 
 #: src/bluetooth.rs
 msgid "Not allowed to use Bluetooth. Check the D-Bus policy for org.bluez."
-msgstr ""
+msgstr "Bluetooth の使用が許可されていません。org.bluez の D-Bus ポリシーを確認してください。"
 
 #: src/bluetooth.rs
 msgid "Bluetooth isn't available here (no system D-Bus)."
-msgstr ""
+msgstr "ここでは Bluetooth を使えません (システム D-Bus がありません)。"
 
 #: src/bluetooth.rs
 msgid "Bluetooth: {error}"
-msgstr ""
+msgstr "Bluetooth: {error}"
 
 #: src/i18n.rs
 msgid "{n} downloads"
-msgstr ""
+msgstr "{n} ダウンロード"
 
 #: src/main.rs src/player.rs assets/couchfin.lua
 msgid "Off"
-msgstr ""
+msgstr "オフ"
 
 #: src/main.rs
 msgid "After 5 minutes"
-msgstr ""
+msgstr "5分後"
 
 #: src/main.rs
 msgid "After 10 minutes"
-msgstr ""
+msgstr "10分後"
 
 #: src/main.rs
 msgid "After 20 minutes"
-msgstr ""
+msgstr "20分後"
 
 #: src/main.rs
 msgid "After 30 minutes"
-msgstr ""
+msgstr "30分後"
 
 #: src/main.rs
 msgid "Backdrops"
-msgstr ""
+msgstr "背景画像"
 
 #: src/main.rs
 msgid "Night clock"
-msgstr ""
+msgstr "夜間時計"
 
 #: src/main.rs
 msgid "中文 (any)"
-msgstr ""
+msgstr "中国語 (すべて)"
 
 #: src/main.rs
 msgid "Thai"
-msgstr ""
+msgstr "タイ語"
 
 #: src/main.rs
 msgid "Arabic"
-msgstr ""
+msgstr "アラビア語"
 
 #: src/main.rs
 msgid "Hindi"
-msgstr ""
+msgstr "ヒンディー語"
 
 #: src/main.rs
 msgid "Automatic"
-msgstr ""
+msgstr "自動"
 
 #: src/main.rs
 msgid "Always"
-msgstr ""
+msgstr "常に"
 
 #: src/main.rs
 msgid "Never"
-msgstr ""
+msgstr "しない"
 
 #: src/main.rs
 msgid "Standard"
-msgstr ""
+msgstr "標準"
 
 #: src/main.rs
 msgid "Large"
-msgstr ""
+msgstr "大"
 
 #: src/main.rs
 msgid "Extra large"
-msgstr ""
+msgstr "特大"
 
 #: src/main.rs
 msgid "Quiet"
-msgstr ""
+msgstr "小さめ"
 
 #: src/main.rs
 msgid "Medium"
-msgstr ""
+msgstr "中"
 
 #: src/main.rs
 msgid "Loud"
-msgstr ""
+msgstr "大きめ"
 
 #: src/main.rs
 msgid "A–Z"
-msgstr ""
+msgstr "五十音順"
 
 #: src/main.rs
 msgid "Newly added"
-msgstr ""
+msgstr "新着"
 
 #: src/main.rs
 msgid "Year"
-msgstr ""
+msgstr "年"
 
 #: src/main.rs
 msgid "Rating"
-msgstr ""
+msgstr "評価"
 
 #: src/main.rs
 msgid "Recently watched"
-msgstr ""
+msgstr "最近見た作品"
 
 #: src/main.rs
 msgid "Continue watching"
-msgstr ""
+msgstr "続きを見る"
 
 #: src/main.rs
 msgid "Top rated"
-msgstr ""
+msgstr "高評価"
 
 #: src/main.rs
 msgid "Not watched yet"
-msgstr ""
+msgstr "未視聴"
 
 #: src/main.rs
 msgid "All titles · {sort}"
-msgstr ""
+msgstr "すべての作品 · {sort}"
 
 #: src/main.rs ui/app.slint
 msgid "All"
-msgstr ""
+msgstr "すべて"
 
 #: src/main.rs
 msgid "Not watched"
-msgstr ""
+msgstr "未視聴"
 
 #: src/main.rs
 msgid "In progress"
-msgstr ""
+msgstr "視聴中"
 
 #: src/main.rs
 msgid "Watched"
-msgstr ""
+msgstr "視聴済み"
 
 #: src/main.rs
 msgid "Favourites"
-msgstr ""
+msgstr "お気に入り"
 
 #: src/main.rs ui/app.slint
 msgid "Grid"
-msgstr ""
+msgstr "グリッド"
 
 #: src/main.rs ui/app.slint
 msgid "List"
-msgstr ""
+msgstr "リスト"
 
 #: src/main.rs ui/app.slint
 msgid "Showcase"
-msgstr ""
+msgstr "ショーケース"
 
 #: src/main.rs
 msgid "Today"
-msgstr ""
+msgstr "今日"
 
 #: src/main.rs
 msgid "Yesterday"
-msgstr ""
+msgstr "昨日"
 
 #: src/main.rs
 msgid "Couldn't load home: {error}"
-msgstr ""
+msgstr "ホームを読み込めませんでした: {error}"
 
 #: src/main.rs
 msgid "Library"
-msgstr ""
+msgstr "ライブラリ"
 
 #: src/main.rs
 msgid "App"
-msgstr ""
+msgstr "アプリ"
 
 #: src/main.rs
 msgid "Opening {app}…"
-msgstr ""
+msgstr "{app} を開いています…"
 
 #: src/main.rs
 msgid "Couldn't open {app}: {error}"
-msgstr ""
+msgstr "{app} を開けませんでした: {error}"
 
 #: src/main.rs
 msgid "Search in {library}"
-msgstr ""
+msgstr "{library} 内を検索"
 
 #: src/main.rs ui/app.slint
 msgid "Search"
-msgstr ""
+msgstr "検索"
 
 #: src/main.rs
 msgid "Type to search this library (pinyin and romanised Korean work too)"
-msgstr ""
+msgstr "入力してこのライブラリを検索 (ピンインや韓国語のローマ字でも検索できます)"
 
 #: src/main.rs
 msgid "Find movies, shows and episodes"
-msgstr ""
+msgstr "映画、番組、エピソードを検索"
 
 #: src/main.rs
 msgid "Nothing found for “{query}”"
-msgstr ""
+msgstr "「{query}」は見つかりませんでした"
 
 #: src/main.rs
 msgid "1 result"
-msgstr ""
+msgstr "1件"
 
 #: src/main.rs
 msgid "{count} results"
-msgstr ""
+msgstr "{count}件"
 
 #: src/main.rs assets/couchfin.lua
 msgid "Searching…"
-msgstr ""
+msgstr "検索中…"
 
 #: src/main.rs
 msgid "Search failed: {error}"
-msgstr ""
+msgstr "検索に失敗しました: {error}"
 
 #: src/main.rs ui/app.slint
 msgid "Loading…"
-msgstr ""
+msgstr "読み込み中…"
 
 #: src/main.rs ui/app.slint
 msgid "History"
-msgstr ""
+msgstr "視聴履歴"
 
 #: src/main.rs
 msgid "Nothing watched yet"
-msgstr ""
+msgstr "まだ視聴履歴がありません"
 
 #: src/main.rs
 msgid "Couldn't load history: {error}"
-msgstr ""
+msgstr "視聴履歴を読み込めませんでした: {error}"
 
 #: src/main.rs
 msgid "Resume {time}"
-msgstr ""
+msgstr "{time} から再開"
 
 #: src/main.rs ui/app.slint
 msgid "Start over"
-msgstr ""
+msgstr "最初から再生"
 
 #: src/main.rs ui/app.slint assets/couchfin.lua
 msgid "Play"
-msgstr ""
+msgstr "再生"
 
 #: src/main.rs
 msgid "Trailer"
-msgstr ""
+msgstr "予告編"
 
 #: src/main.rs
 msgid "Mark unwatched"
-msgstr ""
+msgstr "未視聴にする"
 
 #: src/main.rs
 msgid "Mark watched"
-msgstr ""
+msgstr "視聴済みにする"
 
 #: src/main.rs
 msgid "♥ Favourite"
-msgstr ""
+msgstr "♥ お気に入り"
 
 #: src/main.rs
 msgid "♡ Favourite"
-msgstr ""
+msgstr "♡ お気に入り"
 
 #: src/main.rs
 msgid "Nothing else with {person} here"
-msgstr ""
+msgstr "ここには {person} の他の作品はありません"
 
 #: src/main.rs
 msgid "Couldn't load: {error}"
-msgstr ""
+msgstr "読み込めませんでした: {error}"
 
 #: src/main.rs
 msgid "Playback"
-msgstr ""
+msgstr "再生"
 
 #: src/main.rs
 msgid "Remote"
-msgstr ""
+msgstr "リモコン"
 
 #: src/main.rs assets/couchfin.lua
 msgid "Sound"
-msgstr ""
+msgstr "サウンド"
 
 #: src/main.rs
 msgid "Bluetooth"
-msgstr ""
+msgstr "Bluetooth"
 
 #: src/main.rs
 msgid "Display"
-msgstr ""
+msgstr "画面"
 
 #: src/main.rs
 msgid "Language"
-msgstr ""
+msgstr "言語"
 
 #: src/main.rs
 msgid "Account"
-msgstr ""
+msgstr "アカウント"
 
 #: src/main.rs
 msgid "About"
-msgstr ""
+msgstr "情報"
 
 #: src/main.rs
 msgid "Where the sound comes out: this box's speakers, the TV over HDMI, or a Bluetooth speaker. Automatic switches to a Bluetooth speaker when it connects and back when it goes. Takes effect from the next video, in every app."
-msgstr ""
+msgstr "音の出力先: この本体のスピーカー、HDMI 経由のテレビ、または Bluetooth スピーカー。「自動」では Bluetooth スピーカーが接続されるとそちらに切り替わり、切断されると元に戻ります。次の動画から、すべてのアプリで反映されます。"
 
 #: src/main.rs
 msgid "{chosen} can't play right now, so sound goes to {current} until it can."
-msgstr ""
+msgstr "{chosen} は今は再生できないため、再生できるようになるまで {current} から音を出します。"
 
 #: src/main.rs
 msgid "The chosen output"
-msgstr ""
+msgstr "選択した出力"
 
 #: src/main.rs
 msgid "the built-in output"
-msgstr ""
+msgstr "内蔵の出力"
 
 #: src/main.rs
 msgid "Sound output"
-msgstr ""
+msgstr "音声出力"
 
 #: src/main.rs
 msgid "Sound goes to the speaker once it's connected, and back to this device's own output when it disconnects. Bluetooth sound runs a fraction of a second late."
-msgstr ""
+msgstr "接続するとスピーカーから音が出て、切断するとこのデバイスの出力に戻ります。Bluetooth の音はわずかに遅れて聞こえます。"
 
 #: src/main.rs
 msgid "Not available"
-msgstr ""
+msgstr "利用できません"
 
 #: src/main.rs
 msgid "Looking…"
-msgstr ""
+msgstr "検索中…"
 
 #: src/main.rs
 msgid "Asking the Bluetooth service what's here."
-msgstr ""
+msgstr "Bluetooth サービスに問い合わせています。"
 
 #: src/main.rs ui/app.slint
 msgid "On"
-msgstr ""
+msgstr "オン"
 
 #: src/main.rs
 msgid "Play videos through Bluetooth speakers or headphones."
-msgstr ""
+msgstr "Bluetooth スピーカーやヘッドホンで動画の音を聞けます。"
 
 #: src/main.rs
 msgid "Find speakers"
-msgstr ""
+msgstr "スピーカーを探す"
 
 #: src/main.rs
 msgid "Put the speaker in pairing mode (usually a long press on its Bluetooth button), then press OK here. It shows up below in a few seconds."
-msgstr ""
+msgstr "スピーカーをペアリングモードにして (通常は Bluetooth ボタンを長押し)、ここで OK を押してください。数秒で下に表示されます。"
 
 #: src/main.rs
 msgid "Working…"
-msgstr ""
+msgstr "処理中…"
 
 #: src/main.rs
 msgid "Sound plays here"
-msgstr ""
+msgstr "ここで再生中"
 
 #: src/main.rs
 msgid "Connected"
-msgstr ""
+msgstr "接続済み"
 
 #: src/main.rs
 msgid "Not connected"
-msgstr ""
+msgstr "未接続"
 
 #: src/main.rs
 msgid "New"
-msgstr ""
+msgstr "新規"
 
 #: src/main.rs
 msgid "Connected, but sound goes to {output} now. OK to play the sound here, disconnect or forget it."
-msgstr ""
+msgstr "接続済みですが、現在は {output} から音が出ています。OK でここから音を出す、切断、または削除できます。"
 
 #: src/main.rs
 msgid "another output"
-msgstr ""
+msgstr "別の出力"
 
 #: src/main.rs
 msgid "Playing through {device}. OK to disconnect or forget it."
-msgstr ""
+msgstr "{device} で再生中。OK で切断または削除できます。"
 
 #: src/main.rs
 msgid "Paired. OK to connect, or forget it."
-msgstr ""
+msgstr "ペアリング済み。OK で接続、または削除できます。"
 
 #: src/main.rs
 msgid "Found nearby. OK pairs and connects it."
-msgstr ""
+msgstr "近くで見つかりました。OK でペアリングして接続します。"
 
 #: src/main.rs
 msgid "What this remote button does while a video plays."
-msgstr ""
+msgstr "動画の再生中にこのリモコンボタンで行う操作です。"
 
 #: src/main.rs
 msgid "Second subtitle"
-msgstr ""
+msgstr "第2字幕"
 
 #: src/main.rs
 msgid "Two subtitles at once, for example one you know and one you're learning. While watching, the subtitle menu (▲) has a Bottom and a Top column: put any track on either line. Each show remembers its pair."
-msgstr ""
+msgstr "2つの字幕を同時に表示します。たとえば、わかる言語と学習中の言語です。視聴中の字幕メニュー (▲) には「下」と「上」の列があり、どちらの行にもトラックを設定できます。番組ごとに組み合わせを記憶します。"
 
 #: src/main.rs
 msgid "Server conversion"
-msgstr ""
+msgstr "サーバー変換"
 
 #: src/main.rs
 msgid "Automatic: the server converts only videos this device can't play smoothly by itself."
-msgstr ""
+msgstr "自動: このデバイスだけではスムーズに再生できない動画だけをサーバーが変換します。"
 
 #: src/main.rs
 msgid "Match frame rate"
-msgstr ""
+msgstr "フレームレートを合わせる"
 
 #: src/main.rs
 msgid "While a video plays, the TV switches to a refresh rate that suits it (a 25 fps film at 50 Hz), so motion doesn't stutter. The screen may go dark for a second when it starts and ends."
-msgstr ""
+msgstr "動画の再生中、テレビを動画に合ったリフレッシュレートに切り替え (25 fps の映画なら 50 Hz)、動きのカクつきを防ぎます。開始時と終了時に画面が一瞬暗くなることがあります。"
 
 #: src/main.rs
 msgid "Up next during credits"
-msgstr ""
+msgstr "エンドクレジット中に次を表示"
 
 #: src/main.rs
 msgid "When an episode's end credits start, a card shows the next episode, with Play now and Cancel."
-msgstr ""
+msgstr "エピソードのエンドクレジットが始まると、次のエピソードが「今すぐ再生」と「キャンセル」付きで表示されます。"
 
 #: src/main.rs
 msgid "Autoplay next episode"
-msgstr ""
+msgstr "次のエピソードを自動再生"
 
 #: src/main.rs
 msgid "The next episode starts by itself after a short countdown. Cancel stops it for that time."
-msgstr ""
+msgstr "短いカウントダウンの後、次のエピソードが自動で始まります。「キャンセル」でその回だけ止められます。"
 
 #: src/main.rs
 msgid "Set up remote"
-msgstr ""
+msgstr "リモコンを設定"
 
 #: src/main.rs
 msgid "Needs couchfin-remote"
-msgstr ""
+msgstr "couchfin-remote が必要"
 
 #: src/main.rs
 msgid "All buttons as they are"
-msgstr ""
+msgstr "すべてのボタンはそのまま"
 
 #: src/main.rs
 msgid "Press each button of your remote once, so buttons that arrive as something else (OK, Back, Home, Menu, play/pause…) work here."
-msgstr ""
+msgstr "リモコンの各ボタンを1回ずつ押してください。別の信号として届くボタン (OK、戻る、ホーム、メニュー、再生/一時停止など) がここで使えるようになります。"
 
 #: src/main.rs
 msgid "Learning buttons needs the couchfin-remote helper running on this device (see the README)."
-msgstr ""
+msgstr "ボタンの学習には、このデバイスで couchfin-remote ヘルパーが動いている必要があります (README を参照)。"
 
 #: src/main.rs
 msgid "Up during a video"
-msgstr ""
+msgstr "動画再生中の上ボタン"
 
 #: src/main.rs
 msgid "Down during a video"
-msgstr ""
+msgstr "動画再生中の下ボタン"
 
 #: src/main.rs
 msgid "Left during a video"
-msgstr ""
+msgstr "動画再生中の左ボタン"
 
 #: src/main.rs
 msgid "Right during a video"
-msgstr ""
+msgstr "動画再生中の右ボタン"
 
 #: src/main.rs
 msgid "OK during a video"
-msgstr ""
+msgstr "動画再生中の OK ボタン"
 
 #: src/main.rs
 msgid "\"Show controls\" opens a bar with play/pause, seek, subtitles, audio and next episode."
-msgstr ""
+msgstr "「操作バーを表示」は、再生/一時停止、シーク、字幕、音声、次のエピソードのバーを開きます。"
 
 #: src/main.rs
 msgid "Forget learned buttons"
-msgstr ""
+msgstr "学習したボタンを消去"
 
 #: src/main.rs
 msgid "Nothing learned"
-msgstr ""
+msgstr "学習したボタンはありません"
 
 #: src/main.rs
 msgid "Puts every remote back the way it came: every button learned in Set up remote is forgotten. Asks before it does."
-msgstr ""
+msgstr "すべてのリモコンを元の状態に戻します。「リモコンを設定」で学習したボタンはすべて消去されます。実行前に確認します。"
 
 #: src/main.rs
 msgid "Video sound"
-msgstr ""
+msgstr "動画の音"
 
 #: src/main.rs
 msgid "Night mode evens out the volume: quiet speech comes up, explosions and music come down. Clear voices lifts the dialogue over music and effects. Also on the control bar while watching."
-msgstr ""
+msgstr "ナイトモードは音量を均一にします。小さな話し声は大きく、爆発音や音楽は小さくなります。ボイス強調は音楽や効果音よりもセリフを聞き取りやすくします。視聴中の操作バーからも設定できます。"
 
 #: src/main.rs assets/couchfin.lua
 msgid "Volume boost"
-msgstr ""
+msgstr "音量ブースト"
 
 #: src/main.rs
 msgid "Makes videos louder, like Kodi's volume amplification, for quiet speakers or quietly mixed videos. Loud scenes are kept from crackling. Also under the control bar's Sound button, in 1 dB steps."
-msgstr ""
+msgstr "Kodi の音量増幅のように動画の音を大きくします。小さなスピーカーや音量の小さい動画向けです。大きな場面で音が割れないよう抑えます。操作バーの「サウンド」ボタンからも 1 dB 単位で調整できます。"
 
 #: src/main.rs assets/couchfin.lua
 msgid "Audio delay"
-msgstr ""
+msgstr "音声の遅延"
 
 #: src/main.rs
 msgid "Moves the sound to match the picture. Bluetooth speakers play late, so choose Sound … earlier when lips move before you hear them. Kept for each speaker or output separately. Also under the control bar's Sound button, in 25 ms steps."
-msgstr ""
+msgstr "音を映像に合わせて前後させます。Bluetooth スピーカーは音が遅れるため、声より先に口が動くときは「音声を…早く」を選んでください。スピーカーや出力ごとに記憶します。操作バーの「サウンド」ボタンからも 25 ms 単位で調整できます。"
 
 #: src/main.rs
 msgid "Interface sounds"
-msgstr ""
+msgstr "操作音"
 
 #: src/main.rs
 msgid "Soft clicks when you move, select and go back."
-msgstr ""
+msgstr "移動、選択、戻るときに小さなクリック音を鳴らします。"
 
 #: src/main.rs
 msgid "Sound volume"
-msgstr ""
+msgstr "操作音の音量"
 
 #: src/main.rs
 msgid "How loud the interface sounds are."
-msgstr ""
+msgstr "操作音の大きさです。"
 
 #: src/main.rs assets/couchfin.lua
 msgid "Size"
-msgstr ""
+msgstr "サイズ"
 
 #: src/main.rs
 msgid "How big text and posters are. Choose Large or Extra large for a small TV or a far-away couch."
-msgstr ""
+msgstr "文字やポスターの大きさです。小さなテレビや離れたソファから見るなら「大」か「特大」を選んでください。"
 
 #: src/main.rs
 msgid "Screensaver"
-msgstr ""
+msgstr "スクリーンセーバー"
 
 #: src/main.rs
 msgid "Starts when the remote hasn't been touched for a while."
-msgstr ""
+msgstr "リモコンをしばらく操作しないと始まります。"
 
 #: src/main.rs
 msgid "Screensaver style"
-msgstr ""
+msgstr "スクリーンセーバーの種類"
 
 #: src/main.rs
 msgid "Backdrops: a slideshow of your titles. Night clock: a dim clock on black that drifts slowly, easy on the eyes and on the screen."
-msgstr ""
+msgstr "背景画像: ライブラリの作品のスライドショー。夜間時計: 黒い画面にゆっくり動く暗めの時計で、目にも画面にもやさしい表示です。"
 
 #: src/main.rs
 msgid "Preview screensaver"
-msgstr ""
+msgstr "スクリーンセーバーを試す"
 
 #: src/main.rs
 msgid "Press OK to see the screensaver now; any button brings you back here."
-msgstr ""
+msgstr "OK を押すとスクリーンセーバーを表示します。いずれかのボタンでここに戻ります。"
 
 #: src/main.rs
 msgid "Nothing else"
-msgstr ""
+msgstr "なし"
 
 #: src/main.rs
 msgid "Automatic ({language})"
-msgstr ""
+msgstr "自動 ({language})"
 
 #: src/main.rs
 msgid "Interface language"
-msgstr ""
+msgstr "表示言語"
 
 #: src/main.rs
 msgid "The language of menus, settings and the player's buttons. Titles and descriptions come from your Jellyfin server."
-msgstr ""
+msgstr "メニュー、設定、プレーヤーのボタンの言語です。タイトルや説明は Jellyfin サーバーから取得されます。"
 
 #: src/main.rs assets/couchfin.lua
 msgid "Subtitles"
-msgstr ""
+msgstr "字幕"
 
 #: src/main.rs
 msgid "As in your Jellyfin profile"
-msgstr ""
+msgstr "Jellyfin のプロフィールに従う"
 
 #: src/main.rs
 msgid "The subtitle a video starts with. 简体中文 and 繁體中文 pick that script when the track says which; 中文 (any) takes either. A show keeps the one you switch to while watching."
-msgstr ""
+msgstr "動画の再生開始時の字幕です。簡体中文と繁體中文は、トラックに表記がある場合にその文字を選びます。「中国語 (すべて)」はどちらでも選びます。視聴中に切り替えた字幕は番組ごとに記憶されます。"
 
 #: src/main.rs
 msgid "Then"
-msgstr ""
+msgstr "次の候補"
 
 #: src/main.rs
 msgid "When a video has no subtitle in the first choice."
-msgstr ""
+msgstr "最初の候補の字幕がない動画で使います。"
 
 #: src/main.rs
 msgid "Top subtitle"
-msgstr ""
+msgstr "上の字幕"
 
 #: src/main.rs
 msgid "Choose while watching"
-msgstr ""
+msgstr "視聴中に選ぶ"
 
 #: src/main.rs
 msgid "With the second subtitle on: the line on top in a show's first episode."
-msgstr ""
+msgstr "第2字幕がオンのとき、番組の最初のエピソードで上に表示する字幕です。"
 
 #: src/main.rs assets/couchfin.lua
 msgid "Audio"
-msgstr ""
+msgstr "音声"
 
 #: src/main.rs
 msgid "The language a video starts in, when it has more than one."
-msgstr ""
+msgstr "複数の音声がある動画で、再生開始時に使う言語です。"
 
 #: src/main.rs
 msgid "When a video has no audio in the first choice."
-msgstr ""
+msgstr "最初の候補の音声がない動画で使います。"
 
 #: src/main.rs ui/app.slint
 msgid "Server"
-msgstr ""
+msgstr "サーバー"
 
 #: src/main.rs
 msgid "The Jellyfin server Couchfin is connected to."
-msgstr ""
+msgstr "Couchfin が接続している Jellyfin サーバーです。"
 
 #: src/main.rs
 msgid "Profiles"
-msgstr ""
+msgstr "プロフィール"
 
 #: src/main.rs
 msgid "A profile button on Home to switch between people who have signed in here, without signing in again."
-msgstr ""
+msgstr "ホームにプロフィールボタンを表示し、ここでサインインした人どうしで、サインインし直さずに切り替えられます。"
 
 #: src/main.rs
 msgid "User"
-msgstr ""
+msgstr "ユーザー"
 
 #: src/main.rs
 msgid "Switch to someone else who has signed in here, or add a user with Quick Connect."
-msgstr ""
+msgstr "ここでサインインした別の人に切り替えるか、Quick Connect でユーザーを追加します。"
 
 #: src/main.rs
 msgid "Profile PIN"
-msgstr ""
+msgstr "プロフィール PIN"
 
 #: src/main.rs
 msgid "Asks for a 4-digit PIN before anyone switches to this profile. Kept on this TV only."
-msgstr ""
+msgstr "このプロフィールに切り替える前に4桁の PIN を求めます。このテレビにだけ保存されます。"
 
 #: src/main.rs
 msgid "Sign out"
-msgstr ""
+msgstr "サインアウト"
 
 #: src/main.rs
 msgid "Press OK to sign this user out of this device and show a new Quick Connect code."
-msgstr ""
+msgstr "OK を押すと、このユーザーをこのデバイスからサインアウトし、新しい Quick Connect コードを表示します。"
 
 #: src/main.rs
 msgid "Restart or turn off"
-msgstr ""
+msgstr "再起動 / 電源オフ"
 
 #: src/main.rs
 msgid "Restart this TV box, or turn it off."
-msgstr ""
+msgstr "このテレビボックスを再起動するか、電源を切ります。"
 
 #: src/main.rs
 msgid "Version"
-msgstr ""
+msgstr "バージョン"
 
 #: src/main.rs
 msgid "Project"
-msgstr ""
+msgstr "プロジェクト"
 
 #: src/main.rs
 msgid "Free and open source (MIT or Apache-2.0). Bug reports and ideas welcome."
-msgstr ""
+msgstr "無料のオープンソースです (MIT または Apache-2.0)。不具合の報告やアイデアをお待ちしています。"
 
 #: src/main.rs
 msgid "Choose a category with ▲ ▼, then press ▶ or OK."
-msgstr ""
+msgstr "▲ ▼ でカテゴリを選び、▶ か OK を押してください。"
 
 #: src/main.rs
 msgid "▲ ▼ choose, OK to pick, Back to cancel."
-msgstr ""
+msgstr "▲ ▼ で選択、OK で決定、戻るでキャンセル。"
 
 #: src/main.rs
 msgid "OK switches it on or off."
-msgstr ""
+msgstr "OK でオン/オフを切り替えます。"
 
 #: src/main.rs
 msgid "Press OK to change."
-msgstr ""
+msgstr "OK を押して変更します。"
 
 #: src/main.rs
 msgid "Reset"
-msgstr ""
+msgstr "リセット"
 
 #: src/main.rs
 msgid "Add a device"
-msgstr ""
+msgstr "デバイスを追加"
 
 #: src/main.rs
 msgid "My devices"
-msgstr ""
+msgstr "マイデバイス"
 
 #: src/main.rs
 msgid "Add a user…"
-msgstr ""
+msgstr "ユーザーを追加…"
 
 #: src/main.rs
 msgid "Set a new PIN…"
-msgstr ""
+msgstr "新しい PIN を設定…"
 
 #: src/main.rs
 msgid "Keep them"
-msgstr ""
+msgstr "そのままにする"
 
 #: src/main.rs
 msgid "Forget 1 learned button"
-msgstr ""
+msgstr "学習したボタン1個を消去"
 
 #: src/main.rs
 msgid "Forget {count} learned buttons"
-msgstr ""
+msgstr "学習したボタン{count}個を消去"
 
 #: src/main.rs
 msgid "Sound output: {output}. From the next video on."
-msgstr ""
+msgstr "音声出力: {output}。次の動画から反映されます。"
 
 #: src/main.rs
 msgid "Couldn't change the sound output: {error}"
-msgstr ""
+msgstr "音声出力を変更できませんでした: {error}"
 
 #: src/main.rs
 msgid "Turning Bluetooth on…"
-msgstr ""
+msgstr "Bluetooth をオンにしています…"
 
 #: src/main.rs
 msgid "Turning Bluetooth off…"
-msgstr ""
+msgstr "Bluetooth をオフにしています…"
 
 #: src/main.rs
 msgid "Bluetooth is on"
-msgstr ""
+msgstr "Bluetooth はオンです"
 
 #: src/main.rs
 msgid "Bluetooth is off"
-msgstr ""
+msgstr "Bluetooth はオフです"
 
 #: src/main.rs
 msgid "Looking for speakers in pairing mode…"
-msgstr ""
+msgstr "ペアリングモードのスピーカーを探しています…"
 
 #: src/main.rs
 msgid "No speakers found. Is it in pairing mode?"
-msgstr ""
+msgstr "スピーカーが見つかりません。ペアリングモードになっていますか?"
 
 #: src/main.rs
 msgid "Found 1 speaker"
-msgstr ""
+msgstr "スピーカーが1台見つかりました"
 
 #: src/main.rs
 msgid "Found {count} speakers"
-msgstr ""
+msgstr "スピーカーが{count}台見つかりました"
 
 #: src/main.rs
 msgid "Pairing with {device}…"
-msgstr ""
+msgstr "{device} とペアリング中…"
 
 #: src/main.rs
 msgid "Connecting to {device}…"
-msgstr ""
+msgstr "{device} に接続中…"
 
 #: src/main.rs
 msgid "Disconnecting {device}…"
-msgstr ""
+msgstr "{device} を切断中…"
 
 #: src/main.rs
 msgid "Forgetting {device}…"
-msgstr ""
+msgstr "{device} を削除中…"
 
 #: src/main.rs
 msgid "Connected to {device}"
-msgstr ""
+msgstr "{device} に接続しました"
 
 #: src/main.rs
 msgid "{device} disconnected"
-msgstr ""
+msgstr "{device} を切断しました"
 
 #: src/main.rs
 msgid "{device} forgotten"
-msgstr ""
+msgstr "{device} を削除しました"
 
 #: src/main.rs
 msgid "Switched to {user}"
-msgstr ""
+msgstr "{user} に切り替えました"
 
 #: src/main.rs
 msgid "Press Back to cancel"
-msgstr ""
+msgstr "戻るでキャンセル"
 
 #: src/main.rs
 msgid "Can't reach a Jellyfin server there: {error}"
-msgstr ""
+msgstr "そこにある Jellyfin サーバーに接続できません: {error}"
 
 #: src/main.rs
 msgid "Wrong user name or password"
-msgstr ""
+msgstr "ユーザー名またはパスワードが違います"
 
 #: src/main.rs
 msgid "Connected to {server}"
-msgstr ""
+msgstr "{server} に接続しました"
 
 #: src/main.rs
 msgid "⇧ Shift"
-msgstr ""
+msgstr "⇧ Shift"
 
 #: src/main.rs ui/app.slint
 msgid "Space"
-msgstr ""
+msgstr "スペース"
 
 #: src/main.rs
 msgid "Done"
-msgstr ""
+msgstr "完了"
 
 #: src/main.rs
 msgid "Learning buttons needs the couchfin-remote helper (see the README)"
-msgstr ""
+msgstr "ボタンの学習には couchfin-remote ヘルパーが必要です (README を参照)"
 
 #: src/main.rs
 msgid "Remote setup closed: no button for a minute"
-msgstr ""
+msgstr "リモコン設定を終了しました: 1分間ボタン操作がありませんでした"
 
 #: src/main.rs
 msgid "Saved: every button already works"
-msgstr ""
+msgstr "保存しました: すべてのボタンがすでに使えます"
 
 #: src/main.rs
 msgid "Saved: 1 button learned"
-msgstr ""
+msgstr "保存しました: 1個のボタンを学習"
 
 #: src/main.rs
 msgid "Saved: {count} buttons learned"
-msgstr ""
+msgstr "保存しました: {count}個のボタンを学習"
 
 #: src/main.rs
 msgid "Remote setup: {error}"
-msgstr ""
+msgstr "リモコン設定: {error}"
 
 #: src/main.rs
 msgid "Remote setup: lost the couchfin-remote helper"
-msgstr ""
+msgstr "リモコン設定: couchfin-remote ヘルパーとの接続が切れました"
 
 #: src/main.rs
 msgid "Teach Couchfin your remote"
-msgstr ""
+msgstr "Couchfin にリモコンを覚えさせる"
 
 #: src/main.rs
 msgid "All set?"
-msgstr ""
+msgstr "準備はいいですか?"
 
 #: src/main.rs
 msgid "Button {number} of {total}"
-msgstr ""
+msgstr "ボタン {number}/{total}"
 
 #: src/main.rs
 msgid "The couchfin-remote helper isn't running"
-msgstr ""
+msgstr "couchfin-remote ヘルパーが動いていません"
 
 #: src/main.rs
 msgid "Every remote is back the way it came"
-msgstr ""
+msgstr "すべてのリモコンを元の状態に戻しました"
 
 #: src/main.rs
 msgid "Couldn't reset the remote: {error}"
-msgstr ""
+msgstr "リモコンをリセットできませんでした: {error}"
 
 #: src/main.rs
 msgid "Add profile"
-msgstr ""
+msgstr "プロフィールを追加"
 
 #: src/main.rs
 msgid "Enter {user}'s PIN"
-msgstr ""
+msgstr "{user} の PIN を入力"
 
 #: src/main.rs
 msgid "Wrong PIN — try again"
-msgstr ""
+msgstr "PIN が違います。もう一度入力してください"
 
 #: src/main.rs
 msgid "Type the same PIN again"
-msgstr ""
+msgstr "同じ PIN をもう一度入力"
 
 #: src/main.rs
 msgid "Choose a 4-digit PIN"
-msgstr ""
+msgstr "4桁の PIN を決めてください"
 
 #: src/main.rs
 msgid "The two PINs were different — start again"
-msgstr ""
+msgstr "2つの PIN が一致しません。最初からやり直してください"
 
 #: src/main.rs
 msgid "PIN set: it is asked before switching to this profile"
-msgstr ""
+msgstr "PIN を設定しました: このプロフィールに切り替える前に入力が必要です"
 
 #: src/main.rs
 msgid "PIN removed"
-msgstr ""
+msgstr "PIN を削除しました"
 
 #: src/main.rs
 msgid "No buttons have been learned"
-msgstr ""
+msgstr "学習したボタンはありません"
 
 #: src/main.rs
 msgid "Wait a moment: Bluetooth is busy"
-msgstr ""
+msgstr "少しお待ちください: Bluetooth を処理中です"
 
 #: src/main.rs
 msgid "Nothing here"
-msgstr ""
+msgstr "ここには何もありません"
 
 #: src/main.rs
 msgid "Couldn't open: {error}"
-msgstr ""
+msgstr "開けませんでした: {error}"
 
 #: src/main.rs
 msgid "No titles match “{filter}”"
-msgstr ""
+msgstr "「{filter}」に一致する作品はありません"
 
 #: src/main.rs
 msgid "Couldn't save: {error}"
-msgstr ""
+msgstr "保存できませんでした: {error}"
 
 #: src/main.rs
 msgid "Couldn't open series: {error}"
-msgstr ""
+msgstr "シリーズを開けませんでした: {error}"
 
 #: src/main.rs
 msgid "Open show"
-msgstr ""
+msgstr "番組を開く"
 
 #: src/main.rs
 msgid "Details"
-msgstr ""
+msgstr "詳細"
 
 #: src/main.rs
 msgid "Open"
-msgstr ""
+msgstr "開く"
 
 #: src/main.rs
 msgid "Go to series"
-msgstr ""
+msgstr "シリーズへ"
 
 #: src/main.rs
 msgid "♥  Remove from Favourites"
-msgstr ""
+msgstr "♥  お気に入りから削除"
 
 #: src/main.rs
 msgid "♡  Add to Favourites"
-msgstr ""
+msgstr "♡  お気に入りに追加"
 
 #: src/main.rs
 msgid "Remove from Continue Watching"
-msgstr ""
+msgstr "「続きを見る」から削除"
 
 #: src/main.rs
 msgid "Remove from History"
-msgstr ""
+msgstr "視聴履歴から削除"
 
 #: src/main.rs
 msgid "Close"
-msgstr ""
+msgstr "閉じる"
 
 #: src/main.rs
 msgid "Which version?"
-msgstr ""
+msgstr "どのバージョンにしますか?"
 
 #: src/main.rs
 msgid "Next episode in {seconds}"
-msgstr ""
+msgstr "{seconds}秒後に次のエピソード"
 
 #: src/main.rs
 msgid "Added to Favourites"
-msgstr ""
+msgstr "お気に入りに追加しました"
 
 #: src/main.rs
 msgid "Removed from Favourites"
-msgstr ""
+msgstr "お気に入りから削除しました"
 
 #: src/main.rs
 msgid "Couldn't update: {error}"
-msgstr ""
+msgstr "更新できませんでした: {error}"
 
 #: src/main.rs
 msgid "Marked as watched"
-msgstr ""
+msgstr "視聴済みにしました"
 
 #: src/main.rs
 msgid "Marked as unwatched"
-msgstr ""
+msgstr "未視聴にしました"
 
 #: src/main.rs
 msgid "Removed from Continue Watching"
-msgstr ""
+msgstr "「続きを見る」から削除しました"
 
 #: src/main.rs
 msgid "Removed from History"
-msgstr ""
+msgstr "視聴履歴から削除しました"
 
 #: src/main.rs
 msgid "This TV box"
-msgstr ""
+msgstr "このテレビボックス"
 
 #: src/main.rs
 msgid "Restart"
-msgstr ""
+msgstr "再起動"
 
 #: src/main.rs
 msgid "Turn off"
-msgstr ""
+msgstr "電源オフ"
 
 #: src/main.rs
 msgid "{current} · {version} is out"
-msgstr ""
+msgstr "{current} · {version} が出ています"
 
 #: src/main.rs
 msgid "{current} · Checking…"
-msgstr ""
+msgstr "{current} · 確認中…"
 
 #: src/main.rs
 msgid "{current} · Up to date"
-msgstr ""
+msgstr "{current} · 最新です"
 
 #: src/main.rs
 msgid "Press OK to update to {version}. Couchfin restarts by itself when it's done, in about a minute."
-msgstr ""
+msgstr "OK を押すと {version} に更新します。完了すると Couchfin は自動で再起動します (約1分)。"
 
 #: src/main.rs
 msgid "Couchfin {version} is out. Get it from github.com/{repo}/releases, or update it the way you installed it."
-msgstr ""
+msgstr "Couchfin {version} が出ています。github.com/{repo}/releases から入手するか、インストールしたときと同じ方法で更新してください。"
 
 #: src/main.rs
 msgid "Couchfin, a remote-first Jellyfin client. Press OK to look for a new version."
-msgstr ""
+msgstr "Couchfin はリモコン操作を第一に考えた Jellyfin クライアントです。OK を押すと新しいバージョンを確認します。"
 
 #: src/main.rs
 msgid "Updating: wait a moment"
-msgstr ""
+msgstr "更新中: 少しお待ちください"
 
 #: src/main.rs
 msgid "Get Couchfin {version} from github.com/{repo}/releases"
-msgstr ""
+msgstr "Couchfin {version} は github.com/{repo}/releases から入手できます"
 
 #: src/main.rs
 msgid "Couchfin {version} is out"
-msgstr ""
+msgstr "Couchfin {version} が出ています"
 
 #: src/main.rs
 msgid "Couchfin is up to date"
-msgstr ""
+msgstr "Couchfin は最新です"
 
 #: src/main.rs
 msgid "Couldn't check for updates: {error}"
-msgstr ""
+msgstr "更新を確認できませんでした: {error}"
 
 #: src/main.rs
 msgid "Couchfin {version} is out: Settings → About to update"
-msgstr ""
+msgstr "Couchfin {version} が出ています: 設定 → 情報 から更新できます"
 
 #: src/main.rs
 msgid "Updating to {version}…"
-msgstr ""
+msgstr "{version} に更新中…"
 
 #: src/main.rs
 msgid "Couldn't restart ({error}). Restart the box to use the new version."
-msgstr ""
+msgstr "再起動できませんでした ({error})。新しいバージョンを使うには本体を再起動してください。"
 
 #: src/main.rs
 msgid "Restarting…"
-msgstr ""
+msgstr "再起動中…"
 
 #: src/main.rs
 msgid "Turning off…"
-msgstr ""
+msgstr "電源を切っています…"
 
 #: src/main.rs
 msgid "Couldn't restart: {error}"
-msgstr ""
+msgstr "再起動できませんでした: {error}"
 
 #: src/main.rs
 msgid "Couldn't turn off: {error}"
-msgstr ""
+msgstr "電源を切れませんでした: {error}"
 
 #: src/main.rs
 msgid "Starting {title}…"
-msgstr ""
+msgstr "{title} を開始中…"
 
 #: src/main.rs
 msgid "Playback failed: {error}"
-msgstr ""
+msgstr "再生に失敗しました: {error}"
 
 #: src/main.rs
 msgid "Couldn't open that: {error}"
-msgstr ""
+msgstr "開けませんでした: {error}"
 
 #: src/main.rs
 msgid "Couldn't play that: {error}"
-msgstr ""
+msgstr "再生できませんでした: {error}"
 
 #: src/main.rs
 msgid "Couldn't play the trailer: {error}"
-msgstr ""
+msgstr "予告編を再生できませんでした: {error}"
 
 #: src/main.rs
 msgid "Looking for Jellyfin servers on your network…"
-msgstr ""
+msgstr "ネットワーク上の Jellyfin サーバーを探しています…"
 
 #: src/main.rs
 msgid "No Jellyfin server answered on this network."
-msgstr ""
+msgstr "このネットワークで応答した Jellyfin サーバーはありません。"
 
 #: src/main.rs
 msgid "Server unreachable: {error} — retrying"
-msgstr ""
+msgstr "サーバーに接続できません: {error} — 再試行中"
 
 #: src/main.rs
 msgid "Quick Connect isn't available here ({error})."
-msgstr ""
+msgstr "ここでは Quick Connect を使えません ({error})。"
 
 #: src/output.rs
 msgid "Automatic: a Bluetooth speaker when one is connected"
-msgstr ""
+msgstr "自動: 接続中の Bluetooth スピーカーを優先"
 
 #: src/output.rs
 msgid "{output} (not connected)"
-msgstr ""
+msgstr "{output} (未接続)"
 
 #: src/output.rs src/player.rs
 msgid "Nothing"
-msgstr ""
+msgstr "なし"
 
 #: src/output.rs
 msgid "Automatic · {output}"
-msgstr ""
+msgstr "自動 · {output}"
 
 #: src/player.rs
 msgid "Show controls"
-msgstr ""
+msgstr "操作バーを表示"
 
 #: src/player.rs
 msgid "Subtitle menu"
-msgstr ""
+msgstr "字幕メニュー"
 
 #: src/player.rs
 msgid "Audio menu"
-msgstr ""
+msgstr "音声メニュー"
 
 #: src/player.rs
 msgid "Next subtitle"
-msgstr ""
+msgstr "次の字幕"
 
 #: src/player.rs
 msgid "Next audio track"
-msgstr ""
+msgstr "次の音声トラック"
 
 #: src/player.rs src/remote.rs
 msgid "Play / pause"
-msgstr ""
+msgstr "再生 / 一時停止"
 
 #: src/player.rs assets/couchfin.lua
 msgid "Back 10 s"
-msgstr ""
+msgstr "10秒戻る"
 
 #: src/player.rs assets/couchfin.lua
 msgid "Forward 30 s"
-msgstr ""
+msgstr "30秒進む"
 
 #: src/player.rs src/remote.rs
 msgid "Volume up"
-msgstr ""
+msgstr "音量を上げる"
 
 #: src/player.rs src/remote.rs
 msgid "Volume down"
-msgstr ""
+msgstr "音量を下げる"
 
 #: src/player.rs
 msgid "Next chapter"
-msgstr ""
+msgstr "次のチャプター"
 
 #: src/player.rs
 msgid "Previous chapter"
-msgstr ""
+msgstr "前のチャプター"
 
 #: src/player.rs
 msgid "Night mode"
-msgstr ""
+msgstr "ナイトモード"
 
 #: src/player.rs
 msgid "Clear voices"
-msgstr ""
+msgstr "ボイス強調"
 
 #: src/player.rs assets/couchfin.lua
 msgid "Sound {ms} ms earlier"
-msgstr ""
+msgstr "音声を {ms} ms 早く"
 
 #: src/player.rs assets/couchfin.lua
 msgid "Sound {ms} ms later"
-msgstr ""
+msgstr "音声を {ms} ms 遅く"
 
 #: src/player.rs
 msgid "This Jellyfin user may not download subtitles. An admin can allow it: Dashboard › Users › Allow subtitle management."
-msgstr ""
+msgstr "この Jellyfin ユーザーは字幕をダウンロードできません。管理者が許可できます: ダッシュボード › ユーザー › 字幕の管理を許可。"
 
 #: src/player.rs
 msgid "Couldn't search: {error}"
-msgstr ""
+msgstr "検索できませんでした: {error}"
 
 #: src/player.rs
 msgid "Couldn't download it: {error}"
-msgstr ""
+msgstr "ダウンロードできませんでした: {error}"
 
 #: src/player.rs
 msgid "Nothing found. The Jellyfin server needs a subtitle plugin, such as OpenSubtitles (Dashboard › Plugins)."
-msgstr ""
+msgstr "見つかりませんでした。Jellyfin サーバーに OpenSubtitles などの字幕プラグインが必要です (ダッシュボード › プラグイン)。"
 
 #: src/player.rs
 msgid "Downloaded"
-msgstr ""
+msgstr "ダウンロード済み"
 
 #: src/player.rs
 msgid "Downloaded. It will be there the next time you play this."
-msgstr ""
+msgstr "ダウンロードしました。次にこの作品を再生するときに使えます。"
 
 #: src/remote.rs
 msgid "Up"
-msgstr ""
+msgstr "上"
 
 #: src/remote.rs
 msgid "Down"
-msgstr ""
+msgstr "下"
 
 #: src/remote.rs
 msgid "Left"
-msgstr ""
+msgstr "左"
 
 #: src/remote.rs
 msgid "Right"
-msgstr ""
+msgstr "右"
 
 #: src/remote.rs assets/couchfin.lua
 msgid "OK"
-msgstr ""
+msgstr "OK"
 
 #: src/remote.rs ui/app.slint
 msgid "Back"
-msgstr ""
+msgstr "戻る"
 
 #: src/remote.rs ui/app.slint
 msgid "Home"
-msgstr ""
+msgstr "ホーム"
 
 #: src/remote.rs ui/app.slint
 msgid "Menu"
-msgstr ""
+msgstr "メニュー"
 
 #: src/remote.rs ui/app.slint assets/couchfin.lua
 msgid "Stop"
-msgstr ""
+msgstr "停止"
 
 #: src/remote.rs ui/app.slint
 msgid "Rewind"
-msgstr ""
+msgstr "巻き戻し"
 
 #: src/remote.rs
 msgid "Fast forward"
-msgstr ""
+msgstr "早送り"
 
 #: src/remote.rs
 msgid "Skipped {button}"
-msgstr ""
+msgstr "{button} をスキップしました"
 
 #: src/remote.rs
 msgid "That button is already {button}"
-msgstr ""
+msgstr "そのボタンはすでに「{button}」です"
 
 #: src/remote.rs ui/app.slint
 msgid "Skipped"
-msgstr ""
+msgstr "スキップ"
 
 #: src/remote.rs ui/app.slint
 msgid "Works as it is"
-msgstr ""
+msgstr "そのまま使えます"
 
 #: src/remote.rs
 msgid "Learned ({key})"
-msgstr ""
+msgstr "学習済み ({key})"
 
 #: src/signin.rs
 msgid "Type the server's address first"
-msgstr ""
+msgstr "先にサーバーのアドレスを入力してください"
 
 #: src/signin.rs
 msgid "Type your user name"
-msgstr ""
+msgstr "ユーザー名を入力してください"
 
 #: ui/app.slint
 msgid "Settings"
-msgstr ""
+msgstr "設定"
 
 #: ui/app.slint
 msgid "Sign in with Quick Connect"
-msgstr ""
+msgstr "Quick Connect でサインイン"
 
 #: ui/app.slint
 msgid "On your phone or browser: Jellyfin → Profile → Quick Connect, enter this code."
-msgstr ""
+msgstr "スマートフォンかブラウザで Jellyfin → プロフィール → Quick Connect を開き、このコードを入力してください。"
 
 #: ui/app.slint
 msgid "Sign in with a password"
-msgstr ""
+msgstr "パスワードでサインイン"
 
 #: ui/app.slint
 msgid "Change server"
-msgstr ""
+msgstr "サーバーを変更"
 
 #: ui/app.slint
 msgid "Your Jellyfin server"
-msgstr ""
+msgstr "Jellyfin サーバー"
 
 #: ui/app.slint
 msgid "Sign in"
-msgstr ""
+msgstr "サインイン"
 
 #: ui/app.slint
 msgid "Type its address, for example 192.168.1.20 or jellyfin.example.com."
-msgstr ""
+msgstr "アドレスを入力してください。例: 192.168.1.20 または jellyfin.example.com"
 
 #: ui/app.slint
 msgid "User name"
-msgstr ""
+msgstr "ユーザー名"
 
 #: ui/app.slint
 msgid "Password"
-msgstr ""
+msgstr "パスワード"
 
 #: ui/app.slint
 msgid "Checking…"
-msgstr ""
+msgstr "確認中…"
 
 #: ui/app.slint
 msgid "◀ ▶ ▲ ▼ choose a key · OK types it · Back hides the keyboard"
-msgstr ""
+msgstr "◀ ▶ ▲ ▼ キーを選択 · OK で入力 · 戻るでキーボードを閉じる"
 
 #: ui/app.slint
 msgid "▲ ▼ choose · OK on a field opens the keyboard · or just type · Back to cancel"
-msgstr ""
+msgstr "▲ ▼ 選択 · 入力欄で OK を押すとキーボード · 直接入力も可 · 戻るでキャンセル"
 
 #: ui/app.slint
 msgid "Type with the keys below"
-msgstr ""
+msgstr "下のキーで入力"
 
 #: ui/app.slint
 msgid "Clear"
-msgstr ""
+msgstr "クリア"
 
 #: ui/app.slint
 msgid "Sort: {}"
-msgstr ""
+msgstr "並べ替え: {}"
 
 #: ui/app.slint
 msgid "View: {}"
-msgstr ""
+msgstr "表示: {}"
 
 #: ui/app.slint
 msgid "Filter"
-msgstr ""
+msgstr "絞り込み"
 
 #: ui/app.slint
 msgid "Cast & crew"
-msgstr ""
+msgstr "キャスト・スタッフ"
 
 #: ui/app.slint
 msgid "More like this"
-msgstr ""
+msgstr "似ている作品"
 
 #: ui/app.slint
 msgid "Show options"
-msgstr ""
+msgstr "オプションを表示"
 
 #: ui/app.slint
 msgid "Who's watching?"
-msgstr ""
+msgstr "誰が見ますか?"
 
 #: ui/app.slint
 msgid "◀ ▶ choose · OK switch · Back cancel"
-msgstr ""
+msgstr "◀ ▶ 選択 · OK 切り替え · 戻る キャンセル"
 
 #: ui/app.slint
 msgid "▲ ▼ digit · OK next · ◀ delete · or type with number keys"
-msgstr ""
+msgstr "▲ ▼ 数字 · OK 次へ · ◀ 削除 · 数字キーでも入力可"
 
 #: ui/app.slint
 msgid "Forward"
-msgstr ""
+msgstr "早送り"
 
 #: ui/app.slint
 msgid "Vol +"
-msgstr ""
+msgstr "音量 +"
 
 #: ui/app.slint
 msgid "Vol −"
-msgstr ""
+msgstr "音量 −"
 
 #: ui/app.slint
 msgid "SKIP"
-msgstr ""
+msgstr "スキップ"
 
 #: ui/app.slint
 msgid "Settings  ›  Remote"
-msgstr ""
+msgstr "設定  ›  リモコン"
 
 #: ui/app.slint
 msgid "The button to press lights up on the drawing."
-msgstr ""
+msgstr "押すボタンが図の中で光ります。"
 
 #: ui/app.slint
 msgid "Press that button on your remote, once. Couchfin hears it and moves on."
-msgstr ""
+msgstr "リモコンのそのボタンを1回押してください。Couchfin が受け取ると次へ進みます。"
 
 #: ui/app.slint
 msgid "Your remote hasn't got that button? Press OK to skip it."
-msgstr ""
+msgstr "リモコンにそのボタンがない場合は、OK を押してスキップしてください。"
 
 #: ui/app.slint
 msgid "Back  × 2"
-msgstr ""
+msgstr "戻る  × 2"
 
 #: ui/app.slint
 msgid "Changed your mind? Press Back twice to leave. Nothing is changed."
-msgstr ""
+msgstr "やめる場合は、戻るを2回押してください。何も変更されません。"
 
 #: ui/app.slint
 msgid "Start"
-msgstr ""
+msgstr "開始"
 
 #: ui/app.slint
 msgid "Not now"
-msgstr ""
+msgstr "今はしない"
 
 #: ui/app.slint
 msgid "Only buttons that reach Couchfin as something else are changed, and only while Couchfin is open."
-msgstr ""
+msgstr "Couchfin に別の信号として届くボタンだけを、Couchfin を開いている間だけ変更します。"
 
 #: ui/app.slint
 msgid "Press"
-msgstr ""
+msgstr "リモコンの"
 
 #: ui/app.slint
 msgid "on your remote, once."
-msgstr ""
+msgstr "を1回押してください。"
 
 #: ui/app.slint
 msgid "Skip: my remote hasn't got a {} button"
-msgstr ""
+msgstr "スキップ: リモコンに{}ボタンがない"
 
 #: ui/app.slint
 msgid "The arrows and OK are needed: every remote has them."
-msgstr ""
+msgstr "矢印と OK は必須です。どのリモコンにもあります。"
 
 #: ui/app.slint
 msgid "Leave, nothing is changed"
-msgstr ""
+msgstr "終了します。何も変更されません"
 
 #: ui/app.slint
 msgid "Saving…"
-msgstr ""
+msgstr "保存中…"
 
 #: ui/app.slint
 msgid "choose"
-msgstr ""
+msgstr "選択"
 
 #: ui/app.slint
 msgid "confirm — with the buttons you just taught"
-msgstr ""
+msgstr "決定 — 今覚えさせたボタンで"
 
 #: ui/app.slint
 msgid "Save"
-msgstr ""
+msgstr "保存"
 
 #: ui/app.slint assets/couchfin.lua
 msgid "Cancel"
-msgstr ""
+msgstr "キャンセル"
 
 #: assets/couchfin.lua
 msgid "Pause"
-msgstr ""
+msgstr "一時停止"
 
 #: assets/couchfin.lua
 msgid "Subtitle size, timing & download"
-msgstr ""
+msgstr "字幕のサイズ・タイミング・ダウンロード"
 
 #: assets/couchfin.lua
 msgid "Sound, boost & delay"
-msgstr ""
+msgstr "サウンド・ブースト・遅延"
 
 #: assets/couchfin.lua
 msgid "Next episode"
-msgstr ""
+msgstr "次のエピソード"
 
 #: assets/couchfin.lua
 msgid "Height"
-msgstr ""
+msgstr "高さ"
 
 #: assets/couchfin.lua
 msgid "Timing"
-msgstr ""
+msgstr "タイミング"
 
 #: assets/couchfin.lua
 msgid "Find subtitles online"
-msgstr ""
+msgstr "オンラインで字幕を探す"
 
 #: assets/couchfin.lua
 msgid "Track {n}"
-msgstr ""
+msgstr "トラック {n}"
 
 #: assets/couchfin.lua
 msgid "Bottom"
-msgstr ""
+msgstr "下"
 
 #: assets/couchfin.lua
 msgid "{percent} higher"
-msgstr ""
+msgstr "{percent} 上へ"
 
 #: assets/couchfin.lua
 msgid "In sync"
-msgstr ""
+msgstr "同期"
 
 #: assets/couchfin.lua
 msgid "{seconds} s later"
-msgstr ""
+msgstr "{seconds}秒遅く"
 
 #: assets/couchfin.lua
 msgid "{seconds} s earlier"
-msgstr ""
+msgstr "{seconds}秒早く"
 
 #: assets/couchfin.lua
 msgid "Top"
-msgstr ""
+msgstr "上"
 
 #: assets/couchfin.lua
 msgid "line"
-msgstr ""
+msgstr "行"
 
 #: assets/couchfin.lua
 msgid "▲ ▼ track    ◀ ▶ Bottom / Top    OK put it there    Back done"
-msgstr ""
+msgstr "▲ ▼ トラック    ◀ ▶ 下 / 上    OK ここに表示    戻る 完了"
 
 #: assets/couchfin.lua
 msgid "Up next: {title}"
-msgstr ""
+msgstr "次は: {title}"
 
 #: assets/couchfin.lua
 msgid "◀ ▶ move    OK jump here    ▼ back to the buttons"
-msgstr ""
+msgstr "◀ ▶ 移動    OK ここへジャンプ    ▼ ボタンに戻る"
 
 #: assets/couchfin.lua
 msgid "▲ ▼ choose    ◀ ▶ change    OK done"
-msgstr ""
+msgstr "▲ ▼ 選択    ◀ ▶ 変更    OK 完了"
 
 #: assets/couchfin.lua
 msgid "Searches through your Jellyfin server"
-msgstr ""
+msgstr "Jellyfin サーバー経由で検索します"
 
 #: assets/couchfin.lua
 msgid "Find subtitles"
-msgstr ""
+msgstr "字幕を探す"
 
 #: assets/couchfin.lua
 msgid "Back done"
-msgstr ""
+msgstr "戻る 完了"
 
 #: assets/couchfin.lua
 msgid "▲ ▼ choose    OK download    Back done"
-msgstr ""
+msgstr "▲ ▼ 選択    OK ダウンロード    戻る 完了"
 
 #: assets/couchfin.lua
 msgid "Downloading {name}…"
-msgstr ""
+msgstr "{name} をダウンロード中…"
 
 #: assets/couchfin.lua
 msgid "Added and switched on: {name}"
-msgstr ""
+msgstr "追加してオンにしました: {name}"
 
 #: assets/couchfin.lua
 msgid "OK done"
-msgstr ""
+msgstr "OK 完了"
 
 #: assets/couchfin.lua
 msgid "Lips move before you hear them? ◀ for sound earlier"
-msgstr ""
+msgstr "声より先に口が動く? ◀ で音を早く"
 
 #: assets/couchfin.lua
 msgid "Skip intro"
-msgstr ""
+msgstr "イントロをスキップ"
 
 #: assets/couchfin.lua
 msgid "Skip recap"
-msgstr ""
+msgstr "前回のあらすじをスキップ"
 
 #: assets/couchfin.lua
 msgid "Skip preview"
-msgstr ""
+msgstr "予告をスキップ"
 
 #: assets/couchfin.lua
 msgid "Skip credits"
-msgstr ""
+msgstr "クレジットをスキップ"
 
 #: assets/couchfin.lua
 msgid "Skip ad"
-msgstr ""
+msgstr "広告をスキップ"
 
 #: assets/couchfin.lua
 msgid "Skip"
-msgstr ""
+msgstr "スキップ"
 
 #: assets/couchfin.lua
 msgid "Press OK"
-msgstr ""
+msgstr "OK を押す"
 
 #: assets/couchfin.lua
 msgid "Up next"
-msgstr ""
+msgstr "次はこちら"
 
 #: assets/couchfin.lua
 msgid "Play now ({time})"
-msgstr ""
+msgstr "今すぐ再生 ({time})"
 
 #: assets/couchfin.lua
 msgid "Play now"
-msgstr ""
+msgstr "今すぐ再生"
 
 #: assets/couchfin.lua
 msgid "Nothing found."
-msgstr ""
+msgstr "見つかりませんでした。"
 
 #: assets/couchfin.lua
 msgid "Something went wrong."
-msgstr ""
+msgstr "問題が発生しました。"
 
 #: assets/couchfin.lua
 msgid "Subtitles added: {name}"
-msgstr ""
+msgstr "字幕を追加しました: {name}"

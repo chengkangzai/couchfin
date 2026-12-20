@@ -1274,6 +1274,18 @@ msgstr "Tiada"
 msgid "Automatic · {output}"
 msgstr "Automatik · {output}"
 
+#: src/output.rs
+msgid "Speakers (3.5 mm jack)"
+msgstr "Pembesar suara (bicu 3.5 mm)"
+
+#: src/output.rs
+msgid "TV over HDMI"
+msgstr "TV melalui HDMI"
+
+#: src/output.rs
+msgid "TV over HDMI ({name})"
+msgstr "TV melalui HDMI ({name})"
+
 #: src/player.rs
 msgid "Show controls"
 msgstr "Tunjuk kawalan"

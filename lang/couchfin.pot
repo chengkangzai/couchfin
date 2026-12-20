@@ -1274,6 +1274,18 @@ msgstr ""
 msgid "Automatic · {output}"
 msgstr ""
 
+#: src/output.rs
+msgid "Speakers (3.5 mm jack)"
+msgstr ""
+
+#: src/output.rs
+msgid "TV over HDMI"
+msgstr ""
+
+#: src/output.rs
+msgid "TV over HDMI ({name})"
+msgstr ""
+
 #: src/player.rs
 msgid "Show controls"
 msgstr ""

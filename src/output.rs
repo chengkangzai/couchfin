@@ -72,13 +72,37 @@ pub fn dir() -> PathBuf {
     std::env::var_os("COUCHFIN_AUDIO_DIR").map_or_else(|| "/var/lib/tv-audio".into(), Into::into)
 }
 
+/// The names the helper (tv-audio-follow) gives by default, in English.
+const JACK: &str = n_!("Speakers (3.5 mm jack)");
+const HDMI: &str = n_!("TV over HDMI");
+const HDMI_NAMED: &str = n_!("TV over HDMI ({name})");
+
+/// The helper writes its default names in English; show those in the interface's language.
+/// (A name set in the helper's config, or a speaker's own name, stays as it is.)
+fn translate(id: &str, label: &str) -> String {
+    if id == "jack" && label == JACK {
+        return tr(JACK).to_string();
+    }
+    if id.starts_with("hdmi:") {
+        if label == HDMI {
+            return tr(HDMI).to_string();
+        }
+        if let Some(name) =
+            label.strip_prefix(HDMI).and_then(|r| r.strip_prefix(" (")).and_then(|r| r.strip_suffix(')'))
+        {
+            return trf(HDMI_NAMED, &[("name", name)]);
+        }
+    }
+    label.to_string()
+}
+
 pub fn parse(outputs: &str, current: &str, choice: &str) -> Outputs {
     Outputs {
         list: outputs
             .lines()
             .filter_map(|l| l.split_once('\t'))
             .filter(|(id, label)| !id.trim().is_empty() && !label.trim().is_empty())
-            .map(|(id, label)| (id.trim().to_string(), label.trim().to_string()))
+            .map(|(id, label)| (id.trim().to_string(), translate(id.trim(), label.trim())))
             .collect(),
         current: current.trim().to_string(),
         choice: match choice.trim() {
@@ -114,6 +138,18 @@ mod tests {
     use super::*;
 
     const LIST: &str = "jack\tSpeakers (3.5 mm jack)\nhdmi:vc4hdmi0\tTV over HDMI (24PHA4100S/98)\n";
+
+    #[test]
+    fn the_helpers_default_names_are_translated() {
+        crate::i18n::set_language("ja");
+        let o = parse(LIST, "jack", "jack");
+        assert_ne!(o.list[0].1, "Speakers (3.5 mm jack)");
+        assert!(o.list[1].1.contains("24PHA4100S/98"), "{:?}", o.list[1]);
+        assert!(!o.list[1].1.starts_with("TV over HDMI"), "{:?}", o.list[1]);
+        let own = parse("bt:AA\tLogitech X50\n", "bt:AA", "auto");
+        assert_eq!(own.list[0].1, "Logitech X50", "a speaker's own name stays");
+        crate::i18n::set_language("en");
+    }
 
     #[test]
     fn reads_the_helpers_files() {

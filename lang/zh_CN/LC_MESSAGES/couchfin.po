@@ -1274,6 +1274,18 @@ msgstr "无"
 msgid "Automatic · {output}"
 msgstr "自动 · {output}"
 
+#: src/output.rs
+msgid "Speakers (3.5 mm jack)"
+msgstr "扬声器（3.5 毫米接口）"
+
+#: src/output.rs
+msgid "TV over HDMI"
+msgstr "通过 HDMI 连接的电视"
+
+#: src/output.rs
+msgid "TV over HDMI ({name})"
+msgstr "通过 HDMI 连接的电视（{name}）"
+
 #: src/player.rs
 msgid "Show controls"
 msgstr "显示控制栏"

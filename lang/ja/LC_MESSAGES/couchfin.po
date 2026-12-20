@@ -1274,6 +1274,18 @@ msgstr "なし"
 msgid "Automatic · {output}"
 msgstr "自動 · {output}"
 
+#: src/output.rs
+msgid "Speakers (3.5 mm jack)"
+msgstr "スピーカー (3.5 mm 端子)"
+
+#: src/output.rs
+msgid "TV over HDMI"
+msgstr "HDMI 接続のテレビ"
+
+#: src/output.rs
+msgid "TV over HDMI ({name})"
+msgstr "HDMI 接続のテレビ ({name})"
+
 #: src/player.rs
 msgid "Show controls"
 msgstr "操作バーを表示"

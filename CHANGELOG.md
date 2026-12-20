@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-20
+
 ### Added
 
 - **Bluetooth speakers and headphones** in Settings → Bluetooth: switch Bluetooth on, find
@@ -264,7 +266,8 @@ First public release.
 - Server discovery on the local network, Quick Connect, and `--user` password sign-in
 - Progress reporting to Jellyfin
 
-[Unreleased]: https://github.com/chengkangzai/couchfin/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/chengkangzai/couchfin/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/chengkangzai/couchfin/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/chengkangzai/couchfin/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/chengkangzai/couchfin/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/chengkangzai/couchfin/compare/v0.4.0...v0.5.0

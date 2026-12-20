@@ -62,6 +62,10 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         r"{\\an5\\pos(%d,%d)\\fs%d\\bord0\\shad0\\1c&H%s&\\b1}Aa",
         "the Aa icon, drawn with ASS tags",
     ),
+    ("src/i18n.rs", "Noto Sans CJK SC", "a font's name"),
+    ("src/i18n.rs", "Noto Sans CJK TC", "a font's name"),
+    ("src/i18n.rs", "Noto Sans CJK JP", "a font's name"),
+    ("assets/couchfin.lua", "Noto Sans CJK ", "a font's name"),
     ("src/remote.rs", "Start over", "counted only; the labels are @tr in app.slint"),
 ];
 

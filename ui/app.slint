@@ -538,6 +538,10 @@ export component AppWindow inherits Window {
     background: Theme.bg;
     preferred-width: 1280px;
     preferred-height: 720px;
+    // the interface language's font ("" = the system's): Chinese and Japanese draw shared
+    // characters differently
+    in property <string> font-family;
+    default-font-family: root.font-family;
 
     in property <string> page: "loading";
     in property <string> status;

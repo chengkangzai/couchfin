@@ -51,6 +51,10 @@ All notable changes are listed here. The format follows
   `ep.study.ja.ass`, or a word in the track title such as `中英`) show in Settings as
   *Tagged “study”*, so they are not taken for a language. Subtitle labels' tags (Study, Forced,
   Signs, Bilingual…) are translated too.
+- **Chinese and Japanese each get their own font.** Simplified and Traditional Chinese were
+  drawn in the Japanese variant of Noto Sans CJK, whose characters differ in many small ways.
+  The interface and the player's control bar now use Noto Sans CJK SC, TC or JP for the
+  interface language, and plain-text subtitles (SRT, WebVTT) use the one for the track's language.
 - **Tests check that every sentence is translated** in every language, and that no English
   reaches the screen without going through the translations.
 

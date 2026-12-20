@@ -3507,6 +3507,8 @@ impl App {
         let lang = i18n::resolve(&self.api.cfg.ui_language, &system_lang());
         i18n::set_language(lang);
         i18n::select_slint(lang);
+        i18n::set_font(lang);
+        self.ui.set_font_family(i18n::font(lang).into());
     }
 
     /// Pushes Settings → Display → Size to the UI (sizes and how many columns fit).

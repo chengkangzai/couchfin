@@ -1203,6 +1203,23 @@ mp.register_script_message("thumb", function(n, file, w, h)
     if is_open and zone == "timeline" then render() end
 end)
 
+-- Subtitles without their own styling (SRT, WebVTT) are drawn in a font for the track's
+-- language: Chinese and Japanese share characters but draw many of them differently, and a
+-- font picked glyph by glyph doesn't know the language. (Styled .ass files keep their fonts.)
+local CJK_FONT = { chi = "SC", zho = "SC", zh = "SC", jpn = "JP", ja = "JP", kor = "KR", ko = "KR" }
+local base_sub_font = mp.get_property("sub-font")
+mp.observe_property("current-tracks/sub", "native", function(_, t)
+    local lang = t and (t.lang or ""):lower() or ""
+    local region = CJK_FONT[lang] or CJK_FONT[lang:match("^(%a+)") or ""]
+    local hint = ((t and t.title or "") .. " " .. (t and t["external-filename"] or "")):lower()
+    if region == "SC" and (lang:find("hant") or lang:find("tw") or lang:find("hk")
+        or hint:find("繁") or hint:find("cht") or hint:find("zht") or hint:find("traditional")
+        or hint:find("hant")) then
+        region = "TC"
+    end
+    mp.set_property("sub-font", region and ("Noto Sans CJK " .. region) or base_sub_font)
+end)
+
 mp.observe_property("time-pos", "number", function()
     if #segments > 0 then update_skip() end
     if upnext.on and next_label then update_card() end

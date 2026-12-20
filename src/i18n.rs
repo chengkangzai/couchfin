@@ -173,6 +173,29 @@ pub fn set_language(lang: &str) {
     CURRENT_T.with(|c| c.set(cat));
 }
 
+/// The font family for an interface language. Chinese and Japanese share most characters but
+/// draw many of them differently, and a font chosen glyph by glyph doesn't know which language
+/// it is drawing; "" keeps the system's default.
+pub fn font(lang: &str) -> &'static str {
+    match lang {
+        "zh-Hans" => "Noto Sans CJK SC",
+        "zh-Hant" => "Noto Sans CJK TC",
+        "ja" => "Noto Sans CJK JP",
+        _ => "",
+    }
+}
+
+static FONT: std::sync::RwLock<&'static str> = std::sync::RwLock::new("");
+
+/// The interface's font family (see `font`), for the player's control bar.
+pub fn current_font() -> &'static str {
+    *FONT.read().unwrap()
+}
+
+pub fn set_font(lang: &str) {
+    *FONT.write().unwrap() = font(lang);
+}
+
 /// Switches Slint's own `@tr()` strings to `lang`.
 pub fn select_slint(lang: &str) {
     let loc = locale(lang);
@@ -214,6 +237,15 @@ mod audit;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_cjk_language_has_its_own_font() {
+        assert_eq!(font("zh-Hans"), "Noto Sans CJK SC");
+        assert_eq!(font("zh-Hant"), "Noto Sans CJK TC");
+        assert_eq!(font("ja"), "Noto Sans CJK JP");
+        assert_eq!(font("ms"), "", "the system's default");
+        assert_eq!(font("en"), "");
+    }
 
     #[test]
     fn reads_po_files() {

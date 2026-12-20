@@ -544,6 +544,11 @@ fn mpv_args(
     }
     let conf = dir.join("input.conf");
     std::fs::write(&conf, input_conf(keys)).with_context(|| format!("writing {}", conf.display()))?;
+    // the control bar in the interface language's font (subtitles pick theirs by track, in the script)
+    let font = crate::i18n::current_font();
+    if !font.is_empty() {
+        a.push(format!("--osd-font={font}"));
+    }
     a.push(format!("--input-conf={}", conf.display()));
     // the control bar; its file name ("couchfin") is the script name for script-binding
     let lua = dir.join("couchfin.lua");

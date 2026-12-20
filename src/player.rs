@@ -310,7 +310,7 @@ pub fn lang_key(code: &str) -> String {
     k.to_string()
 }
 
-fn lang_name(key: &str) -> Option<&'static str> {
+pub(crate) fn lang_name(key: &str) -> Option<&'static str> {
     Some(match key {
         "en" => "English",
         "zh" => "中文",
@@ -594,6 +594,98 @@ impl Ipc {
     }
 }
 
+/// The languages to look for subtitles in: the first two of the subtitle preferences that are
+/// languages, else English.
+pub fn search_langs(prefs: &[String]) -> Vec<&'static str> {
+    let mut out: Vec<&'static str> = vec![];
+    for t in prefs {
+        if let Some(l) = crate::api::lang3(t)
+            && !out.contains(&l)
+        {
+            out.push(l);
+        }
+        if out.len() == 2 {
+            break;
+        }
+    }
+    if out.is_empty() {
+        out.push("eng");
+    }
+    out
+}
+
+/// What the subtitle finder shows when the server says no.
+fn sub_error(e: &anyhow::Error, what: &str) -> String {
+    let m = e.to_string();
+    if m.contains("HTTP 403") || m.contains("HTTP 401") {
+        "This Jellyfin user may not download subtitles. An admin can allow it: Dashboard › Users › \
+         Allow subtitle management."
+            .into()
+    } else {
+        format!("Couldn't {what}: {}", m.rsplit(": ").next().unwrap_or(&m))
+    }
+}
+
+/// Searches the server's subtitle plugins: `{items:[{id,label,detail}]}` or `{error}`.
+async fn find_subs(api: &Jellyfin, p: &Playback) -> Value {
+    let langs = search_langs(&p.subtitle_prefs);
+    let mut items = vec![];
+    let mut err = None;
+    for l in langs {
+        match api.search_subtitles(&p.id, l).await {
+            Ok(list) => items.extend(list),
+            Err(e) => err = Some(e),
+        }
+    }
+    if items.is_empty() {
+        if let Some(e) = err {
+            eprintln!("[player] subtitle search: {e:#}");
+            return json!({ "error": sub_error(&e, "search") });
+        }
+        return json!({ "error": "Nothing found. The Jellyfin server needs a subtitle plugin, such as \
+                                 OpenSubtitles (Dashboard › Plugins)." });
+    }
+    items.sort_by(|a, b| b.hash_match.cmp(&a.hash_match).then(b.downloads.cmp(&a.downloads)));
+    items.truncate(30);
+    let list: Vec<Value> = items.iter().map(|r| json!({ "id": r.id, "label": r.label, "detail": r.detail })).collect();
+    json!({ "items": list })
+}
+
+/// Has the server download a subtitle, waits for it to show up with the video, and adds it to
+/// mpv, switched on: `{done: label}` or `{error}`.
+async fn fetch_sub(
+    api: &Jellyfin,
+    p: &Playback,
+    sub_id: &str,
+    tx: &tokio::sync::mpsc::UnboundedSender<Value>,
+) -> Value {
+    let source = Some(p.media_source_id.as_str());
+    let before: Vec<String> = match api.playback(&p.id, source).await {
+        Ok(now) => now.subs.iter().map(|s| s.path.clone()).collect(),
+        Err(_) => p.subs.iter().map(|s| s.path.clone()).collect(),
+    };
+    if let Err(e) = api.download_subtitle(&p.id, sub_id).await {
+        eprintln!("[player] subtitle download: {e:#}");
+        return json!({ "error": sub_error(&e, "download it") });
+    }
+    // the server saves the file, then rescans the video: give it a little while
+    for _ in 0..12 {
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        let Ok(now) = api.playback(&p.id, source).await else { continue };
+        if let Some(new) = now.subs.iter().find(|s| !before.contains(&s.path)) {
+            let lang = lang_key(&new.lang);
+            let title = if !new.title.is_empty() {
+                new.title.clone()
+            } else {
+                lang_name(&lang).unwrap_or("Downloaded").to_string()
+            };
+            let _ = tx.send(json!(["sub-add", new.url, "select", title, new.lang]));
+            return json!({ "done": title });
+        }
+    }
+    json!({ "error": "Downloaded. It will be there the next time you play this." })
+}
+
 pub async fn play(
     api: Jellyfin,
     p: Playback,
@@ -679,6 +771,8 @@ pub async fn play(
         // mpv's events (end of file, Next episode). Only the newest request counts.
         let (thumb_req, mut thumb_rx) = tokio::sync::watch::channel(None::<u32>);
         let (thumb_tx, mut thumb_done) = tokio::sync::mpsc::unbounded_channel::<Value>();
+        // the subtitle search and download talk to mpv through the same channel
+        let mpv_tx = thumb_tx.clone();
         let thumb_worker = p.trickplay.clone().map(|t| {
             let (api, p, dir) = (api.clone(), p.clone(), dir.clone());
             tokio::spawn(async move {
@@ -774,6 +868,23 @@ pub async fn play(
                         if let Ok(db) = db.parse::<i32>() {
                             sound_boost = Some(db.clamp(0, BOOST_MAX));
                         }
+                    }
+                    ["couchfin-sub-search"] => {
+                        let (api, p, tx) = (api.clone(), p.clone(), mpv_tx.clone());
+                        tokio::spawn(async move {
+                            let res = find_subs(&api, &p).await;
+                            let _ =
+                                tx.send(json!(["script-message-to", "couchfin", "set-sub-results", res.to_string()]));
+                        });
+                    }
+                    ["couchfin-sub-download", sub_id] => {
+                        let (api, p, tx) = (api.clone(), p.clone(), mpv_tx.clone());
+                        let sub_id = sub_id.to_string();
+                        tokio::spawn(async move {
+                            let res = fetch_sub(&api, &p, &sub_id, &tx).await;
+                            let _ =
+                                tx.send(json!(["script-message-to", "couchfin", "set-sub-results", res.to_string()]));
+                        });
                     }
                     ["couchfin-sub-style", scale, pos] => {
                         if let (Ok(sc), Ok(ps)) = (scale.parse::<f32>(), pos.parse::<i32>()) {
@@ -1159,6 +1270,14 @@ async fn choose_tracks(ipc: &mut Ipc, tracks: &[Value], ext: &[(String, &SubTrac
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn subtitles_are_searched_in_the_first_two_preferred_languages() {
+        let v = |l: &[&str]| l.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(search_langs(&v(&["study", "zh-Hans", "zh", "en", "ja"])), ["chi", "eng"]);
+        assert_eq!(search_langs(&v(&["ms"])), ["may"]);
+        assert_eq!(search_langs(&v(&[])), ["eng"]);
+    }
 
     fn prefs(p: &[&str]) -> Vec<String> {
         p.iter().map(|s| s.to_string()).collect()

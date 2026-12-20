@@ -526,6 +526,114 @@ pub fn versions(item: &Value) -> Vec<Version> {
         .collect()
 }
 
+/// A subtitle file a server plugin (OpenSubtitles, Podnapisi…) offers for a video.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RemoteSub {
+    pub id: String,
+    /// the file's name, shortened for the screen
+    pub label: String,
+    /// "English · SRT · Matches this file · 12,345 downloads"
+    pub detail: String,
+    pub hash_match: bool,
+    pub downloads: i64,
+}
+
+/// Jellyfin's three-letter code for a language key ("en" → "eng"), as subtitle search wants it.
+pub fn lang3(key: &str) -> Option<&'static str> {
+    Some(match crate::player::lang_key(key).as_str() {
+        "en" => "eng",
+        "zh" => "chi",
+        "ja" => "jpn",
+        "ko" => "kor",
+        "ms" => "may",
+        "id" => "ind",
+        "th" => "tha",
+        "vi" => "vie",
+        "fr" => "fre",
+        "de" => "ger",
+        "es" => "spa",
+        "it" => "ita",
+        "pt" => "por",
+        "ru" => "rus",
+        "ar" => "ara",
+        "hi" => "hin",
+        "nl" => "dut",
+        "sv" => "swe",
+        "pl" => "pol",
+        _ => return None,
+    })
+}
+
+/// Cuts `text` to at most `max` characters, ending in "…" when it was longer.
+fn shorten(text: &str, max: usize) -> String {
+    if text.chars().count() <= max {
+        return text.to_string();
+    }
+    let mut out: String = text.chars().take(max.saturating_sub(1)).collect();
+    out.push('…');
+    out
+}
+
+/// The results of a subtitle search, best first: files made for this very video, then the most
+/// downloaded.
+pub fn remote_subs(list: &Value) -> Vec<RemoteSub> {
+    let mut out: Vec<RemoteSub> = list
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+        .iter()
+        .filter(|r| !s(r, "Id").is_empty())
+        .map(|r| {
+            let flag = |k: &str| r.get(k).and_then(Value::as_bool).unwrap_or(false);
+            let hash_match = flag("IsHashMatch");
+            let downloads = i(r, "DownloadCount").unwrap_or(0);
+            let name = s(r, "Name");
+            let name = if name.is_empty() { s(r, "Id") } else { name };
+            let mut detail = vec![];
+            let lang = crate::player::lang_key(&s(r, "ThreeLetterISOLanguageName"));
+            if let Some(n) = crate::player::lang_name(&lang) {
+                detail.push(n.to_string());
+            }
+            let format = s(r, "Format").to_uppercase();
+            if !format.is_empty() {
+                detail.push(format);
+            }
+            if hash_match {
+                detail.push("Matches this file".into());
+            }
+            if flag("HearingImpaired") {
+                detail.push("For the hard of hearing".into());
+            }
+            if flag("MachineTranslated") || flag("AiTranslated") {
+                detail.push("Machine translated".into());
+            }
+            if downloads > 0 {
+                detail.push(format!("{} downloads", thousands(downloads)));
+            }
+            let provider = s(r, "ProviderName");
+            if !provider.is_empty() {
+                detail.push(provider);
+            }
+            RemoteSub { id: s(r, "Id"), label: shorten(&name, 56), detail: detail.join(" · "), hash_match, downloads }
+        })
+        .collect();
+    out.sort_by(|a, b| b.hash_match.cmp(&a.hash_match).then(b.downloads.cmp(&a.downloads)));
+    out
+}
+
+/// 12345 → "12,345"
+fn thousands(n: i64) -> String {
+    let d = n.abs().to_string();
+    let mut out = String::new();
+    for (k, c) in d.chars().enumerate() {
+        if k > 0 && (d.len() - k).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    if n < 0 { format!("-{out}") } else { out }
+}
+
 /// A part of a video that can be skipped.
 #[derive(Clone, Debug, serde::Serialize)]
 pub struct Segment {
@@ -1259,6 +1367,19 @@ impl Jellyfin {
 
     // ---- playback -----------------------------------------------------------
     /// Everything needed to play `id`; `source` picks one of its versions (default: the first).
+    /// Subtitles the server's plugins can fetch for an item, in one language (three-letter code).
+    pub async fn search_subtitles(&self, id: &str, lang3: &str) -> Result<Vec<RemoteSub>> {
+        let v = self.get(&format!("/Items/{id}/RemoteSearch/Subtitles/{lang3}"), &[]).await?;
+        Ok(remote_subs(&v))
+    }
+
+    /// Has the server fetch a subtitle found by `search_subtitles` and keep it with the video.
+    pub async fn download_subtitle(&self, id: &str, sub_id: &str) -> Result<()> {
+        let path = format!("/Items/{id}/RemoteSearch/Subtitles/{}", crate::cast::enc(sub_id));
+        self.post(&path, Value::Null).await?;
+        Ok(())
+    }
+
     pub async fn playback(&self, id: &str, source: Option<&str>) -> Result<Playback> {
         let uid = self.cfg.user_id.clone();
         let p_item = format!("/Items/{id}");
@@ -1620,6 +1741,37 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn subtitle_results_put_matching_files_first_then_the_most_downloaded() {
+        let v = json!([
+            { "Id": "a", "Name": "Movie.2012.720p.srt", "Format": "srt", "DownloadCount": 900,
+              "ThreeLetterISOLanguageName": "eng", "ProviderName": "Open Subtitles" },
+            { "Id": "b", "Name": "Movie.2012.1080p.BluRay.x264-GROUP.with.a.very.long.release.name.srt",
+              "Format": "srt", "DownloadCount": 12345, "IsHashMatch": true, "HearingImpaired": true,
+              "ThreeLetterISOLanguageName": "eng" },
+            { "Id": "c", "Name": "", "DownloadCount": 5000, "MachineTranslated": true },
+            { "Name": "no id, dropped" }
+        ]);
+        let r = remote_subs(&v);
+        assert_eq!(r.iter().map(|x| x.id.as_str()).collect::<Vec<_>>(), ["b", "c", "a"]);
+        assert_eq!(r[0].detail, "English · SRT · Matches this file · For the hard of hearing · 12,345 downloads");
+        assert!(r[0].label.ends_with('…') && r[0].label.chars().count() == 56);
+        assert_eq!(r[1].label, "c");
+        assert_eq!(r[1].detail, "Machine translated · 5,000 downloads");
+        assert_eq!(r[2].detail, "English · SRT · 900 downloads · Open Subtitles");
+    }
+
+    #[test]
+    fn subtitle_search_uses_jellyfins_three_letter_codes() {
+        assert_eq!(lang3("en"), Some("eng"));
+        assert_eq!(lang3("zh-Hant"), Some("chi"));
+        assert_eq!(lang3("ms"), Some("may"));
+        assert_eq!(lang3("ja"), Some("jpn"));
+        assert_eq!(lang3("study"), None);
+        assert_eq!(thousands(1234567), "1,234,567");
+        assert_eq!(thousands(12), "12");
+    }
 
     #[test]
     fn versions_are_named_with_resolution_codec_range_and_size() {

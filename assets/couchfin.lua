@@ -107,7 +107,7 @@ local function buttons()
         { id = "pause", label = paused and "Play" or "Pause", icon = paused and "play" or "pause" },
         { id = "fwd", label = "Forward 30 s", icon = "forward" },
         { id = "subs", label = "Subtitles", icon = "subs", group = true },
-        { id = "substyle", label = "Subtitle size & timing", icon = "substyle" },
+        { id = "substyle", label = "Subtitle size, timing & download", icon = "substyle" },
         { id = "audio", label = "Audio", icon = "audio" },
     }
     if #sound_modes > 1 then
@@ -202,6 +202,21 @@ local function text(a, x, y, an, size, color, s, bold)
     a:append(s)
 end
 
+-- breaks plain text into lines of about `width` characters, escaped for the overlay
+local function wrap(str, width)
+    local lines, line = {}, ""
+    for word in str:gmatch("%S+") do
+        if line ~= "" and #line + 1 + #word > width then
+            lines[#lines + 1] = esc(line)
+            line = word
+        else
+            line = (line == "") and word or (line .. " " .. word)
+        end
+    end
+    if line ~= "" then lines[#lines + 1] = esc(line) end
+    return table.concat(lines, "\\N")
+end
+
 local function count_tracks(kind)
     local n = 0
     for _, t in ipairs(mp.get_property_native("track-list") or {}) do
@@ -261,7 +276,13 @@ local SUB_ROWS = {
     { id = "size", label = "Size" },
     { id = "pos", label = "Height" },
     { id = "delay", label = "Timing" },
+    { id = "find", label = "Find subtitles online" },
 }
+
+-- Subtitles found online (through the Jellyfin server's subtitle plugins). state is
+-- "searching", "list", "downloading", "done" or "error"; msg is what to say for the last three.
+local FIND_ROWS = 6
+local finder = { state = "searching", items = {}, row = 1, first = 1, msg = "" }
 
 -- a subtitle track's name for the panel
 local function track_name(id)
@@ -276,7 +297,9 @@ local function track_name(id)
 end
 
 local function sub_value(id)
-    if id == "size" then
+    if id == "find" then
+        return ""
+    elseif id == "size" then
         return string.format("%d %%", math.floor(mp.get_property_number("sub-scale", 1) * 100 + 0.5))
     elseif id == "pos" then
         local p = mp.get_property_number("sub-pos", 100)
@@ -455,9 +478,47 @@ local function render()
             box(a, px0 + 18, ry, px0 + pw - 18, ry + rh - 12, 14, sel and ACCENT or "FFFFFF", sel and "00" or "E8")
             text(a, px0 + 46, ry + (rh - 12) / 2, 4, 32, sel and "FFFFFF" or TEXT, r.label, sel)
             text(a, px0 + pw - 46, ry + (rh - 12) / 2, 6, 32, sel and "FFFFFF" or TEXT,
-                "◀  " .. sub_value(r.id) .. "  ▶", sel)
+                r.id == "find" and "OK  ›" or ("◀  " .. sub_value(r.id) .. "  ▶"), sel)
         end
-        text(a, px0 + pw / 2, py0 + 90 + #SUB_ROWS * rh + 34, 5, 24, DIM, "▲ ▼ choose    ◀ ▶ change    OK done", false)
+        local hint = "▲ ▼ choose    ◀ ▶ change    OK done"
+        if SUB_ROWS[sub_row].id == "find" then hint = "Searches through your Jellyfin server" end
+        text(a, px0 + pw / 2, py0 + 90 + #SUB_ROWS * rh + 34, 5, 24, DIM, hint, false)
+    end
+
+    -- subtitles found online
+    if zone == "find" then
+        local pw = 1040
+        local px0, py0 = W - 96 - pw, 110
+        local rh = 92
+        local shown = math.min(#finder.items, FIND_ROWS)
+        local body = (finder.state == "list") and shown * rh or 2 * rh
+        box(a, px0, py0, px0 + pw, py0 + 90 + body + 60, 22, "221B16", "08")
+        text(a, px0 + 36, py0 + 48, 4, 34, TEXT, "Find subtitles", true)
+        if finder.state == "list" and #finder.items > shown then
+            text(a, px0 + pw - 36, py0 + 50, 6, 24, DIM, finder.row .. " / " .. #finder.items, false)
+        end
+        local hint = "Back done"
+        if finder.state == "list" then
+            for k = finder.first, math.min(finder.first + shown - 1, #finder.items) do
+                local it = finder.items[k]
+                local ry = py0 + 90 + (k - finder.first) * rh
+                local sel = (k == finder.row)
+                box(a, px0 + 18, ry, px0 + pw - 18, ry + rh - 12, 14, sel and ACCENT or "FFFFFF", sel and "00" or "E8")
+                text(a, px0 + 46, ry + 26, 4, 30, sel and "FFFFFF" or TEXT, esc(it.label or ""), sel)
+                text(a, px0 + 46, ry + 58, 4, 22, sel and "FFFFFF" or DIM, esc(it.detail or ""), false)
+            end
+            hint = "▲ ▼ choose    OK download    Back done"
+        else
+            local say = {
+                searching = "Searching…",
+                downloading = wrap("Downloading " .. finder.msg .. "…", 56),
+                done = wrap("✓  Added and switched on: " .. finder.msg, 56),
+                error = wrap(finder.msg, 56),
+            }
+            text(a, px0 + 46, py0 + 90 + rh, 4, 30, TEXT, say[finder.state] or "", false)
+            if finder.state == "done" or finder.state == "error" then hint = "OK done" end
+        end
+        text(a, px0 + pw / 2, py0 + 90 + body + 30, 5, 24, DIM, hint, false)
     end
 
     -- sound mode & volume boost panel, above the bar on the right
@@ -716,6 +777,7 @@ end
 
 local function change_sub(dir)
     local id = SUB_ROWS[sub_row].id
+    if id == "find" then return end
     if id == "size" then
         local v = mp.get_property_number("sub-scale", 1) + dir * 0.1
         v = math.min(math.max(v, 0.5), 2.5)
@@ -785,6 +847,56 @@ local function to_zone(z)
     render()
 end
 
+-- asks Couchfin to search; the answer comes back as set-sub-results
+local function find_subs()
+    finder.state, finder.items, finder.row, finder.first, finder.msg = "searching", {}, 1, 1, ""
+    mp.commandv("script-message", "couchfin-sub-search")
+    if zone == "find" then render() else to_zone("find") end
+end
+
+local function find_move(d)
+    if finder.state ~= "list" then return end
+    local r = math.min(math.max(finder.row + d, 1), #finder.items)
+    if r == finder.row then return end
+    finder.row = r
+    if r < finder.first then finder.first = r end
+    if r > finder.first + FIND_ROWS - 1 then finder.first = r - FIND_ROWS + 1 end
+    sound("move")
+    render()
+end
+
+local function find_press()
+    if finder.state == "list" then
+        local it = finder.items[finder.row]
+        if not it then return end
+        sound("select")
+        finder.state, finder.msg = "downloading", it.label or ""
+        mp.commandv("script-message", "couchfin-sub-download", it.id)
+        render()
+    elseif finder.state == "done" or finder.state == "error" then
+        sound("select")
+        to_zone("buttons")
+    end
+end
+
+mp.register_script_message("set-sub-results", function(json)
+    local r = require("mp.utils").parse_json(json or "")
+    if type(r) ~= "table" then return end
+    if r.items then
+        finder.state, finder.items, finder.row, finder.first = "list", r.items, 1, 1
+        if #r.items == 0 then finder.state, finder.msg = "error", "Nothing found." end
+    elseif r.done then
+        finder.state, finder.msg = "done", r.done
+    else
+        finder.state, finder.msg = "error", r.error or "Something went wrong."
+    end
+    if is_open and zone == "find" then
+        render()
+    elseif r.done then
+        mp.osd_message("Subtitles added: " .. r.done, 3)
+    end
+end)
+
 -- the subtitle picker: which track goes on the bottom line and which on top
 local function open_pick()
     pick.list = { "no" }
@@ -831,7 +943,10 @@ end
 -- the subtitle menu: the picker with the second subtitle on, else mpv's own track menu
 local function subtitles_menu()
     if count_tracks("sub") == 0 then
-        mp.osd_message("No subtitles in this video", 2)
+        -- nothing to pick: offer to find some
+        if not is_open then open() end
+        sub_row = #SUB_ROWS
+        find_subs()
     elseif dual then
         if not is_open then open() end
         open_pick()
@@ -846,6 +961,13 @@ local function press()
         sound("select")
         mp.commandv("seek", tostring(scrub), "absolute")
         to_zone("buttons")
+        return
+    elseif zone == "subs" and SUB_ROWS[sub_row].id == "find" then
+        sound("select")
+        find_subs()
+        return
+    elseif zone == "find" then
+        find_press()
         return
     elseif zone == "subs" or zone == "sound" then
         sound("select")
@@ -894,6 +1016,8 @@ end
 local function back()
     if zone == "pick" then
         close(false) -- the picker is usually opened straight from ▲, not from the bar
+    elseif zone == "find" and finder.state ~= "done" then
+        to_zone("subs")
     elseif zone ~= "buttons" then
         to_zone("buttons")
     else
@@ -924,6 +1048,8 @@ local KEYS = {
             if mp.get_property_number("duration", 0) > 0 then to_zone("timeline") else close(false) end
         elseif zone == "pick" then
             pick_move(-1)
+        elseif zone == "find" then
+            find_move(-1)
         elseif zone == "subs" and sub_row > 1 then
             sub_row = sub_row - 1
             sound("move")
@@ -939,6 +1065,8 @@ local KEYS = {
             to_zone("buttons")
         elseif zone == "pick" then
             pick_move(1)
+        elseif zone == "find" then
+            find_move(1)
         elseif zone == "subs" then
             if sub_row < #SUB_ROWS then
                 sub_row = sub_row + 1

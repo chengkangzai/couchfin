@@ -98,7 +98,7 @@ pub fn socket_url(server: &str, token: &str, device_id: &str) -> String {
     format!("{ws}/socket?api_key={}&deviceId={}", enc(token), enc(device_id))
 }
 
-fn enc(s: &str) -> String {
+pub(crate) fn enc(s: &str) -> String {
     s.bytes()
         .map(|b| match b {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),

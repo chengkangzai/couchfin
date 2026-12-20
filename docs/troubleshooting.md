@@ -108,6 +108,18 @@ While watching, press ▲: every track has a **Bottom** and a **Top** column.
 **Subtitles are too small, too low or out of sync.** The **Aa** button on the control bar
 sets size, height and timing.
 
+**Find subtitles online says "Nothing found".** The search runs on your Jellyfin server, which
+needs a subtitle plugin: install **Open Subtitles** under Dashboard → Plugins → Catalog and sign
+it in with a free opensubtitles.com account. It searches your first two subtitle languages
+(Settings → Language), or English if none are set.
+
+**"This Jellyfin user may not download subtitles".** An admin can turn on **Allow subtitle
+management** for that user under Dashboard → Users.
+
+**A downloaded subtitle doesn't appear.** The server saves it next to the video and then rescans
+it; on a slow server that can take longer than Couchfin waits. It is there the next time you
+play the video.
+
 ## Remotes and keys
 
 **Some buttons on my remote do nothing.** Many remotes send keys that apps never see. Open

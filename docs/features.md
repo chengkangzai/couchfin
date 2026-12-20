@@ -44,6 +44,11 @@
   they are, such as one with the [Intro Skipper](https://github.com/intro-skipper/intro-skipper) plugin
 - **Subtitle size, height and timing** from the control bar's **Aa** button; size and height
   are kept for the next video
+- **Find subtitles online** from the same **Aa** panel (or straight away, when a video has no
+  subtitles): searches the Jellyfin server's subtitle plugins in your first two subtitle
+  languages, and OK downloads one and switches it on. The server needs a subtitle plugin, such
+  as OpenSubtitles (Dashboard → Plugins), and the Jellyfin user needs "Allow subtitle
+  management"
 - **Control from your phone**: Couchfin appears as a player in the official Jellyfin apps.
   Cast a title to the TV, then pause, seek, skip, stop and change the volume from the phone;
   use the app's remote arrows in the menus, or type a search on the phone's keyboard

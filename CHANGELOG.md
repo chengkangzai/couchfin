@@ -8,6 +8,11 @@ All notable changes are listed here. The format follows
 
 ### Added
 
+- **Find subtitles online while watching**: the control bar's **Aa** panel has a new row,
+  Find subtitles online, and a video with no subtitles at all offers it straight away. Results
+  come from the subtitle plugins on your Jellyfin server (such as OpenSubtitles), in your first
+  two subtitle languages, files made for this exact video first. OK downloads one to the server,
+  where it stays with the video, and switches it on
 - **Settings → Language**: the subtitle and audio a video starts with, a second choice for
   each, and the top line of the second subtitle, without editing `config.json`. 简体中文 and
   繁體中文 are told apart by the track's language code, title or file name (`chs`, `cht`,

@@ -233,8 +233,10 @@ mod linux {
                 let msg = json!({ "event": "key", "device": name, "key": format!("{key:?}") }).to_string();
                 st.lock().unwrap().learners.retain(|l| l.send(msg.clone()).is_ok());
             }
-            // the power button belongs to Couchfin's power menu while it runs: never passed on
-            if key == KeyCode::KEY_POWER && st.lock().unwrap().holders > 0 {
+            // the power button belongs to Couchfin's power menu while it runs: never passed on.
+            // A Bluetooth speaker's own buttons (its "AVRCP" device) send KEY_POWER too, when it
+            // is switched on or off: those are left alone.
+            if key == KeyCode::KEY_POWER && !name.contains("(AVRCP)") && st.lock().unwrap().holders > 0 {
                 if value == 1 {
                     let msg = json!({ "event": "power", "device": name }).to_string();
                     st.lock().unwrap().held_by.retain(|l| l.send(msg.clone()).is_ok());

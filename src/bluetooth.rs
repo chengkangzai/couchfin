@@ -59,15 +59,17 @@ pub fn kind(name: &str, icon: &str, class: u32) -> Kind {
     if word("car") {
         return Kind::Car;
     }
+    // "headset" (class minor 1, icon audio-headset) is not trusted: many speakers with a
+    // microphone call themselves that (a Logitech X50 does)
     if (class >> 8) & 0x1f == 0x04 {
         match (class >> 2) & 0x3f {
-            1 | 6 => return Kind::Headphones,
+            6 => return Kind::Headphones,
             8 => return Kind::Car,
             _ => {}
         }
     }
     match icon {
-        "audio-headphones" | "audio-headset" => Kind::Headphones,
+        "audio-headphones" => Kind::Headphones,
         _ => Kind::Speaker,
     }
 }
@@ -417,6 +419,7 @@ mod tests {
         assert_eq!(kind("Samsung Soundbar K450", "audio-card", 0x240414), Kind::Soundbar);
         assert_eq!(kind("JBL Bar 2.1", "audio-card", 0x240414), Kind::Soundbar);
         assert_eq!(kind("JBL Go 3", "audio-card", 0x240414), Kind::Speaker);
+        assert_eq!(kind("Logitech X50", "audio-headset", 0x240404), Kind::Speaker, "a speaker that says headset");
         assert_eq!(kind("Unknown", "", 0x240418), Kind::Headphones, "by class: headphones");
         assert_eq!(kind("Kenwood", "", 0x240420), Kind::Car, "by class: car audio");
         assert_eq!(kind("My car", "", 0), Kind::Car);

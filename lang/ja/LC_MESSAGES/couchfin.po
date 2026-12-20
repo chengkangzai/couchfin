@@ -1222,6 +1222,22 @@ msgstr "サーバーに接続できません: {error} — 再試行中"
 msgid "Quick Connect isn't available here ({error})."
 msgstr "ここでは Quick Connect を使えません ({error})。"
 
+#: src/main.rs
+msgid "Continue Watching"
+msgstr "続きを見る"
+
+#: src/main.rs
+msgid "Libraries"
+msgstr "ライブラリ"
+
+#: src/main.rs
+msgid "Apps"
+msgstr "アプリ"
+
+#: src/main.rs
+msgid "Latest in {library}"
+msgstr "{library}の新着"
+
 #: src/output.rs
 msgid "Automatic: a Bluetooth speaker when one is connected"
 msgstr "自動: 接続中の Bluetooth スピーカーを優先"

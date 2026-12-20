@@ -1222,6 +1222,22 @@ msgstr "無法連上伺服器：{error}，正在重試"
 msgid "Quick Connect isn't available here ({error})."
 msgstr "這裡無法使用快速連線（{error}）。"
 
+#: src/main.rs
+msgid "Continue Watching"
+msgstr "繼續觀看"
+
+#: src/main.rs
+msgid "Libraries"
+msgstr "媒體庫"
+
+#: src/main.rs
+msgid "Apps"
+msgstr "應用程式"
+
+#: src/main.rs
+msgid "Latest in {library}"
+msgstr "{library} 最新內容"
+
 #: src/output.rs
 msgid "Automatic: a Bluetooth speaker when one is connected"
 msgstr "自動：有藍牙喇叭連線時就使用它"

@@ -1222,6 +1222,22 @@ msgstr ""
 msgid "Quick Connect isn't available here ({error})."
 msgstr ""
 
+#: src/main.rs
+msgid "Continue Watching"
+msgstr ""
+
+#: src/main.rs
+msgid "Libraries"
+msgstr ""
+
+#: src/main.rs
+msgid "Apps"
+msgstr ""
+
+#: src/main.rs
+msgid "Latest in {library}"
+msgstr ""
+
 #: src/output.rs
 msgid "Automatic: a Bluetooth speaker when one is connected"
 msgstr ""

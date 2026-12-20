@@ -1222,6 +1222,22 @@ msgstr "Pelayan tidak dapat dicapai: {error} — mencuba semula"
 msgid "Quick Connect isn't available here ({error})."
 msgstr "Quick Connect tidak tersedia di sini ({error})."
 
+#: src/main.rs
+msgid "Continue Watching"
+msgstr "Teruskan menonton"
+
+#: src/main.rs
+msgid "Libraries"
+msgstr "Pustaka"
+
+#: src/main.rs
+msgid "Apps"
+msgstr "Aplikasi"
+
+#: src/main.rs
+msgid "Latest in {library}"
+msgstr "Terkini dalam {library}"
+
 #: src/output.rs
 msgid "Automatic: a Bluetooth speaker when one is connected"
 msgstr "Automatik: pembesar suara Bluetooth apabila ada yang bersambung"

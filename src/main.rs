@@ -1178,7 +1178,7 @@ impl App {
             let m =
                 Rc::new(VecModel::from(s.items.iter().enumerate().map(|(i, it)| self.card(it, i)).collect::<Vec<_>>()));
             rows.push(Shelf {
-                title: s.title.clone().into(),
+                title: shelf_title(&s.title).into(),
                 wide: s.wide,
                 items: ModelRc::from(m.clone()),
                 col: self.shelf_cols[ri] as i32,
@@ -5500,6 +5500,21 @@ Settings live in ~/.config/couchfin/config.json.
 fn arg_value(args: &[String], name: &str) -> Option<String> {
     let i = args.iter().position(|a| a == name)?;
     args.get(i + 1).cloned()
+}
+
+/// A Home row's title on screen. The server-side rows keep English titles (Continue Watching is
+/// found by its title), so they're translated only here.
+fn shelf_title(title: &str) -> String {
+    match title {
+        api::CONTINUE => tr(n_!("Continue Watching")).into(),
+        api::FAVOURITES => tr(n_!("Favourites")).into(),
+        "Libraries" => tr(n_!("Libraries")).into(),
+        "Apps" => tr(n_!("Apps")).into(),
+        t => match t.strip_prefix("Latest in ") {
+            Some(lib) => trf("Latest in {library}", &[("library", lib)]),
+            None => t.to_string(),
+        },
+    }
 }
 
 /// The system's language setting (LC_ALL, else LC_MESSAGES, else LANG), as gettext reads it.

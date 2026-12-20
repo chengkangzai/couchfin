@@ -81,7 +81,36 @@ mod icons {
 const CAT_SOUND: usize = 2;
 const CAT_BT: usize = 3;
 const CAT_DISPLAY: usize = 4;
-const CAT_ACCOUNT: usize = 5;
+const CAT_LANG: usize = 5;
+const CAT_ACCOUNT: usize = 6;
+
+/// Settings → Language: the track languages on offer (a preference token, its name). Thai,
+/// Hindi and Arabic are named in English: TV boxes often have no fonts for them.
+const LANGS: [(&str, &str); 18] = [
+    ("en", "English"),
+    ("zh", "中文 (any)"),
+    ("zh-Hans", "简体中文"),
+    ("zh-Hant", "繁體中文"),
+    ("ja", "日本語"),
+    ("ko", "한국어"),
+    ("ms", "Bahasa Melayu"),
+    ("id", "Bahasa Indonesia"),
+    ("th", "Thai"),
+    ("vi", "Tiếng Việt"),
+    ("fr", "Français"),
+    ("de", "Deutsch"),
+    ("es", "Español"),
+    ("it", "Italiano"),
+    ("pt", "Português"),
+    ("ru", "Русский"),
+    ("ar", "Arabic"),
+    ("hi", "Hindi"),
+];
+
+/// A preference token's name: one of LANGS, else the token as written in config.json.
+fn lang_label(token: &str) -> String {
+    LANGS.iter().find(|l| l.0.eq_ignore_ascii_case(token)).map_or_else(|| token.to_string(), |l| l.1.to_string())
+}
 const CONVERSIONS: [(&str, &str); 3] = [("auto", "Automatic"), ("always", "Always"), ("never", "Never")];
 const SIZES: [(&str, f32); 3] = [("Standard", 1.0), ("Large", 1.2), ("Extra large", 1.4)];
 /// Interface sound volumes: (label, level).
@@ -564,7 +593,7 @@ enum DetailAction {
     Trailer,
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 enum SettingId {
     Key(u8),
     Conversion,
@@ -594,6 +623,11 @@ enum SettingId {
     BtDevice(u8),
     /// Settings → Sound → Sound output (only with the tv-audio-follow helper)
     Output,
+    /// Settings → Language: subtitle choice n (0 = first, 1 = then), the top subtitle, audio
+    /// choice n
+    SubLang(u8),
+    TopLang,
+    AudioLang(u8),
     /// Settings → About → Power: the power menu
     Power,
     /// Settings → About → Version: check for, or install, a new version
@@ -1782,7 +1816,8 @@ impl App {
     }
 
     // ---------------------------------------------------------------- settings
-    const CATS: [&'static str; 7] = ["Playback", "Remote", "Sound", "Bluetooth", "Display", "Account", "About"];
+    const CATS: [&'static str; 8] =
+        ["Playback", "Remote", "Sound", "Bluetooth", "Display", "Language", "Account", "About"];
 
     fn open_settings(&mut self) {
         self.header_focus = None;
@@ -2009,6 +2044,47 @@ impl App {
                     "Press OK to see the screensaver now; any button brings you back here.",
                 ),
             ],
+            CAT_LANG => {
+                let first = |v: &[String], none: &str| v.first().map_or_else(|| none.to_string(), |t| lang_label(t));
+                let then = |v: &[String]| v.get(1).map_or_else(|| "Nothing else".to_string(), |t| lang_label(t));
+                let mut rows = vec![(
+                    SettingId::SubLang(0),
+                    "Subtitles",
+                    first(&c.subtitle_prefs, "As in your Jellyfin profile"),
+                    "The subtitle a video starts with. 简体中文 and 繁體中文 pick that script when the track says which; 中文 (any) takes either. A show keeps the one you switch to while watching.",
+                )];
+                if !c.subtitle_prefs.is_empty() {
+                    rows.push((
+                        SettingId::SubLang(1),
+                        "Then",
+                        then(&c.subtitle_prefs),
+                        "When a video has no subtitle in the first choice.",
+                    ));
+                }
+                if c.second_sub_on() {
+                    rows.push((
+                        SettingId::TopLang,
+                        "Top subtitle",
+                        first(&c.secondary_subtitle_prefs, "Choose while watching"),
+                        "With the second subtitle on: the line on top in a show's first episode.",
+                    ));
+                }
+                rows.push((
+                    SettingId::AudioLang(0),
+                    "Audio",
+                    first(&c.audio_prefs, "As in your Jellyfin profile"),
+                    "The language a video starts in, when it has more than one.",
+                ));
+                if !c.audio_prefs.is_empty() {
+                    rows.push((
+                        SettingId::AudioLang(1),
+                        "Then",
+                        then(&c.audio_prefs),
+                        "When a video has no audio in the first choice.",
+                    ));
+                }
+                rows
+            }
             CAT_ACCOUNT => {
                 let mut rows = vec![
                     (SettingId::Info, "Server", c.server.clone(), "The Jellyfin server Couchfin is connected to."),
@@ -2081,6 +2157,9 @@ impl App {
                         | SettingId::SoundMode
                         | SettingId::Boost
                         | SettingId::AudioDelay
+                        | SettingId::SubLang(_)
+                        | SettingId::TopLang
+                        | SettingId::AudioLang(_)
                         | SettingId::Output,
                     ) => "  Press OK to change.",
                     Some(SettingId::BtPower) => "  OK switches it on or off.",
@@ -2228,6 +2307,28 @@ impl App {
                     steps.iter().map(|d| player::boost_label(*d)).collect(),
                     steps.iter().enumerate().min_by_key(|(_, d)| (*d - c.sound_boost).abs()).map_or(0, |x| x.0),
                 )
+            }
+            SettingId::SubLang(_) | SettingId::AudioLang(_) | SettingId::TopLang => {
+                let (list, n, none) = match id {
+                    SettingId::SubLang(n) => (&c.subtitle_prefs, usize::from(n), "As in your Jellyfin profile"),
+                    SettingId::AudioLang(n) => (&c.audio_prefs, usize::from(n), "As in your Jellyfin profile"),
+                    _ => (&c.secondary_subtitle_prefs, 0, "Choose while watching"),
+                };
+                let none = if n > 0 { "Nothing else" } else { none };
+                let mut opts: Vec<String> =
+                    std::iter::once(none.to_string()).chain(LANGS.iter().map(|l| l.1.to_string())).collect();
+                let cur = match list.get(n) {
+                    None => 0,
+                    Some(t) => match LANGS.iter().position(|l| l.0.eq_ignore_ascii_case(t)) {
+                        Some(i) => i + 1,
+                        None => {
+                            // written by hand in config.json: offered as it is
+                            opts.push(t.clone());
+                            opts.len() - 1
+                        }
+                    },
+                };
+                (opts, cur)
             }
             SettingId::AudioDelay => {
                 let cur = self.audio_delay();
@@ -3202,6 +3303,41 @@ impl App {
             SettingId::Volume => cfg.sound_volume = VOLUMES[i.min(VOLUMES.len() - 1)].1,
             SettingId::Size => cfg.ui_scale = SIZES[i.min(SIZES.len() - 1)].1,
             SettingId::Boost => cfg.sound_boost = (i as i32 * 2).clamp(0, player::BOOST_MAX),
+            SettingId::SubLang(_) | SettingId::AudioLang(_) | SettingId::TopLang => {
+                // the token for choice i: 0 = none, then LANGS, then a hand-written one kept as is
+                let (list, n) = match id {
+                    SettingId::SubLang(n) => (&mut cfg.subtitle_prefs, usize::from(n)),
+                    SettingId::AudioLang(n) => (&mut cfg.audio_prefs, usize::from(n)),
+                    _ => {
+                        // the top subtitle's list also switches the second subtitle on when
+                        // nobody said otherwise: keep it as it is now
+                        cfg.second_subtitle =
+                            Some(cfg.second_subtitle.unwrap_or(!cfg.secondary_subtitle_prefs.is_empty()));
+                        (&mut cfg.secondary_subtitle_prefs, 0)
+                    }
+                };
+                let token = match i {
+                    0 => None,
+                    i if i <= LANGS.len() => Some(LANGS[i - 1].0.to_string()),
+                    _ => list.get(n).cloned(),
+                };
+                match token {
+                    None => list.truncate(n),
+                    Some(t) => {
+                        if n < list.len() {
+                            list[n] = t.clone();
+                        } else {
+                            list.push(t.clone());
+                        }
+                        // the same language twice says nothing
+                        let mut k = 0;
+                        list.retain(|x| {
+                            k += 1;
+                            k - 1 == n || !x.eq_ignore_ascii_case(&t)
+                        });
+                    }
+                }
+            }
             SettingId::AudioDelay => {
                 let key = output::delay_key(self.outputs.as_ref());
                 match DELAY_STEPS.get(i).copied().unwrap_or(0) {
@@ -5836,6 +5972,53 @@ mod tests {
         assert_eq!(row(&a).as_deref(), Some("+6 dB"));
         a.api.cfg.sound_boost = 5; // set to an odd step from the control bar
         assert_eq!(row(&a).as_deref(), Some("+5 dB"), "shown as it is");
+    }
+
+    #[test]
+    fn language_settings_build_the_preference_lists() {
+        let mut a = app(cfg(false));
+        let ids = |a: &App| a.settings_rows(CAT_LANG).iter().map(|r| r.0).collect::<Vec<_>>();
+        let value = |a: &App, id| a.settings_rows(CAT_LANG).into_iter().find(|r| r.0 == id).map(|r| r.2);
+        assert_eq!(App::CATS[CAT_LANG], "Language");
+        assert_eq!(ids(&a), [SettingId::SubLang(0), SettingId::AudioLang(0)], "no Then, no Top line yet");
+        assert_eq!(value(&a, SettingId::SubLang(0)).as_deref(), Some("As in your Jellyfin profile"));
+        let pick = |a: &mut App, id, label: &str| {
+            let (opts, _) = a.setting_options(id).unwrap();
+            let i = opts.iter().position(|o| o == label).unwrap_or_else(|| panic!("{label} in {opts:?}"));
+            a.set_option(id, i);
+        };
+        pick(&mut a, SettingId::SubLang(0), "繁體中文");
+        assert_eq!(a.api.cfg.subtitle_prefs, ["zh-Hant"]);
+        assert!(ids(&a).contains(&SettingId::SubLang(1)));
+        pick(&mut a, SettingId::SubLang(1), "中文 (any)");
+        assert_eq!(a.api.cfg.subtitle_prefs, ["zh-Hant", "zh"]);
+        assert_eq!(value(&a, SettingId::SubLang(1)).as_deref(), Some("中文 (any)"));
+        // the same language twice says nothing
+        pick(&mut a, SettingId::SubLang(0), "中文 (any)");
+        assert_eq!(a.api.cfg.subtitle_prefs, ["zh"]);
+        pick(&mut a, SettingId::SubLang(0), "As in your Jellyfin profile");
+        assert!(a.api.cfg.subtitle_prefs.is_empty());
+        // audio works the same; Then → Nothing else drops the second choice
+        pick(&mut a, SettingId::AudioLang(0), "日本語");
+        pick(&mut a, SettingId::AudioLang(1), "English");
+        assert_eq!(a.api.cfg.audio_prefs, ["ja", "en"]);
+        pick(&mut a, SettingId::AudioLang(1), "Nothing else");
+        assert_eq!(a.api.cfg.audio_prefs, ["ja"]);
+        // the top line only with the second subtitle on, and choosing it doesn't switch that on
+        a.api.cfg.second_subtitle = Some(true);
+        assert!(ids(&a).contains(&SettingId::TopLang));
+        pick(&mut a, SettingId::TopLang, "English");
+        assert_eq!(a.api.cfg.secondary_subtitle_prefs, ["en"]);
+        a.api.cfg.second_subtitle = None;
+        a.api.cfg.secondary_subtitle_prefs.clear();
+        a.set_option(SettingId::TopLang, 1);
+        assert_eq!(a.api.cfg.second_subtitle, Some(false), "still off");
+        // a hand-written entry is shown and kept
+        a.api.cfg.subtitle_prefs = vec!["study".into()];
+        let (opts, cur) = a.setting_options(SettingId::SubLang(0)).unwrap();
+        assert_eq!(opts[cur], "study");
+        a.set_option(SettingId::SubLang(0), cur);
+        assert_eq!(a.api.cfg.subtitle_prefs, ["study"]);
     }
 
     #[test]

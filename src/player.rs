@@ -349,6 +349,14 @@ pub fn pref_matches(token: &str, title: &str, lang: &str, path: &str) -> bool {
     if t.is_empty() {
         return false;
     }
+    // Simplified or Traditional Chinese specifically (plain `zh` takes either)
+    if let Some(want) = match t.as_str() {
+        "zh-hans" => Some('s'),
+        "zh-hant" => Some('t'),
+        _ => None,
+    } {
+        return chinese_script(title, lang, path) == Some(want);
+    }
     if !lang.is_empty() && lang_key(lang) == lang_key(&t) {
         return true;
     }
@@ -364,6 +372,34 @@ pub fn pref_matches(token: &str, title: &str, lang: &str, path: &str) -> bool {
         return true;
     }
     path_tags(path).iter().any(|tag| *tag == t || lang_key(tag) == lang_key(&t))
+}
+
+/// 's' (Simplified) or 't' (Traditional) for a Chinese track that says which: by its language
+/// code, a word of its title, or a file-name tag.
+fn chinese_script(title: &str, lang: &str, path: &str) -> Option<char> {
+    const S: &[&str] = &["chs", "zh-hans", "zh-cn", "zh-sg", "sc", "gb", "simplified", "简体", "简中", "簡體", "简"];
+    const T: &[&str] = &["cht", "zh-hant", "zh-tw", "zh-hk", "tc", "big5", "traditional", "繁體", "繁体", "繁中", "繁"];
+    let l = lang.trim().to_lowercase();
+    if S[..4].contains(&l.as_str()) {
+        return Some('s');
+    }
+    if T[..4].contains(&l.as_str()) {
+        return Some('t');
+    }
+    let title_l = title.to_lowercase();
+    let words: Vec<&str> =
+        title_l.split(|c: char| !c.is_alphanumeric() && c != '-').filter(|w| !w.is_empty()).collect();
+    let tags = path_tags(path);
+    let has = |list: &[&str]| {
+        list.iter()
+            .any(|k| if k.is_ascii() { words.contains(k) || tags.iter().any(|t| t == k) } else { title_l.contains(k) })
+    };
+    // "简繁" (both) says nothing
+    match (has(S), has(T)) {
+        (true, false) => Some('s'),
+        (false, true) => Some('t'),
+        _ => None,
+    }
 }
 
 /// Higher is better; 0 = not wanted. Earlier preferences beat later ones, and a full subtitle
@@ -1608,6 +1644,28 @@ mod tests {
             assert!(sub_score(&p, "", code, "") > 0, "{code}");
         }
         assert_eq!(sub_score(&p, "English", "eng", ""), 0);
+    }
+
+    #[test]
+    fn simplified_and_traditional_chinese_can_be_told_apart() {
+        let hans = prefs(&["zh-Hans"]);
+        assert!(sub_score(&hans, "简体中文", "chi", "") > 0);
+        assert!(sub_score(&hans, "Chinese (Simplified)", "chi", "") > 0);
+        assert!(sub_score(&hans, "", "chs", "") > 0);
+        assert!(sub_score(&hans, "", "chi", "/tv/Show/ep01.sc.ass") > 0);
+        assert_eq!(sub_score(&hans, "繁體中文", "chi", ""), 0);
+        assert_eq!(sub_score(&hans, "", "chi", ""), 0, "a plain Chinese track doesn't say");
+        assert_eq!(sub_score(&hans, "简繁双语", "chi", ""), 0, "both");
+        let hant = prefs(&["zh-Hant"]);
+        assert!(sub_score(&hant, "繁體中文", "chi", "") > 0);
+        assert!(sub_score(&hant, "Traditional Chinese", "", "") > 0);
+        assert!(sub_score(&hant, "", "zh-TW", "") > 0);
+        assert!(sub_score(&hant, "", "chi", "/tv/Show/ep01.cht.ass") > 0);
+        assert_eq!(sub_score(&hant, "简体中文", "chi", ""), 0);
+        // the usual order: Traditional, else any Chinese
+        let p = prefs(&["zh-Hant", "zh"]);
+        assert!(sub_score(&p, "繁體中文", "chi", "") > sub_score(&p, "简体中文", "chi", ""));
+        assert!(sub_score(&p, "简体中文", "chi", "") > 0);
     }
 
     #[test]

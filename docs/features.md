@@ -77,7 +77,8 @@
 - **Soft interface sounds** when you move, select and go back (generated in code; can be
   turned off)
 - **Next episode plays by itself** after a 10-second countdown; any key stops it
-- Picks subtitle and audio tracks from your Jellyfin language settings or your own ordered list
+- Picks subtitle and audio tracks from your Jellyfin language settings or your own choices in
+  **Settings → Language** (a first and a second choice; 简体中文 and 繁體中文 are told apart)
 - Finds Jellyfin servers on your network by itself; sign in with Quick Connect (no typing),
   or with a user name and password on screen (on-screen keyboard or a real one). When no
   server answers, it asks for the address

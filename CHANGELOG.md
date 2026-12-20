@@ -8,6 +8,11 @@ All notable changes are listed here. The format follows
 
 ### Added
 
+- **Settings → Language**: the subtitle and audio a video starts with, a second choice for
+  each, and the top line of the second subtitle, without editing `config.json`. 简体中文 and
+  繁體中文 are told apart by the track's language code, title or file name (`chs`, `cht`,
+  `简体`, `Traditional`, `.sc.ass`…); 中文 (any) takes either. The `zh-Hans` and `zh-Hant`
+  entries in `config.json` now mean that script only
 - **Which version?** A title with several versions (a 4K and a 1080p file, a director's cut)
   asks which one to play, each named with its resolution, codec, HDR and size. Before, the
   first one always played

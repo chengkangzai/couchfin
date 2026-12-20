@@ -1,7 +1,8 @@
 # Configuration
 
 Settings are stored in `~/.config/couchfin/config.json`. Couchfin writes the server and
-sign-in itself; you only edit the file to change track preferences:
+sign-in itself, and Settings → Language sets the track languages. You only edit the file for
+what Settings doesn't offer, such as a word of a track's title or a file-name tag:
 
 ```jsonc
 {

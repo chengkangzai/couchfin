@@ -1,0 +1,23 @@
+# couchfin-update: installs the newest Couchfin release when Update is pressed in
+# Settings → About. Couchfin may start this service, and nothing else, through the polkit rule
+# in contrib/couchfin-update.rules. It takes no input: it always installs the newest release
+# from GitHub, after checking its SHA-256.
+# Install by hand (the .deb does all of this):
+#   sudo install -m 755 couchfin-update /usr/local/bin/
+#   sudo cp contrib/couchfin-update.service /etc/systemd/system/
+#   sudo cp contrib/couchfin-update.rules /etc/polkit-1/rules.d/50-couchfin-update.rules
+#   sudo systemctl daemon-reload
+# Try it over SSH:  sudo systemctl start couchfin-update; cat /var/lib/couchfin-update/status
+[Unit]
+Description=Couchfin updater
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# a bare name: systemd finds it in /usr/local/bin (by hand) or /usr/bin (the .deb)
+ExecStart=couchfin-update
+StateDirectory=couchfin-update
+StateDirectoryMode=0755
+PrivateTmp=yes
+TimeoutStartSec=15min

@@ -24,16 +24,23 @@ recommends = "yt-dlp"
 extended-description = """\
 A fast, remote-first Jellyfin client for the TV, built for the Raspberry Pi and any Linux \
 box: Slint interface, mpv playback. Includes couchfin-remote, a small service that lets \
-Settings → Remote learn any remote's buttons."""
+Settings → Remote learn any remote's buttons, and couchfin-update, which installs new \
+releases from Settings → About."""
 assets = [
     ["target/release/couchfin", "usr/bin/", "755"],
     ["target/release/couchfin-remote", "usr/bin/", "755"],
+    ["target/release/couchfin-update", "usr/bin/", "755"],
+    ["contrib/couchfin-update.rules", "usr/share/polkit-1/rules.d/50-couchfin-update.rules", "644"],
     ["contrib/couchfin.desktop", "usr/share/applications/", "644"],
     ["assets/icon.svg", "usr/share/icons/hicolor/scalable/apps/couchfin.svg", "644"],
     ["README.md", "usr/share/doc/couchfin/README.md", "644"],
 ]
 maintainer-scripts = "contrib/debian/"
-systemd-units = { unit-name = "couchfin-remote", unit-scripts = "contrib", enable = true, start = true }
+systemd-units = [
+    { unit-name = "couchfin-remote", unit-scripts = "contrib", enable = true, start = true },
+    # started by Couchfin's Update; it runs apt itself, so an upgrade must never stop it
+    { unit-name = "couchfin-update", unit-scripts = "contrib", enable = false, start = false, stop-on-upgrade = false },
+]
 
 [dependencies]
 slint = "1.19"

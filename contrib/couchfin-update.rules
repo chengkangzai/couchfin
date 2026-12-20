@@ -1,0 +1,11 @@
+// Lets the person at the TV (an active local session) start couchfin-update.service, which
+// installs the newest Couchfin release: Settings → About → Update. Nothing else is allowed.
+// Installed by the .deb as /usr/share/polkit-1/rules.d/50-couchfin-update.rules.
+polkit.addRule(function (action, subject) {
+    if (action.id == "org.freedesktop.systemd1.manage-units" &&
+        action.lookup("unit") == "couchfin-update.service" &&
+        action.lookup("verb") == "start" &&
+        subject.local && subject.active) {
+        return polkit.Result.YES;
+    }
+});

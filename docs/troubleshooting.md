@@ -122,6 +122,12 @@ the `couchfin-remote` helper (installed by the `.deb`).
 buttons**, or over SSH:
 `sudo couchfin-remote --reset && sudo systemctl restart couchfin-remote`.
 
+**Update says "Couldn't update: … Interactive authentication required".** The polkit rule
+that lets Couchfin start `couchfin-update` is missing, or Couchfin doesn't run in an active
+local session (over SSH or as a system service it isn't one). Install
+`contrib/couchfin-update.rules` as in the README, or update over SSH:
+`sudo systemctl start couchfin-update; cat /var/lib/couchfin-update/status`.
+
 **Restart or Turn off says "Interactive authentication required".** The user Couchfin runs
 as may not restart the box. Either allow it with a polkit rule (for a TV box, see
 [contrib/raspberry-pi/couchfin-power.rules](../contrib/raspberry-pi/couchfin-power.rules)),

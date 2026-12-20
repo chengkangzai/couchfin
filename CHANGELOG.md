@@ -6,6 +6,15 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Update from Settings.** Couchfin looks for a new release once a day; Home says once when
+  one is out, and Settings → About → Version installs it with OK, then restarts Couchfin. The
+  install is done by `couchfin-update`, a small service that takes no input: it fetches the
+  newest release itself and checks it against its `.sha256`. A polkit rule lets the person at
+  the screen start it. The `.deb` sets it all up; hand installs in `/usr/local/bin` need three
+  commands (README). Releases now carry a `.sha256` for every file
+
 ## [0.8.0] - 2026-12-20
 
 ### Added

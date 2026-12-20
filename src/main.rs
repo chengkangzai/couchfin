@@ -16,6 +16,7 @@ mod player;
 mod remote;
 mod signin;
 mod sound;
+mod update;
 
 use api::{Item, Jellyfin, Shelf as ApiShelf};
 use slint::{Image, Model, ModelRc, Rgb8Pixel, SharedPixelBuffer, SharedString, VecModel};
@@ -436,6 +437,12 @@ fn new_app(ui: &AppWindow, cfg: api::Config, fullscreen: bool) -> App {
         bt_busy: None,
         audio_dir: if cfg!(test) { "/nonexistent/couchfin-audio".into() } else { output::dir() },
         outputs: None,
+        update_new: None,
+        update_checked: false,
+        update_checking: false,
+        update_installer: !cfg!(test) && update::installer_present(),
+        update_running: None,
+        update_timer: slint::Timer::default(),
         fullscreen,
         search_model,
         search_seq: 0,
@@ -580,6 +587,8 @@ enum SettingId {
     Output,
     /// Settings → About → Power: the power menu
     Power,
+    /// Settings → About → Version: check for, or install, a new version
+    Update,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -753,6 +762,15 @@ struct App {
     audio_dir: std::path::PathBuf,
     /// what it offers, read each time Sound or Bluetooth settings are drawn; None = no helper
     outputs: Option<output::Outputs>,
+    /// A newer Couchfin release, from the daily check
+    update_new: Option<String>,
+    update_checked: bool,
+    update_checking: bool,
+    /// the couchfin-update service is installed, so Update can install by itself
+    update_installer: bool,
+    /// the service's progress while it runs
+    update_running: Option<String>,
+    update_timer: slint::Timer,
     fullscreen: bool,
     search_model: Rc<VecModel<Card>>,
     search_seq: u64,             // bumps on every query change; stale results are dropped
@@ -874,11 +892,15 @@ impl App {
     }
 
     fn status(&mut self, msg: impl Into<SharedString>) {
+        self.status_for(msg, 4);
+    }
+
+    fn status_for(&mut self, msg: impl Into<SharedString>, secs: u64) {
         let msg = msg.into();
         eprintln!("[status] {msg}");
         self.ui.set_status(msg);
         let weak = self.ui.as_weak();
-        self.status_timer.start(slint::TimerMode::SingleShot, Duration::from_secs(4), move || {
+        self.status_timer.start(slint::TimerMode::SingleShot, Duration::from_secs(secs), move || {
             if let Some(ui) = weak.upgrade() {
                 ui.set_status("".into());
             }
@@ -1054,6 +1076,7 @@ impl App {
     }
 
     fn show_home(&mut self, shelves: Vec<ApiShelf>) {
+        self.update_notice();
         eprintln!(
             "[home] {} shelves: {}",
             shelves.len(),
@@ -1766,6 +1789,9 @@ impl App {
             }
             rows.insert(0, (SettingId::Output, "Sound output".into(), o.value(), d));
         }
+        for r in rows.iter_mut().filter(|r| r.0 == SettingId::Update) {
+            (r.2, r.3) = (self.update_value(), self.update_desc());
+        }
         rows
     }
 
@@ -1989,12 +2015,7 @@ impl App {
             }
             _ => vec![
                 (SettingId::Power, "Restart or turn off", String::new(), "Restart this TV box, or turn it off."),
-                (
-                    SettingId::Info,
-                    "Version",
-                    env!("CARGO_PKG_VERSION").into(),
-                    "Couchfin, a remote-first Jellyfin client.",
-                ),
+                (SettingId::Update, "Version", String::new(), ""),
                 (
                     SettingId::Info,
                     "Project",
@@ -2053,6 +2074,7 @@ impl App {
                         SettingId::BtDevice(i) if self.bt.devices.get(usize::from(*i)).is_some_and(|d| d.connected) => {
                             "good"
                         }
+                        SettingId::Update if self.update_new.is_some() => "good",
                         _ => "",
                     }
                     .into(),
@@ -2071,7 +2093,8 @@ impl App {
                         | SettingId::RemoteSetup
                         | SettingId::SaverPreview
                         | SettingId::BtSearch
-                        | SettingId::Power => "action",
+                        | SettingId::Power
+                        | SettingId::Update => "action",
                         SettingId::Info => "info",
                         _ => "choice",
                     }
@@ -3102,6 +3125,10 @@ impl App {
                 }
                 SettingId::Power => {
                     self.open_power_menu();
+                    return true;
+                }
+                SettingId::Update => {
+                    self.update_ok();
                     return true;
                 }
                 SettingId::SaverPreview => {
@@ -4196,6 +4223,167 @@ impl App {
         self.chooser = Some(Chooser { item: it, from: From::default(), options, focus: 0, countdown: None });
     }
 
+    // ---------------------------------------------------------------- updates
+
+    fn update_value(&self) -> String {
+        let cur = update::current();
+        if let Some(m) = &self.update_running {
+            return m.clone();
+        }
+        match &self.update_new {
+            Some(v) => format!("{cur} · {v} is out"),
+            None if self.update_checking => format!("{cur} · Checking…"),
+            None if self.update_checked => format!("{cur} · Up to date"),
+            None => cur,
+        }
+    }
+
+    fn update_desc(&self) -> String {
+        match &self.update_new {
+            Some(v) if self.update_installer => {
+                format!("Press OK to update to {v}. Couchfin restarts by itself when it's done, in about a minute.")
+            }
+            Some(v) => format!(
+                "Couchfin {v} is out. Get it from github.com/{}/releases, or update it the way you installed it.",
+                update::REPO
+            ),
+            None => "Couchfin, a remote-first Jellyfin client. Press OK to look for a new version.".into(),
+        }
+    }
+
+    fn refresh_settings(&mut self) {
+        if matches!(self.page, Page::Settings { .. }) {
+            self.render_settings();
+        }
+    }
+
+    fn update_ok(&mut self) {
+        if self.update_running.is_some() {
+            self.status("Updating: wait a moment");
+            return;
+        }
+        match self.update_new.clone() {
+            Some(v) if self.update_installer => self.start_update(v),
+            Some(v) => self.status(format!("Get Couchfin {v} from github.com/{}/releases", update::REPO)),
+            None => self.check_updates(true),
+        }
+    }
+
+    /// Asks GitHub for the newest release; once a day by itself, or when you press OK.
+    fn check_updates(&mut self, manual: bool) {
+        if self.update_checking || self.update_running.is_some() {
+            return;
+        }
+        self.update_checking = true;
+        self.refresh_settings();
+        spawn(update::check(), move |app, r| {
+            app.update_checking = false;
+            match r {
+                Ok(v) => {
+                    app.update_checked = true;
+                    app.update_new = v;
+                    if manual {
+                        match app.update_new.clone() {
+                            Some(v) => app.status(format!("Couchfin {v} is out")),
+                            None => app.status("Couchfin is up to date"),
+                        }
+                    }
+                    app.update_notice();
+                }
+                Err(e) => {
+                    eprintln!("[update] check failed: {e:#}");
+                    if manual {
+                        app.status(format!("Couldn't check for updates: {e:#}"));
+                    }
+                }
+            }
+            app.refresh_settings();
+        });
+    }
+
+    /// Says on Home, once per version, that a new one is out.
+    fn update_notice(&mut self) {
+        let Some(v) = self.update_new.clone() else { return };
+        if self.api.cfg.update_seen == v || !matches!(self.page, Page::Home) || self.ui.get_page() == "login" {
+            return;
+        }
+        self.api.cfg.update_seen = v.clone();
+        let _ = self.api.cfg.save();
+        self.status_for(format!("Couchfin {v} is out: Settings → About to update"), 12);
+    }
+
+    /// Starts the couchfin-update service and follows it; restarts Couchfin when it's done.
+    fn start_update(&mut self, v: String) {
+        self.update_running = Some(format!("Updating to {v}…"));
+        self.status(format!("Updating to {v}…"));
+        self.refresh_settings();
+        let dir = update::dir();
+        let since = std::time::SystemTime::now();
+        let d2 = dir.clone();
+        self.update_timer.start(slint::TimerMode::Repeated, Duration::from_secs(1), move || {
+            with_app(|a| {
+                if let Some(s) = update::read_status_since(&d2, since)
+                    && s.state == "working"
+                    && a.update_running.as_ref() != Some(&s.message)
+                {
+                    a.update_running = Some(s.message);
+                    a.refresh_settings();
+                }
+            })
+        });
+        spawn(
+            async { tokio::process::Command::new("systemctl").args(["start", update::UNIT]).output().await },
+            move |app, r| {
+                app.update_timer.stop();
+                app.update_running = None;
+                match (update::read_status_since(&dir, since), r) {
+                    (Some(s), _) if s.state == "done" => {
+                        app.status_for(format!("{}. Restarting…", s.message), 10);
+                        slint::Timer::single_shot(Duration::from_secs(2), || with_app(|a| a.restart_self()));
+                    }
+                    (Some(s), _) if s.state == "current" => {
+                        app.update_new = None;
+                        app.status("Couchfin is up to date");
+                    }
+                    (Some(s), _) if s.state == "failed" => {
+                        app.status_for(format!("Couldn't update: {}", s.message), 10)
+                    }
+                    (_, Ok(o)) => {
+                        let err = String::from_utf8_lossy(&o.stderr);
+                        let why =
+                            err.lines().find(|l| !l.trim().is_empty()).unwrap_or("it didn't start").trim().to_string();
+                        app.status_for(format!("Couldn't update: {why}"), 10);
+                    }
+                    (_, Err(e)) => app.status_for(format!("Couldn't update: {e}"), 10),
+                }
+                app.refresh_settings();
+            },
+        );
+    }
+
+    /// Runs the new binary in place of this one (same arguments, same window manager slot).
+    fn restart_self(&mut self) {
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            let exe = std::env::current_exe().map(|p| {
+                // Linux names a replaced executable "/path (deleted)"
+                let s = p.to_string_lossy();
+                std::path::PathBuf::from(s.strip_suffix(" (deleted)").unwrap_or(&s).to_string())
+            });
+            match exe {
+                Ok(exe) => {
+                    eprintln!("[update] restarting {}", exe.display());
+                    let err = std::process::Command::new(&exe).args(std::env::args_os().skip(1)).exec();
+                    self.status_for(format!("Couldn't restart ({err}). Restart the box to use the new version."), 15);
+                }
+                Err(e) => {
+                    self.status_for(format!("Couldn't restart ({e}). Restart the box to use the new version."), 15)
+                }
+            }
+        }
+    }
+
     /// Runs the "reboot" or "poweroff" hook (default `systemctl reboot` / `systemctl poweroff`).
     fn power(&mut self, what: &'static str) {
         let cmd = self
@@ -5066,6 +5254,11 @@ fn main() -> anyhow::Result<()> {
     clock.start(slint::TimerMode::Repeated, Duration::from_secs(15), tick);
 
     start(weak);
+    // new versions: shortly after starting, then once a day
+    let update_check = slint::Timer::default();
+    update_check
+        .start(slint::TimerMode::Repeated, Duration::from_secs(24 * 3600), || with_app(|a| a.check_updates(false)));
+    slint::Timer::single_shot(Duration::from_secs(30), || with_app(|a| a.check_updates(false)));
     replay_keys();
     ui.window().on_close_requested(|| {
         let _ = slint::quit_event_loop();
@@ -5297,6 +5490,68 @@ mod tests {
         assert_eq!(a.ui.get_chooser_glyph(), "power");
         keys(&mut a, "ok");
         assert!(a.chooser.is_none());
+    }
+
+    fn about_version_row(a: &App) -> (String, String) {
+        let rows = a.settings_rows(App::CATS.len() - 1);
+        let r = rows.iter().find(|r| r.0 == SettingId::Update).expect("version row");
+        (r.2.clone(), r.3.clone())
+    }
+
+    #[test]
+    fn about_shows_the_version_and_ok_looks_for_a_new_one() {
+        let mut a = app(cfg(false));
+        let about = App::CATS.len() - 1;
+        let cur = env!("CARGO_PKG_VERSION");
+        assert_eq!(about_version_row(&a).0, cur);
+        let at = a.settings_rows(about).iter().position(|r| r.0 == SettingId::Update).unwrap();
+        a.page = Page::Settings { cat: about, focus: at, pane: 1 };
+        a.key("ok");
+        assert!(a.update_checking);
+        assert_eq!(about_version_row(&a).0, format!("{cur} · Checking…"));
+        // the answer: nothing newer
+        a.update_checking = false;
+        a.update_checked = true;
+        assert_eq!(about_version_row(&a).0, format!("{cur} · Up to date"));
+    }
+
+    #[test]
+    fn a_new_version_without_the_updater_points_to_github() {
+        let mut a = app(cfg(false));
+        let about = App::CATS.len() - 1;
+        a.update_new = Some("9.0.0".into());
+        let (value, desc) = about_version_row(&a);
+        assert!(value.ends_with("9.0.0 is out"), "{value}");
+        assert!(desc.contains("github.com/chengkangzai/couchfin/releases"), "{desc}");
+        let at = a.settings_rows(about).iter().position(|r| r.0 == SettingId::Update).unwrap();
+        a.page = Page::Settings { cat: about, focus: at, pane: 1 };
+        a.key("ok");
+        assert!(a.update_running.is_none(), "nothing to run it with");
+        assert!(a.ui.get_status().contains("Get Couchfin 9.0.0"), "{}", a.ui.get_status());
+        // with the updater installed, OK starts it
+        a.update_installer = true;
+        assert!(about_version_row(&a).1.starts_with("Press OK to update to 9.0.0"));
+        a.key("ok");
+        assert_eq!(a.update_running.as_deref(), Some("Updating to 9.0.0…"));
+    }
+
+    #[test]
+    fn home_announces_each_new_version_once() {
+        let mut a = app(cfg(false));
+        a.page = Page::Home;
+        a.ui.set_page("home".into());
+        a.update_new = Some("9.0.0".into());
+        a.update_notice();
+        assert!(a.ui.get_status().contains("Couchfin 9.0.0 is out"));
+        assert_eq!(a.api.cfg.update_seen, "9.0.0");
+        a.ui.set_status("".into());
+        a.update_notice();
+        assert_eq!(a.ui.get_status(), "", "only once");
+        // not over another page
+        a.update_new = Some("9.1.0".into());
+        a.page = Page::Settings { cat: 0, focus: 0, pane: 0 };
+        a.update_notice();
+        assert_eq!(a.ui.get_status(), "");
     }
 
     #[test]

@@ -42,7 +42,14 @@ jobs:
         with:
           tool: cargo-deb
       - if: runner.os == 'Linux'
-        run: cargo deb --no-build
+        run: |
+          cargo deb --no-build
+          # the updater, its unit and its polkit rule are in (prerm shown: an upgrade must not stop it)
+          deb=$(ls target/debian/*.deb)
+          dpkg-deb -c "$deb" | grep -q usr/bin/couchfin-update
+          dpkg-deb -c "$deb" | grep -q 50-couchfin-update.rules
+          dpkg-deb -c "$deb" | grep -q couchfin-update.service
+          dpkg-deb -e "$deb" ctl && cat ctl/prerm ctl/postinst
 
   # Release-style binaries for every push, kept as run artifacts: test a commit on a real box
   # (`gh run download <run> -n couchfin-linux-aarch64`) without making a release. Built on
@@ -68,7 +75,7 @@ jobs:
           . "$HOME/.cargo/env"
           cargo build --release --locked
           mkdir out
-          cp target/release/couchfin target/release/couchfin-remote out/
+          cp target/release/couchfin target/release/couchfin-remote target/release/couchfin-update out/
           echo "$GITHUB_SHA" > out/COMMIT
       - uses: actions/upload-artifact@v7
         with:

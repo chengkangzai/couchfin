@@ -28,7 +28,7 @@ jobs:
           cargo build --release --locked
           name=couchfin-${GITHUB_REF_NAME}-linux-${{ matrix.arch }}
           mkdir "$name"
-          cp target/release/couchfin target/release/couchfin-remote README.md LICENSE-MIT LICENSE-APACHE "$name/"
+          cp target/release/couchfin target/release/couchfin-remote target/release/couchfin-update README.md LICENSE-MIT LICENSE-APACHE "$name/"
           cp -r contrib "$name/"
           tar czf "$name.tar.gz" "$name"
       # the .deb: couchfin, couchfin-remote (enabled), the app menu entry and icon; built on
@@ -37,11 +37,14 @@ jobs:
           . "$HOME/.cargo/env"
           cargo install cargo-deb --locked
           cargo deb --no-build -o .
+      # checksums: Settings → About → Update installs a file only if it matches its .sha256
+      - run: for f in couchfin-*.tar.gz couchfin_*.deb; do sha256sum "$f" > "$f.sha256"; done
       - uses: softprops/action-gh-release@v2
         with:
           files: |
             couchfin-*.tar.gz
             couchfin_*.deb
+            *.sha256
           generate_release_notes: true
           # 0.x versions and tags like v1.0.0-beta.1 are beta: mark them as pre-releases
           prerelease: ${{ startsWith(github.ref_name, 'v0.') || contains(github.ref_name, '-') }}

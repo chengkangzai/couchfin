@@ -80,10 +80,14 @@ sudo usermod -aG input $USER   # lets Settings → Remote talk to the remote hel
 That brings in mpv, puts Couchfin in your app menu, and starts the remote helper. Runs on
 Debian 12, Ubuntu 24.04, Raspberry Pi OS (bookworm) and newer.
 
+Couchfin looks for new versions once a day. When one is out, Home says so once, and
+**Settings → About → Version** installs it with OK and restarts Couchfin.
+
 ### Other Linux
 
-Each release also has a `.tar.gz` with the two programs (`couchfin`, `couchfin-remote`) for
-`x86_64` and `aarch64`. You need mpv installed.
+Each release also has a `.tar.gz` with the programs (`couchfin`, `couchfin-remote`,
+`couchfin-update`) for `x86_64` and `aarch64`. You need mpv installed. Put them in
+`/usr/local/bin` and install the updater (below) to update from Settings like the `.deb` does.
 
 ### From source
 
@@ -145,6 +149,23 @@ sudo install -m 755 couchfin-remote /usr/local/bin/
 sudo cp contrib/couchfin-remote.service /etc/systemd/system/
 sudo systemctl enable --now couchfin-remote
 ```
+
+</details>
+
+<details>
+<summary>Updating from Settings with a hand install (/usr/local/bin)</summary>
+
+```sh
+sudo install -m 755 couchfin-update /usr/local/bin/
+sudo cp contrib/couchfin-update.service /etc/systemd/system/
+sudo cp contrib/couchfin-update.rules /etc/polkit-1/rules.d/50-couchfin-update.rules
+sudo systemctl daemon-reload
+```
+
+The rule lets the person at the screen start this one service, which takes no input: it
+installs the newest release from GitHub after checking its SHA-256, keeps the old programs as
+`<name>.prev`, and Couchfin restarts into the new one. Without it, Settings → About still says
+when a new version is out.
 
 </details>
 

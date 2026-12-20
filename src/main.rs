@@ -364,6 +364,9 @@ const SEARCH_KEYS: &[&str] = &[
 ];
 
 static RT: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
+/// This program's path, taken at start: once an update replaces the file, /proc/self/exe
+/// names the old one ("… (deleted)", or ".nfsXXXX" on an NFS root).
+static EXE: OnceLock<std::path::PathBuf> = OnceLock::new();
 static IMG_SEM: OnceLock<Arc<Semaphore>> = OnceLock::new();
 /// Mirror of `App::search_seq` readable from tokio tasks (for search debouncing).
 static SEARCH_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -4366,12 +4369,7 @@ impl App {
         #[cfg(unix)]
         {
             use std::os::unix::process::CommandExt;
-            let exe = std::env::current_exe().map(|p| {
-                // Linux names a replaced executable "/path (deleted)"
-                let s = p.to_string_lossy();
-                std::path::PathBuf::from(s.strip_suffix(" (deleted)").unwrap_or(&s).to_string())
-            });
-            match exe {
+            match EXE.get().cloned().ok_or("where Couchfin is unknown") {
                 Ok(exe) => {
                     eprintln!("[update] restarting {}", exe.display());
                     let err = std::process::Command::new(&exe).args(std::env::args_os().skip(1)).exec();
@@ -5119,6 +5117,9 @@ fn arg_value(args: &[String], name: &str) -> Option<String> {
 }
 
 fn main() -> anyhow::Result<()> {
+    if let Ok(exe) = std::env::current_exe() {
+        let _ = EXE.set(exe);
+    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "-h" || a == "--help") {
         print!("{HELP}");

@@ -419,14 +419,14 @@ pub fn sub_score(prefs: &[String], title: &str, lang: &str, path: &str) -> i32 {
 
 /// File-name tags worth showing in a subtitle label (the rest is usually the video's own name).
 const QUALIFIERS: &[(&str, &str)] = &[
-    ("study", "Study"),
-    ("forced", "Forced"),
+    ("study", n_!("Study")),
+    ("forced", n_!("Forced")),
     ("sdh", "SDH"),
     ("cc", "CC"),
-    ("signs", "Signs"),
-    ("full", "Full"),
-    ("bilingual", "Bilingual"),
-    ("commentary", "Commentary"),
+    ("signs", n_!("Signs")),
+    ("full", n_!("Full")),
+    ("bilingual", n_!("Bilingual")),
+    ("commentary", n_!("Commentary")),
 ];
 
 /// Human label for an external subtitle file (sidecars often have no title).
@@ -455,7 +455,7 @@ fn sub_label(s: &SubTrack, n: usize) -> String {
                 lang_shown = true;
             }
         } else if let Some(q) = QUALIFIERS.iter().find(|(k, _)| *k == tag) {
-            words.push(q.1.to_string());
+            words.push(tr(q.1).to_string());
         }
     }
     if !lang_shown {
@@ -465,7 +465,7 @@ fn sub_label(s: &SubTrack, n: usize) -> String {
             words.push(s.lang.clone());
         }
     }
-    if words.is_empty() { format!("Subtitles {}", n + 1) } else { words.join(" · ") }
+    if words.is_empty() { trf("Subtitles {number}", &[("number", &(n + 1).to_string())]) } else { words.join(" · ") }
 }
 
 /// Labels for external subtitles; a number is added only when two would read the same.

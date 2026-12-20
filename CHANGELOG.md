@@ -47,6 +47,10 @@ All notable changes are listed here. The format follows
 - **Japanese uses kanji where Japanese menus do**: 音声 (Sound), 機器 (device), 入/切 (On/Off),
   初期化 (Reset), 夜間モード, 声の強調 and more, so the categories and their pages agree. The
   player's track button is now "Audio track" (音声切替), apart from Sound.
+- **Subtitle preferences written by hand** in `config.json` (a file tag such as `study` in
+  `ep.study.ja.ass`, or a word in the track title such as `中英`) show in Settings as
+  *Tagged “study”*, so they are not taken for a language. Subtitle labels' tags (Study, Forced,
+  Signs, Bilingual…) are translated too.
 - **Tests check that every sentence is translated** in every language, and that no English
   reaches the screen without going through the translations.
 

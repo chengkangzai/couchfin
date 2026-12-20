@@ -131,6 +131,10 @@ msgid "Hindi"
 msgstr "印地语"
 
 #: src/main.rs
+msgid "Tagged “{tag}”"
+msgstr "标签“{tag}”"
+
+#: src/main.rs
 msgid "Automatic"
 msgstr "自动"
 
@@ -1349,6 +1353,34 @@ msgstr "声音提前 {ms} ms"
 #: src/player.rs assets/couchfin.lua
 msgid "Sound {ms} ms later"
 msgstr "声音延后 {ms} ms"
+
+#: src/player.rs
+msgid "Study"
+msgstr "学习用"
+
+#: src/player.rs
+msgid "Forced"
+msgstr "强制"
+
+#: src/player.rs
+msgid "Signs"
+msgstr "标识"
+
+#: src/player.rs
+msgid "Full"
+msgstr "完整"
+
+#: src/player.rs
+msgid "Bilingual"
+msgstr "双语"
+
+#: src/player.rs
+msgid "Commentary"
+msgstr "评论"
+
+#: src/player.rs
+msgid "Subtitles {number}"
+msgstr "字幕 {number}"
 
 #: src/player.rs
 msgid "This Jellyfin user may not download subtitles. An admin can allow it: Dashboard › Users › Allow subtitle management."

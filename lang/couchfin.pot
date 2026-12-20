@@ -131,6 +131,10 @@ msgid "Hindi"
 msgstr ""
 
 #: src/main.rs
+msgid "Tagged “{tag}”"
+msgstr ""
+
+#: src/main.rs
 msgid "Automatic"
 msgstr ""
 
@@ -1348,6 +1352,34 @@ msgstr ""
 
 #: src/player.rs assets/couchfin.lua
 msgid "Sound {ms} ms later"
+msgstr ""
+
+#: src/player.rs
+msgid "Study"
+msgstr ""
+
+#: src/player.rs
+msgid "Forced"
+msgstr ""
+
+#: src/player.rs
+msgid "Signs"
+msgstr ""
+
+#: src/player.rs
+msgid "Full"
+msgstr ""
+
+#: src/player.rs
+msgid "Bilingual"
+msgstr ""
+
+#: src/player.rs
+msgid "Commentary"
+msgstr ""
+
+#: src/player.rs
+msgid "Subtitles {number}"
 msgstr ""
 
 #: src/player.rs

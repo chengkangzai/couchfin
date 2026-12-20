@@ -54,6 +54,14 @@ const ALLOWED: &[(&str, &str, &str)] = &[
     ("src/bluetooth.rs", "No such file or directory", "BlueZ error text that is matched, not shown"),
     ("src/bluetooth.rs", "Connection refused", "BlueZ error text that is matched, not shown"),
     ("src/main.rs", "Looking for a new version…", "matched against couchfin-update's message"),
+    ("src/main.rs", "Downloading {v}…", "matched against couchfin-update's message"),
+    ("src/main.rs", "Installing {v}…", "matched against couchfin-update's message"),
+    ("src/output.rs", "Bluetooth {mac}", "a brand name and an address"),
+    (
+        "assets/couchfin.lua",
+        r"{\\an5\\pos(%d,%d)\\fs%d\\bord0\\shad0\\1c&H%s&\\b1}Aa",
+        "the Aa icon, drawn with ASS tags",
+    ),
     ("src/remote.rs", "Start over", "counted only; the labels are @tr in app.slint"),
 ];
 
@@ -78,12 +86,14 @@ fn files(dir: &Path, ext: &str, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// Looks like a sentence a person would read: starts with a capital, has two words or more.
+/// Looks like text a person would read: starts with a capitalised word, and has a second word
+/// or a placeholder ("Subtitles {}").
 fn sentence(s: &str) -> bool {
+    let placeholder = s.contains('{');
     let s = Regex::new(r"\{[^}]*\}").unwrap().replace_all(s, "");
     let mut c = s.trim_start().chars();
     matches!((c.next(), c.next()), (Some(a), Some(b)) if a.is_ascii_uppercase() && b.is_ascii_lowercase())
-        && Regex::new(r"[A-Za-z]+\s+[A-Za-z]+").unwrap().is_match(&s)
+        && (placeholder || Regex::new(r"[A-Za-z]+\s+[A-Za-z]+").unwrap().is_match(&s))
 }
 
 #[test]

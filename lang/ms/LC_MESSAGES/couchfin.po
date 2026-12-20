@@ -131,6 +131,10 @@ msgid "Hindi"
 msgstr "Bahasa Hindi"
 
 #: src/main.rs
+msgid "Tagged “{tag}”"
+msgstr "Bertag “{tag}”"
+
+#: src/main.rs
 msgid "Automatic"
 msgstr "Automatik"
 
@@ -1349,6 +1353,34 @@ msgstr "Bunyi {ms} ms lebih awal"
 #: src/player.rs assets/couchfin.lua
 msgid "Sound {ms} ms later"
 msgstr "Bunyi {ms} ms lebih lewat"
+
+#: src/player.rs
+msgid "Study"
+msgstr "Belajar"
+
+#: src/player.rs
+msgid "Forced"
+msgstr "Paksa"
+
+#: src/player.rs
+msgid "Signs"
+msgstr "Papan tanda"
+
+#: src/player.rs
+msgid "Full"
+msgstr "Penuh"
+
+#: src/player.rs
+msgid "Bilingual"
+msgstr "Dwibahasa"
+
+#: src/player.rs
+msgid "Commentary"
+msgstr "Ulasan"
+
+#: src/player.rs
+msgid "Subtitles {number}"
+msgstr "Sari kata {number}"
 
 #: src/player.rs
 msgid "This Jellyfin user may not download subtitles. An admin can allow it: Dashboard › Users › Allow subtitle management."

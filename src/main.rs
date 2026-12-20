@@ -116,9 +116,14 @@ const LANGS: [(&str, &str); 18] = [
     ("hi", n_!("Hindi")),
 ];
 
-/// A preference token's name: one of LANGS, else the token as written in config.json.
+/// A preference token's name: one of LANGS, else a tag written by hand in config.json (matched
+/// against a subtitle's title or file name, like `study` in `ep.study.ja.ass`), named as one so
+/// it isn't taken for a language.
 fn lang_label(token: &str) -> String {
-    LANGS.iter().find(|l| l.0.eq_ignore_ascii_case(token)).map_or_else(|| token.to_string(), |l| tr(l.1).to_string())
+    LANGS
+        .iter()
+        .find(|l| l.0.eq_ignore_ascii_case(token))
+        .map_or_else(|| trf("Tagged “{tag}”", &[("tag", token)]), |l| tr(l.1).to_string())
 }
 const CONVERSIONS: [(&str, &str); 3] = [("auto", n_!("Automatic")), ("always", n_!("Always")), ("never", n_!("Never"))];
 const SIZES: [(&str, f32); 3] = [(n_!("Standard"), 1.0), (n_!("Large"), 1.2), (n_!("Extra large"), 1.4)];
@@ -2438,8 +2443,8 @@ impl App {
                     Some(t) => match LANGS.iter().position(|l| l.0.eq_ignore_ascii_case(t)) {
                         Some(i) => i + 1,
                         None => {
-                            // written by hand in config.json: offered as it is
-                            opts.push(t.clone());
+                            // written by hand in config.json: offered as it is, named as a tag
+                            opts.push(lang_label(t));
                             opts.len() - 1
                         }
                     },
@@ -6253,7 +6258,7 @@ mod tests {
         // a hand-written entry is shown and kept
         a.api.cfg.subtitle_prefs = vec!["study".into()];
         let (opts, cur) = a.setting_options(SettingId::SubLang(0)).unwrap();
-        assert_eq!(opts[cur], "study");
+        assert_eq!(opts[cur], "Tagged “study”", "a tag, not a language");
         a.set_option(SettingId::SubLang(0), cur);
         assert_eq!(a.api.cfg.subtitle_prefs, ["study"]);
     }

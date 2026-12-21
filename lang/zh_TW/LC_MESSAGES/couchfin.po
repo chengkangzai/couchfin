@@ -1350,9 +1350,17 @@ msgstr "播放 / 暫停"
 msgid "Back 10 s"
 msgstr "倒轉 10 秒"
 
+#: src/player.rs
+msgid "Back 30 s"
+msgstr "倒轉 30 秒"
+
 #: src/player.rs assets/couchfin.lua
 msgid "Forward 30 s"
 msgstr "快轉 30 秒"
+
+#: src/player.rs
+msgid "Forward 10 s"
+msgstr "快轉 10 秒"
 
 #: src/player.rs src/remote.rs
 msgid "Volume up"

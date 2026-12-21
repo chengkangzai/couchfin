@@ -10,6 +10,8 @@ All notable changes are listed here. The format follows
 
 - **Subtitle size in Settings → Language**, so it can be set before a video starts, not only
   from the control bar while watching. Display's Size is now called **Menu size**
+- **Back 30 s and Forward 10 s** as choices for a remote button during a video (Settings →
+  Remote)
 - **Sign out asks first** (Stay signed in is highlighted), like Forget learned buttons: one
   stray OK no longer signs the TV out
 - **The interface in 简体中文, 繁體中文, Bahasa Melayu and 日本語** (Settings → Language →
@@ -78,6 +80,8 @@ All notable changes are listed here. The format follows
 
 ### Fixed
 
+- **Long choice lists show ▲ ▼** when some choices are out of view, so the subtitle languages
+  above a choice near the end are no longer missed
 - **Settings rows no longer slide over the page title and clock** when a long page scrolls
 - **Long values are no longer cut short** (Sound output's "Speakers (3.5 mm jack)"): a value
   may use the room its label leaves

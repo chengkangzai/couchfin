@@ -1350,8 +1350,16 @@ msgstr ""
 msgid "Back 10 s"
 msgstr ""
 
+#: src/player.rs
+msgid "Back 30 s"
+msgstr ""
+
 #: src/player.rs assets/couchfin.lua
 msgid "Forward 30 s"
+msgstr ""
+
+#: src/player.rs
+msgid "Forward 10 s"
 msgstr ""
 
 #: src/player.rs src/remote.rs

@@ -6090,6 +6090,16 @@ mod tests {
     }
 
     #[test]
+    fn a_remote_button_can_jump_back_30_or_forward_10() {
+        let mut a = app(cfg(false));
+        let (opts, _) = a.setting_options(SettingId::Key(2)).unwrap();
+        let i = opts.iter().position(|o| o == "Back 30 s").expect("Back 30 s offered");
+        a.set_option(SettingId::Key(2), i);
+        assert_eq!(a.api.cfg.player_keys.left, "seek-back-30");
+        assert!(opts.iter().any(|o| o == "Forward 10 s"));
+    }
+
+    #[test]
     fn sign_out_asks_first_and_stay_is_highlighted() {
         let mut a = app(cfg(false));
         a.api.cfg.token = "t".into();

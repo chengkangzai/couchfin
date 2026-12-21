@@ -815,12 +815,27 @@ pub async fn play(
                 }
             })
         });
+        // mpv keeps playing to the output it opened: when the sound output changes (chosen in
+        // Settings, or a Bluetooth speaker connecting), it reopens it, so sound follows at once
+        let audio_dir = crate::output::dir();
+        let mut out_now = crate::output::current(&audio_dir);
+        let mut out_tick = tokio::time::interval(Duration::from_secs(2));
+        out_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
             let line = tokio::select! {
                 l = lines.next_line() => match l {
                     Ok(Some(l)) => l,
                     _ => break,
                 },
+                _ = out_tick.tick() => {
+                    let now = crate::output::current(&audio_dir);
+                    if now != out_now {
+                        eprintln!("[player] sound output now {now:?}: reopening it");
+                        out_now = now;
+                        ipc.cmd(json!(["ao-reload"])).await;
+                    }
+                    continue;
+                }
                 Some(msg) = thumb_done.recv() => {
                     ipc.cmd(msg).await;
                     continue;

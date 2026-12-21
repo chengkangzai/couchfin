@@ -399,8 +399,8 @@ msgid "About"
 msgstr "關於"
 
 #: src/main.rs
-msgid "Where the sound comes out: this box's speakers, the TV over HDMI, or a Bluetooth speaker. Automatic switches to a Bluetooth speaker when it connects and back when it goes. Takes effect from the next video, in every app."
-msgstr "聲音從哪裡播出：這台機上盒的喇叭、透過 HDMI 的電視，或藍牙喇叭。選「自動」時，藍牙喇叭連線就切換過去，斷線後再切回來。從下一部影片開始生效，所有應用程式皆適用。"
+msgid "Where the sound comes out: this box's speakers, the TV over HDMI, or a Bluetooth speaker. Automatic switches to a Bluetooth speaker when it connects and back when it goes. Changes within a couple of seconds, a video that's playing included."
+msgstr "聲音從哪裡播出：這台機上盒的喇叭、透過 HDMI 的電視，或藍牙喇叭。選「自動」時，藍牙喇叭連線就切換過去，斷線後再切回來。幾秒內生效，正在播放的影片也會切換。"
 
 #: src/main.rs
 msgid "{chosen} can't play right now, so sound goes to {current} until it can."
@@ -855,8 +855,8 @@ msgid "Forget {count} learned buttons"
 msgstr "忘記 {count} 個已學習的按鍵"
 
 #: src/main.rs
-msgid "Sound output: {output}. From the next video on."
-msgstr "聲音輸出：{output}。從下一部影片開始生效。"
+msgid "Sound output: {output}."
+msgstr "聲音輸出：{output}。"
 
 #: src/main.rs
 msgid "Couldn't change the sound output: {error}"

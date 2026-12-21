@@ -399,7 +399,7 @@ msgid "About"
 msgstr ""
 
 #: src/main.rs
-msgid "Where the sound comes out: this box's speakers, the TV over HDMI, or a Bluetooth speaker. Automatic switches to a Bluetooth speaker when it connects and back when it goes. Takes effect from the next video, in every app."
+msgid "Where the sound comes out: this box's speakers, the TV over HDMI, or a Bluetooth speaker. Automatic switches to a Bluetooth speaker when it connects and back when it goes. Changes within a couple of seconds, a video that's playing included."
 msgstr ""
 
 #: src/main.rs
@@ -855,7 +855,7 @@ msgid "Forget {count} learned buttons"
 msgstr ""
 
 #: src/main.rs
-msgid "Sound output: {output}. From the next video on."
+msgid "Sound output: {output}."
 msgstr ""
 
 #: src/main.rs

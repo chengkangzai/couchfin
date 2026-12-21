@@ -19,8 +19,9 @@ jack), the TV over HDMI, or a connected Bluetooth speaker. **Automatic** (the de
 Bluetooth speaker while one is connected and the built-in output otherwise. A connected
 speaker that isn't playing also offers **Play the sound here** in Settings → Bluetooth.
 
-The choice applies to every app on the box (Couchfin, YouTube, Kodi) from the next video
-on. If the chosen speaker is off, sound goes to the built-in output until it's back.
+In Couchfin the change is heard within a couple of seconds: the interface sounds, and a
+video that's playing. Other apps on the box (YouTube, Kodi) pick it up from their next video.
+If the chosen speaker is off, sound goes to the built-in output until it's back.
 
 This row only appears on boxes with the `tv-audio-follow` helper below; with PipeWire, use
 the desktop's own sound settings.
@@ -62,7 +63,8 @@ sudo systemctl enable --now tv-audio-follow
 `tv-audio-follow` checks every two seconds what can play (the jack, an HDMI screen that
 takes sound, connected Bluetooth speakers) and which one Settings asked for, and writes
 `/etc/asound.conf` from `/etc/tv-audio/asound.conf.in` (edit the template, not the result).
-Apps pick the change up when they next open the sound device, which is the next video.
+Apps pick the change up when they next open the sound device. Couchfin watches `current` and
+reopens its own: the interface sounds' device, and mpv's (`ao-reload`) while a video plays.
 
 It shares three small files with Couchfin in `/var/lib/tv-audio` (group `audio`, so the
 TV user must be in that group):
@@ -87,6 +89,6 @@ built-in output's ALSA card (default `Headphones`, the Raspberry Pi's 3.5 mm jac
 - Bluetooth sound arrives a fraction of a second late (often 0.1–0.2 s). mpv keeps the
   picture in step on most speakers; if lips and voices drift, the speaker reports its delay
   wrongly.
-- A speaker that's switched off while a video plays leaves that video silent; the next video
-  plays on the built-in output.
+- A speaker that's switched off while a video plays: in Couchfin the video moves to the
+  built-in output a couple of seconds later; in other apps it stays silent until the next video.
 - `bluetoothctl` does everything this page does, from a terminal.

@@ -34,6 +34,9 @@ impl Sfx {
 enum Msg {
     /// Open the device now, so the first key press does not wait for it.
     Warm,
+    /// The sound output changed (a Bluetooth speaker, say): an open device keeps playing to the
+    /// old one, so close it and open the default again.
+    Reopen,
     Play(Vec<f32>, Instant),
 }
 
@@ -81,6 +84,13 @@ impl Sounds {
         ];
     }
 
+    /// Sound now goes somewhere else: the next sounds play there, not on the old output.
+    pub fn reopen(&mut self) {
+        if self.tx.is_some() || self.on() {
+            self.send(Msg::Reopen);
+        }
+    }
+
     pub fn play(&mut self, sfx: Sfx) {
         if self.on() {
             self.send(Msg::Play(self.buffers[sfx as usize].clone(), Instant::now()));
@@ -101,21 +111,41 @@ impl Sounds {
 }
 
 fn worker(rx: mpsc::Receiver<Msg>) {
-    let sink: MixerDeviceSink = match DeviceSinkBuilder::open_default_sink() {
+    let open = || match DeviceSinkBuilder::open_default_sink() {
         Ok(mut sink) => {
             sink.log_on_drop(false);
-            sink
+            Some(sink)
         }
         Err(e) => {
-            eprintln!("[sound] no audio device, interface sounds off: {e}");
-            return; // the channel closes; later sounds are dropped
+            eprintln!("[sound] no audio device, interface sounds off for now: {e}");
+            None
         }
     };
+    let mut sink: Option<MixerDeviceSink> = None;
+    let mut tried = false;
     for msg in rx {
-        if let Msg::Play(data, at) = msg
-            && at.elapsed() < STALE
-        {
-            sink.mixer().add(SamplesBuffer::new(NonZero::new(1).unwrap(), NonZero::new(RATE).unwrap(), data));
+        match msg {
+            Msg::Reopen => {
+                drop(sink.take()); // let go of the old output before opening the new one
+                sink = open();
+                tried = true;
+            }
+            Msg::Warm if !tried => {
+                sink = open();
+                tried = true;
+            }
+            Msg::Warm => {}
+            Msg::Play(data, at) => {
+                if !tried {
+                    sink = open();
+                    tried = true;
+                }
+                if let Some(sink) = &sink
+                    && at.elapsed() < STALE
+                {
+                    sink.mixer().add(SamplesBuffer::new(NonZero::new(1).unwrap(), NonZero::new(RATE).unwrap(), data));
+                }
+            }
         }
     }
 }

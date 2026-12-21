@@ -399,8 +399,8 @@ msgid "About"
 msgstr "情報"
 
 #: src/main.rs
-msgid "Where the sound comes out: this box's speakers, the TV over HDMI, or a Bluetooth speaker. Automatic switches to a Bluetooth speaker when it connects and back when it goes. Takes effect from the next video, in every app."
-msgstr "音の出力先: この本体のスピーカー、HDMI 経由のテレビ、または Bluetooth スピーカー。「自動」では Bluetooth スピーカーが接続されるとそちらに切り替わり、切断されると元に戻ります。次の動画から、すべてのアプリで反映されます。"
+msgid "Where the sound comes out: this box's speakers, the TV over HDMI, or a Bluetooth speaker. Automatic switches to a Bluetooth speaker when it connects and back when it goes. Changes within a couple of seconds, a video that's playing included."
+msgstr "音の出力先: この本体のスピーカー、HDMI 経由のテレビ、または Bluetooth スピーカー。「自動」では Bluetooth スピーカーが接続されるとそちらに切り替わり、切断されると元に戻ります。数秒で切り替わり、再生中の動画にも反映されます。"
 
 #: src/main.rs
 msgid "{chosen} can't play right now, so sound goes to {current} until it can."
@@ -855,8 +855,8 @@ msgid "Forget {count} learned buttons"
 msgstr "学習したボタン{count}個を消去"
 
 #: src/main.rs
-msgid "Sound output: {output}. From the next video on."
-msgstr "音声出力: {output}。次の動画から反映されます。"
+msgid "Sound output: {output}."
+msgstr "音声出力: {output}。"
 
 #: src/main.rs
 msgid "Couldn't change the sound output: {error}"

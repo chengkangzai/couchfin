@@ -80,6 +80,10 @@ All notable changes are listed here. The format follows
 
 ### Fixed
 
+- **A new sound output is used at once**: choosing a Bluetooth speaker (or one connecting
+  under Automatic) moved only the next video's sound; the interface sounds stayed on the old
+  output until Couchfin restarted. Now the interface sounds and a playing video follow within
+  a couple of seconds
 - **Long choice lists show ▲ ▼** when some choices are out of view, so the subtitle languages
   above a choice near the end are no longer missed
 - **Settings rows no longer slide over the page title and clock** when a long page scrolls

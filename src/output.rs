@@ -120,6 +120,11 @@ pub fn read(d: &Path) -> Option<Outputs> {
     (!o.list.is_empty()).then_some(o)
 }
 
+/// The id sound goes to now, as the helper last wrote it ("" without the helper).
+pub fn current(d: &Path) -> String {
+    std::fs::read_to_string(d.join("current")).map(|s| s.trim().to_string()).unwrap_or_default()
+}
+
 /// Asks the helper for another output. Written whole and renamed into place, so the helper
 /// never reads half a line.
 pub fn choose(d: &Path, id: &str) -> std::io::Result<()> {

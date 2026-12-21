@@ -399,8 +399,8 @@ msgid "About"
 msgstr "Perihal"
 
 #: src/main.rs
-msgid "Where the sound comes out: this box's speakers, the TV over HDMI, or a Bluetooth speaker. Automatic switches to a Bluetooth speaker when it connects and back when it goes. Takes effect from the next video, in every app."
-msgstr "Tempat bunyi keluar: speaker TV box ini, TV melalui HDMI atau speaker Bluetooth. Automatik bertukar ke speaker Bluetooth apabila ia bersambung dan bertukar semula apabila ia terputus. Berkuat kuasa mulai video seterusnya, dalam setiap aplikasi."
+msgid "Where the sound comes out: this box's speakers, the TV over HDMI, or a Bluetooth speaker. Automatic switches to a Bluetooth speaker when it connects and back when it goes. Changes within a couple of seconds, a video that's playing included."
+msgstr "Tempat bunyi keluar: speaker TV box ini, TV melalui HDMI atau speaker Bluetooth. Automatik bertukar ke speaker Bluetooth apabila ia bersambung dan bertukar semula apabila ia terputus. Bertukar dalam beberapa saat, termasuk video yang sedang dimainkan."
 
 #: src/main.rs
 msgid "{chosen} can't play right now, so sound goes to {current} until it can."
@@ -855,8 +855,8 @@ msgid "Forget {count} learned buttons"
 msgstr "Lupakan {count} butang yang dipelajari"
 
 #: src/main.rs
-msgid "Sound output: {output}. From the next video on."
-msgstr "Output bunyi: {output}. Mulai video seterusnya."
+msgid "Sound output: {output}."
+msgstr "Output bunyi: {output}."
 
 #: src/main.rs
 msgid "Couldn't change the sound output: {error}"

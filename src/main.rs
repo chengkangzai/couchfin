@@ -535,6 +535,7 @@ fn new_app(ui: &AppWindow, cfg: api::Config, fullscreen: bool) -> App {
         bt_search_until: None,
         bt_busy: None,
         audio_dir: if cfg!(test) { "/nonexistent/couchfin-audio".into() } else { output::dir() },
+        out_current: String::new(),
         outputs: None,
         update_new: None,
         update_checked: false,
@@ -883,6 +884,8 @@ struct App {
     bt_busy: Option<String>,
     /// where the tv-audio-follow helper keeps the sound outputs (see output.rs)
     audio_dir: std::path::PathBuf,
+    /// The output the helper last said sound goes to, to notice when it changes
+    out_current: String,
     /// what it offers, read each time Sound or Bluetooth settings are drawn; None = no helper
     outputs: Option<output::Outputs>,
     /// A newer Couchfin release, from the daily check
@@ -1931,7 +1934,7 @@ impl App {
         if cat == CAT_SOUND
             && let Some(o) = &self.outputs
         {
-            let mut d = tr("Where the sound comes out: this box's speakers, the TV over HDMI, or a Bluetooth speaker. Automatic switches to a Bluetooth speaker when it connects and back when it goes. Takes effect from the next video, in every app.").to_string();
+            let mut d = tr("Where the sound comes out: this box's speakers, the TV over HDMI, or a Bluetooth speaker. Automatic switches to a Bluetooth speaker when it connects and back when it goes. Changes within a couple of seconds, a video that's playing included.").to_string();
             if o.choice != output::AUTO && o.choice != o.current {
                 let chosen = o.options().iter().find(|x| x.0 == o.choice).map(|x| x.1.clone());
                 let s = trf(
@@ -2612,6 +2615,23 @@ impl App {
     }
 
     /// Asks the tv-audio-follow helper to send sound to `id` (or "auto").
+    /// Every 2 s: when the sound output changes (chosen in Settings, or a Bluetooth speaker
+    /// connecting or going), the interface sounds move there now, not at the next start.
+    fn watch_output(&mut self) {
+        let now = output::current(&self.audio_dir);
+        if now == self.out_current {
+            return;
+        }
+        let first = self.out_current.is_empty();
+        self.out_current = now;
+        if !first {
+            self.sounds.reopen();
+            if matches!(self.page, Page::Settings { cat: CAT_SOUND | CAT_BT, .. }) {
+                self.render_settings();
+            }
+        }
+    }
+
     fn use_output(&mut self, id: &str, label: &str) {
         match output::choose(&self.audio_dir, id) {
             Ok(()) => {
@@ -2619,7 +2639,7 @@ impl App {
                     o.choice = id.to_string();
                 }
                 let label = label.split(':').next().unwrap_or(label);
-                self.status(trf("Sound output: {output}. From the next video on.", &[("output", label)]));
+                self.status(trf("Sound output: {output}.", &[("output", label)]));
             }
             Err(e) => self.status(trf("Couldn't change the sound output: {error}", &[("error", &e.to_string())])),
         }
@@ -5843,6 +5863,9 @@ fn main() -> anyhow::Result<()> {
     };
     tick();
     clock.start(slint::TimerMode::Repeated, Duration::from_secs(15), tick);
+    // the sound output: interface sounds follow it when it changes
+    let output_watch = slint::Timer::default();
+    output_watch.start(slint::TimerMode::Repeated, Duration::from_secs(2), || with_app(|a| a.watch_output()));
 
     start(weak);
     // new versions: shortly after starting, then once a day
@@ -6644,6 +6667,20 @@ mod tests {
         a.key("down");
         a.key("ok");
         assert!(a.bt_busy.is_some(), "Forget started");
+    }
+
+    #[test]
+    fn a_new_sound_output_is_noticed_without_a_restart() {
+        let mut a = app(cfg(false));
+        let d = with_outputs(&mut a, "jack\tSpeakers\nbt:CC\tX50\n", "jack", "auto");
+        a.watch_output();
+        assert_eq!(a.out_current, "jack");
+        std::fs::write(d.join("current"), "bt:CC\n").unwrap();
+        a.watch_output();
+        assert_eq!(a.out_current, "bt:CC", "followed at once, so interface sounds reopen there");
+        a.use_output("jack", "Speakers");
+        assert!(!a.ui.get_status().contains("next video"), "{}", a.ui.get_status());
+        let _ = std::fs::remove_dir_all(d);
     }
 
     fn with_outputs(a: &mut App, outputs: &str, current: &str, choice: &str) -> std::path::PathBuf {

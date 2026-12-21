@@ -34,7 +34,9 @@ fn main() {
 
 #[cfg(target_os = "linux")]
 mod linux {
-    use evdev::{AttributeSet, Device, EventSummary, EventType, InputEvent, KeyCode, uinput::VirtualDevice};
+    use evdev::{
+        AbsoluteAxisCode, AttributeSet, Device, EventSummary, EventType, InputEvent, KeyCode, uinput::VirtualDevice,
+    };
     use serde::{Deserialize, Serialize};
     use serde_json::{Value, json};
     use std::collections::{BTreeSet, HashMap, HashSet};
@@ -160,6 +162,159 @@ mod linux {
         Ok(())
     }
 
+    /// A game controller: it has the bottom face button every pad has (A / Cross; also BTN_GAMEPAD).
+    fn is_gamepad(d: &Device) -> bool {
+        d.name() != Some(VIRTUAL_NAME) && d.supported_keys().is_some_and(|k| k.contains(KeyCode::BTN_SOUTH))
+    }
+
+    /// A pad's buttons, as the keys Couchfin and its player understand. The same on every
+    /// pad, so nothing needs learning: positions, not letters (Xbox A, PlayStation ✕ and the
+    /// bottom button of any pad are BTN_SOUTH).
+    pub const PAD_KEYS: &[(KeyCode, KeyCode)] = &[
+        (KeyCode::BTN_SOUTH, KeyCode::KEY_ENTER),
+        (KeyCode::BTN_EAST, KeyCode::KEY_ESC),
+        (KeyCode::BTN_NORTH, KeyCode::KEY_COMPOSE),
+        (KeyCode::BTN_WEST, KeyCode::KEY_PLAYPAUSE),
+        (KeyCode::BTN_START, KeyCode::KEY_PLAYPAUSE),
+        (KeyCode::BTN_SELECT, KeyCode::KEY_COMPOSE),
+        (KeyCode::BTN_MODE, KeyCode::KEY_HOME),
+        (KeyCode::BTN_TL, KeyCode::KEY_REWIND),
+        (KeyCode::BTN_TR, KeyCode::KEY_FASTFORWARD),
+        (KeyCode::BTN_DPAD_UP, KeyCode::KEY_UP),
+        (KeyCode::BTN_DPAD_DOWN, KeyCode::KEY_DOWN),
+        (KeyCode::BTN_DPAD_LEFT, KeyCode::KEY_LEFT),
+        (KeyCode::BTN_DPAD_RIGHT, KeyCode::KEY_RIGHT),
+    ];
+
+    /// Where a stick or hat points now, on one axis: -1, 0 or 1. A stick has to go past
+    /// 60% of its travel to count and back under 30% to let go, so it doesn't flicker.
+    pub fn axis_dir(value: i32, min: i32, max: i32, was: i8) -> i8 {
+        if max - min <= 2 {
+            return value.signum() as i8; // a hat (the D-pad on many pads): -1, 0, 1
+        }
+        let mid = (min + max) as f32 / 2.0;
+        let half = (max - min) as f32 / 2.0;
+        let x = (value as f32 - mid) / half;
+        let on = if was != 0 { 0.3 } else { 0.6 };
+        if x <= -on {
+            -1
+        } else if x >= on {
+            1
+        } else {
+            0
+        }
+    }
+
+    /// Reads a game controller. While Couchfin runs it's taken over and its buttons and
+    /// stick become arrow keys, OK, Back…; otherwise (RetroArch, Kodi) it's left alone.
+    async fn watch_pad(
+        dev: Device,
+        path: PathBuf,
+        st: Shared,
+        out: Arc<Mutex<Out>>,
+        mut changed: watch::Receiver<u64>,
+    ) {
+        let name = dev.name().unwrap_or("").to_string();
+        let ranges: HashMap<u16, (i32, i32)> = dev
+            .get_absinfo()
+            .map(|it| it.map(|(a, i)| (a.0, (i.minimum(), i.maximum()))).collect())
+            .unwrap_or_default();
+        eprintln!("couchfin-remote: game controller {name}");
+        st.lock().unwrap().names.insert(name.clone());
+        let Ok(mut stream) = dev.into_event_stream() else {
+            st.lock().unwrap().devices.remove(&path);
+            return;
+        };
+        let keys: HashMap<u16, u16> = PAD_KEYS.iter().map(|(f, t)| (f.code(), t.code())).collect();
+        // (axis, direction) -> arrow key
+        let arrow = |axis: u16, d: i8| -> Option<u16> {
+            let x = [AbsoluteAxisCode::ABS_X.0, AbsoluteAxisCode::ABS_HAT0X.0].contains(&axis);
+            let y = [AbsoluteAxisCode::ABS_Y.0, AbsoluteAxisCode::ABS_HAT0Y.0].contains(&axis);
+            Some(match (x, y, d) {
+                (true, _, -1) => KeyCode::KEY_LEFT.code(),
+                (true, _, 1) => KeyCode::KEY_RIGHT.code(),
+                (_, true, -1) => KeyCode::KEY_UP.code(),
+                (_, true, 1) => KeyCode::KEY_DOWN.code(),
+                _ => return None,
+            })
+        };
+        let mut grabbed = false;
+        let mut dirs: HashMap<u16, i8> = HashMap::new();
+        let mut pressed: HashSet<u16> = HashSet::new();
+        loop {
+            let want = st.lock().unwrap().active();
+            if want != grabbed {
+                let r = if want { stream.device_mut().grab() } else { stream.device_mut().ungrab() };
+                match r {
+                    Ok(()) => {
+                        if !want {
+                            let mut o = out.lock().unwrap();
+                            for c in pressed.drain() {
+                                o.key(c, 0);
+                            }
+                            dirs.clear();
+                        }
+                        eprintln!("couchfin-remote: {} {name}", if want { "mapping" } else { "released" });
+                        grabbed = want;
+                    }
+                    Err(e) => eprintln!("couchfin-remote: {name}: {e}"),
+                }
+            }
+            let ev = tokio::select! {
+                r = stream.next_event() => match r {
+                    Ok(ev) => ev,
+                    Err(_) => break, // unplugged or switched off
+                },
+                r = changed.changed() => {
+                    if r.is_err() { break; }
+                    continue;
+                }
+            };
+            if !grabbed {
+                continue;
+            }
+            let send = |code: u16, value: i32, pressed: &mut HashSet<u16>| {
+                if value == 1 {
+                    pressed.insert(code);
+                } else if value == 0 {
+                    pressed.remove(&code);
+                }
+                out.lock().unwrap().key(code, value);
+            };
+            match ev.destructure() {
+                EventSummary::Key(_, key, value) => {
+                    if let Some(&to) = keys.get(&key.code()) {
+                        send(to, value, &mut pressed);
+                    }
+                }
+                EventSummary::AbsoluteAxis(_, axis, value) => {
+                    let a = axis.0;
+                    let Some(&(min, max)) = ranges.get(&a) else { continue };
+                    let was = dirs.get(&a).copied().unwrap_or(0);
+                    let now = axis_dir(value, min, max, was);
+                    if now == was {
+                        continue;
+                    }
+                    if let Some(k) = arrow(a, was) {
+                        send(k, 0, &mut pressed);
+                    }
+                    if let Some(k) = arrow(a, now) {
+                        send(k, 1, &mut pressed);
+                    }
+                    dirs.insert(a, now);
+                }
+                _ => {}
+            }
+        }
+        if !pressed.is_empty() {
+            let mut o = out.lock().unwrap();
+            for c in pressed {
+                o.key(c, 0);
+            }
+        }
+        st.lock().unwrap().devices.remove(&path);
+    }
+
     /// A device worth watching: it has keys (not only mouse buttons) and isn't us.
     fn is_remote(d: &Device) -> bool {
         if d.name() == Some(VIRTUAL_NAME) {
@@ -173,6 +328,9 @@ mod linux {
             st.lock().unwrap().devices.remove(&path);
             return;
         };
+        if is_gamepad(&dev) {
+            return watch_pad(dev, path, st, out, changed).await;
+        }
         if !is_remote(&dev) {
             return; // stays in `devices` so it isn't opened again every scan
         }
@@ -450,6 +608,27 @@ mod linux {
             let t = s.table_for("Air").unwrap();
             assert_eq!(t[&KeyCode::KEY_SELECT.code()], KeyCode::KEY_ENTER.code());
             assert_eq!(s.table_for("Keyboard"), None, "other devices are never taken over");
+        }
+
+        #[test]
+        fn a_stick_must_go_well_over_to_count_and_back_to_let_go() {
+            assert_eq!(axis_dir(-1, -1, 1, 0), -1, "a hat is -1, 0 or 1");
+            assert_eq!(axis_dir(0, -1, 1, -1), 0);
+            let (min, max) = (-32768, 32767);
+            assert_eq!(axis_dir(15000, min, max, 0), 0, "under 60%: nothing");
+            assert_eq!(axis_dir(25000, min, max, 0), 1);
+            assert_eq!(axis_dir(15000, min, max, 1), 1, "still held above 30%");
+            assert_eq!(axis_dir(5000, min, max, 1), 0);
+            assert_eq!(axis_dir(10, 0, 255, 0), -1, "0..255 sticks too");
+        }
+
+        #[test]
+        fn every_pad_button_becomes_a_key_couchfin_knows() {
+            let to: Vec<KeyCode> = PAD_KEYS.iter().map(|p| p.1).collect();
+            for k in [KeyCode::KEY_ENTER, KeyCode::KEY_ESC, KeyCode::KEY_UP, KeyCode::KEY_HOME] {
+                assert!(to.contains(&k), "{k:?}");
+            }
+            assert!(PAD_KEYS.iter().any(|p| p == &(KeyCode::BTN_SOUTH, KeyCode::KEY_ENTER)), "A / Cross is OK");
         }
 
         #[test]

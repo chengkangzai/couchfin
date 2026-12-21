@@ -1,7 +1,9 @@
-//! Bluetooth speakers and headphones, through BlueZ (the Linux Bluetooth service) over D-Bus.
+//! Bluetooth speakers, headphones and game controllers, through BlueZ (the Linux Bluetooth
+//! service) over D-Bus.
 //!
-//! Couchfin only does what a couch needs: switch Bluetooth on, find speakers, pair, connect,
-//! disconnect and forget. Where the sound then goes is the operating system's job: PipeWire
+//! Couchfin only does what a couch needs: switch Bluetooth on, find devices, pair, connect,
+//! disconnect and forget. A paired controller is a Linux input device like any other: the
+//! couchfin-remote helper turns its buttons into Couchfin's keys, and games read it directly. Where the sound then goes is the operating system's job: PipeWire
 //! moves it to a connected speaker by itself; on a box with plain ALSA, a small helper does
 //! (see docs/bluetooth.md). BlueZ's D-Bus API is the same on every Linux distribution, so this
 //! page works wherever BlueZ runs. Elsewhere (macOS, no BlueZ, no adapter) it says why not.
@@ -27,7 +29,7 @@ pub struct Device {
     pub name: String,
     pub paired: bool,
     pub connected: bool,
-    /// a speaker, headphones or other thing that plays sound
+    /// a speaker, headphones or other thing that plays sound (not a game controller)
     pub audio: bool,
     pub kind: Kind,
     /// charge in percent, when the device reports it
@@ -43,6 +45,7 @@ pub enum Kind {
     Earbuds,
     Soundbar,
     Car,
+    Gamepad,
 }
 
 pub fn kind(name: &str, icon: &str, class: u32) -> Kind {
@@ -81,7 +84,7 @@ pub struct State {
     pub adapter: Option<String>,
     pub powered: bool,
     pub discovering: bool,
-    /// audio devices only, connected first, then paired, then by name
+    /// audio devices and game controllers, connected first, then paired, then by name
     pub devices: Vec<Device>,
 }
 
@@ -99,6 +102,22 @@ pub fn is_audio(uuids: &[String], icon: &str, class: u32) -> bool {
     // audio/video major class; minor: headset, hands-free, loudspeaker, headphones,
     // portable audio, car audio, hi-fi
     (class >> 8) & 0x1f == 0x04 && matches!((class >> 2) & 0x3f, 1 | 2 | 5 | 6 | 7 | 8 | 10)
+}
+
+/// Is this a game controller? BlueZ's icon when it has one, else the class bits (peripheral,
+/// joystick or gamepad), else its name: some pads show only a name until they're paired.
+pub fn is_gamepad(name: &str, icon: &str, class: u32) -> bool {
+    if icon == "input-gaming" {
+        return true;
+    }
+    if (class >> 8) & 0x1f == 0x05 && matches!((class >> 2) & 0x0f, 1 | 2) {
+        return true;
+    }
+    if !icon.is_empty() || class != 0 {
+        return false;
+    }
+    let n = name.to_lowercase();
+    ["controller", "gamepad", "joy-con", "dualshock", "dualsense", "8bitdo", "joystick"].iter().any(|w| n.contains(w))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -153,9 +172,9 @@ pub fn explain(e: &anyhow::Error) -> String {
     } else if has("profile-unavailable") || has("NotAvailable") || has("Protocol not available") {
         tr("Paired, but this device has no Bluetooth audio service to play through it. Install PipeWire, or bluez-alsa (see Couchfin's Bluetooth guide).").into()
     } else if has("AuthenticationFailed") || has("AuthenticationRejected") || has("AuthenticationCanceled") {
-        tr("The speaker refused to pair. Put it in pairing mode and try again.").into()
+        tr("The device refused to pair. Put it in pairing mode and try again.").into()
     } else if has("Page Timeout") || has("page-timeout") || has("host-down") || has("ConnectionAttemptFailed") {
-        tr("The speaker didn't answer. Check it's on and nearby, then try again.").into()
+        tr("The device didn't answer. Check it's on and nearby, then try again.").into()
     } else if has("AccessDenied") {
         tr("Not allowed to use Bluetooth. Check the D-Bus policy for org.bluez.").into()
     } else if has("No such file or directory") || has("Connection refused") || has("system bus") {
@@ -222,21 +241,22 @@ pub async fn state() -> Result<State> {
         let uuids: Vec<String> = prop(d, "UUIDs").unwrap_or_default();
         let icon: String = prop(d, "Icon").unwrap_or_default();
         let class: u32 = prop(d, "Class").unwrap_or(0);
-        if !is_audio(&uuids, &icon, class) {
-            continue;
-        }
         let address: String = prop(d, "Address").unwrap_or_default();
         let name: String = prop(d, "Alias").or_else(|| prop(d, "Name")).unwrap_or_else(|| address.clone());
+        let pad = is_gamepad(&name, &icon, class);
+        if !pad && !is_audio(&uuids, &icon, class) {
+            continue;
+        }
         let battery = ifaces.get("org.bluez.Battery1").and_then(|b| prop::<u8>(b, "Percentage"));
         st.devices.push(Device {
-            kind: kind(&name, &icon, class),
+            kind: if pad { Kind::Gamepad } else { kind(&name, &icon, class) },
             battery,
             path: path.clone(),
             name,
             address,
             paired: prop(d, "Paired").unwrap_or(false),
             connected: prop(d, "Connected").unwrap_or(false),
-            audio: true,
+            audio: !pad,
         });
     }
     sort(&mut st.devices);
@@ -247,11 +267,12 @@ pub async fn set_powered(adapter: &str, on: bool) -> Result<()> {
     set_prop(adapter, "org.bluez.Adapter1", "Powered", Value::from(on)).await
 }
 
-/// Starts looking for speakers in pairing mode. BlueZ keeps searching until [`stop_search`]
+/// Starts looking for devices in pairing mode. BlueZ keeps searching until [`stop_search`]
 /// (or until Couchfin closes).
 pub async fn search(adapter: &str) -> Result<()> {
     let mut filter: HashMap<&str, Value> = HashMap::new();
-    filter.insert("Transport", Value::from("bredr")); // speakers are classic Bluetooth
+    // speakers are classic Bluetooth, newer game controllers (Xbox, some 8BitDo) Low Energy
+    filter.insert("Transport", Value::from("auto"));
     let _ = call(adapter, "org.bluez.Adapter1", "SetDiscoveryFilter", &(filter,)).await;
     match call(adapter, "org.bluez.Adapter1", "StartDiscovery", &()).await {
         Err(e) if format!("{e:#}").contains("InProgress") => Ok(()),
@@ -396,6 +417,17 @@ mod tests {
         assert!(!is_audio(&[], "", 0x0c043c), "nor by class alone");
         assert!(!is_audio(&[], "phone", 0x5a020c), "a phone is not a speaker");
         assert!(!is_audio(&[], "input-keyboard", 0x2540), "nor a keyboard");
+    }
+
+    #[test]
+    fn game_controllers_are_recognised_but_keyboards_and_mice_are_not() {
+        assert!(is_gamepad("Xbox Wireless Controller", "input-gaming", 0x0508), "by icon");
+        assert!(is_gamepad("", "", 0x002508), "by class: peripheral, gamepad");
+        assert!(is_gamepad("", "", 0x002504), "by class: peripheral, joystick");
+        assert!(is_gamepad("8BitDo SN30 Pro", "", 0), "by name, before BlueZ knows more");
+        assert!(!is_gamepad("Keyboard K380", "input-keyboard", 0x2540), "a keyboard");
+        assert!(!is_gamepad("MX Master 3", "input-mouse", 0x2580), "a mouse");
+        assert!(!is_gamepad("Party Controller", "audio-card", 0x240414), "a speaker named like a pad");
     }
 
     #[test]

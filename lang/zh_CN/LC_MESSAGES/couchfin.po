@@ -63,12 +63,12 @@ msgid "Paired, but this device has no Bluetooth audio service to play through it
 msgstr "已配对，但此设备没有可用的蓝牙音频服务，无法通过它播放。请安装 PipeWire 或 bluez-alsa（参见 Couchfin 的蓝牙指南）。"
 
 #: src/bluetooth.rs
-msgid "The speaker refused to pair. Put it in pairing mode and try again."
-msgstr "音箱拒绝配对。请让它进入配对模式后重试。"
+msgid "The device refused to pair. Put it in pairing mode and try again."
+msgstr "设备拒绝配对。请让它进入配对模式后重试。"
 
 #: src/bluetooth.rs
-msgid "The speaker didn't answer. Check it's on and nearby, then try again."
-msgstr "音箱没有响应。请确认它已开机且在附近，然后重试。"
+msgid "The device didn't answer. Check it's on and nearby, then try again."
+msgstr "设备没有响应。请确认它已开机且在附近，然后重试。"
 
 #: src/bluetooth.rs
 msgid "Not allowed to use Bluetooth. Check the D-Bus policy for org.bluez."
@@ -439,16 +439,16 @@ msgid "On"
 msgstr "开"
 
 #: src/main.rs
-msgid "Play videos through Bluetooth speakers or headphones."
-msgstr "通过蓝牙音箱或耳机播放视频声音。"
+msgid "Play videos through Bluetooth speakers or headphones, and games with Bluetooth controllers."
+msgstr "通过蓝牙音箱或耳机播放视频声音，也可以用蓝牙手柄玩游戏。"
 
 #: src/main.rs
-msgid "Find speakers or headphones"
-msgstr "查找音箱或耳机"
+msgid "Find speakers, headphones or controllers"
+msgstr "查找音箱、耳机或手柄"
 
 #: src/main.rs
-msgid "Put the speaker or headphones in pairing mode (usually a long press on the Bluetooth button), then press OK here. They show up below in a few seconds."
-msgstr "让音箱或耳机进入配对模式（通常是长按蓝牙键），然后在这里按 OK。几秒后会出现在下方。"
+msgid "Put it in pairing mode, then press OK here. Speakers and headphones: usually a long press on the Bluetooth button. Game controllers: hold the pairing button (on many, Home together with Share or Select). It shows up below in a few seconds."
+msgstr "让设备进入配对模式，然后在这里按 OK。音箱和耳机：通常是长按蓝牙键。游戏手柄：按住配对键（很多手柄是同时按住 Home 和 Share 或 Select）。几秒后会出现在下方。"
 
 #: src/main.rs
 msgid "Working…"
@@ -469,6 +469,14 @@ msgstr "未连接"
 #: src/main.rs
 msgid "New"
 msgstr "新设备"
+
+#: src/main.rs
+msgid "Connected. Its buttons work in Couchfin and in games. OK to disconnect or forget it."
+msgstr "已连接。它的按键在 Couchfin 和游戏里都能用。按 OK 可断开或忘记它。"
+
+#: src/main.rs
+msgid "Paired. Press its Home button to connect it, or OK here to connect or forget it."
+msgstr "已配对。按手柄的 Home 键即可连接，或在这里按 OK 连接或忘记它。"
 
 #: src/main.rs
 msgid "Connected, but sound goes to {output} now. OK to play the sound here, disconnect or forget it."
@@ -879,20 +887,20 @@ msgid "Bluetooth is off"
 msgstr "蓝牙已关闭"
 
 #: src/main.rs
-msgid "Looking for speakers in pairing mode…"
-msgstr "正在查找处于配对模式的音箱…"
+msgid "Looking for devices in pairing mode…"
+msgstr "正在查找处于配对模式的设备…"
 
 #: src/main.rs
-msgid "No speakers found. Is it in pairing mode?"
-msgstr "未找到音箱。它是否处于配对模式？"
+msgid "Nothing found. Is it in pairing mode?"
+msgstr "什么也没找到。它是否处于配对模式？"
 
 #: src/main.rs
-msgid "Found 1 speaker"
-msgstr "找到 1 个音箱"
+msgid "Found 1 device"
+msgstr "找到 1 个设备"
 
 #: src/main.rs
-msgid "Found {count} speakers"
-msgstr "找到 {count} 个音箱"
+msgid "Found {count} devices"
+msgstr "找到 {count} 个设备"
 
 #: src/main.rs
 msgid "Pairing with {device}…"

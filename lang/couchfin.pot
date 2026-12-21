@@ -63,11 +63,11 @@ msgid "Paired, but this device has no Bluetooth audio service to play through it
 msgstr ""
 
 #: src/bluetooth.rs
-msgid "The speaker refused to pair. Put it in pairing mode and try again."
+msgid "The device refused to pair. Put it in pairing mode and try again."
 msgstr ""
 
 #: src/bluetooth.rs
-msgid "The speaker didn't answer. Check it's on and nearby, then try again."
+msgid "The device didn't answer. Check it's on and nearby, then try again."
 msgstr ""
 
 #: src/bluetooth.rs
@@ -439,15 +439,15 @@ msgid "On"
 msgstr ""
 
 #: src/main.rs
-msgid "Play videos through Bluetooth speakers or headphones."
+msgid "Play videos through Bluetooth speakers or headphones, and games with Bluetooth controllers."
 msgstr ""
 
 #: src/main.rs
-msgid "Find speakers or headphones"
+msgid "Find speakers, headphones or controllers"
 msgstr ""
 
 #: src/main.rs
-msgid "Put the speaker or headphones in pairing mode (usually a long press on the Bluetooth button), then press OK here. They show up below in a few seconds."
+msgid "Put it in pairing mode, then press OK here. Speakers and headphones: usually a long press on the Bluetooth button. Game controllers: hold the pairing button (on many, Home together with Share or Select). It shows up below in a few seconds."
 msgstr ""
 
 #: src/main.rs
@@ -468,6 +468,14 @@ msgstr ""
 
 #: src/main.rs
 msgid "New"
+msgstr ""
+
+#: src/main.rs
+msgid "Connected. Its buttons work in Couchfin and in games. OK to disconnect or forget it."
+msgstr ""
+
+#: src/main.rs
+msgid "Paired. Press its Home button to connect it, or OK here to connect or forget it."
 msgstr ""
 
 #: src/main.rs
@@ -879,19 +887,19 @@ msgid "Bluetooth is off"
 msgstr ""
 
 #: src/main.rs
-msgid "Looking for speakers in pairing mode…"
+msgid "Looking for devices in pairing mode…"
 msgstr ""
 
 #: src/main.rs
-msgid "No speakers found. Is it in pairing mode?"
+msgid "Nothing found. Is it in pairing mode?"
 msgstr ""
 
 #: src/main.rs
-msgid "Found 1 speaker"
+msgid "Found 1 device"
 msgstr ""
 
 #: src/main.rs
-msgid "Found {count} speakers"
+msgid "Found {count} devices"
 msgstr ""
 
 #: src/main.rs

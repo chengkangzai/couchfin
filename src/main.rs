@@ -84,6 +84,7 @@ mod icons {
     pub const HEADPHONES: &str = "M12 1c-4.97 0-9 4.03-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2c0-3.87 3.13-7 7-7s7 3.13 7 7v2h-4v8h3c1.66 0 3-1.34 3-3v-7c0-4.97-4.03-9-9-9z";
     pub const EARBUDS: &str = "M7 3C4.79 3 3 4.79 3 7s1.79 4 4 4h1v9.5c0 .83.67 1.5 1.5 1.5S11 21.33 11 20.5V7c0-2.21-1.79-4-4-4zm10 0c-2.21 0-4 1.79-4 4v13.5c0 .83.67 1.5 1.5 1.5s1.5-.67 1.5-1.5V11h1c2.21 0 4-1.79 4-4s-1.79-4-4-4z";
     pub const SOUNDBAR: &str = "M2 8h20c.55 0 1 .45 1 1v6c0 .55-.45 1-1 1H2c-.55 0-1-.45-1-1V9c0-.55.45-1 1-1zm3 2.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zm14 0c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zM9 11v2h6v-2H9z";
+    pub const GAMEPAD: &str = "M21.58 16.09l-1.09-7.66C20.21 6.46 18.52 5 16.53 5H7.47C5.48 5 3.79 6.46 3.51 8.43l-1.09 7.66C2.2 17.63 3.39 19 4.94 19c.68 0 1.32-.27 1.8-.75L9 16h6l2.25 2.25c.48.48 1.13.75 1.8.75 1.56 0 2.75-1.37 2.53-2.91zM11 11H9v2H8v-2H6v-1h2V8h1v2h2v1zm4-1c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm2 3c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1z";
     // Settings categories
     pub const PLAYBACK: &str =
         "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z";
@@ -1971,7 +1972,10 @@ impl App {
             SettingId::BtPower,
             tr("Bluetooth").to_string(),
             if self.bt.powered { tr("On") } else { tr("Off") }.to_string(),
-            format!("{} {how_sound}", tr("Play videos through Bluetooth speakers or headphones.")),
+            format!(
+                "{} {how_sound}",
+                tr("Play videos through Bluetooth speakers or headphones, and games with Bluetooth controllers.")
+            ),
         )];
         if !self.bt.powered {
             return rows;
@@ -1979,9 +1983,9 @@ impl App {
         let searching = self.bt_search_until.is_some();
         let search = (
             SettingId::BtSearch,
-            tr("Find speakers or headphones").to_string(),
+            tr("Find speakers, headphones or controllers").to_string(),
             if searching { tr("Searching…").to_string() } else { String::new() },
-            tr("Put the speaker or headphones in pairing mode (usually a long press on the Bluetooth button), then press OK here. They show up below in a few seconds.").to_string(),
+            tr("Put it in pairing mode, then press OK here. Speakers and headphones: usually a long press on the Bluetooth button. Game controllers: hold the pairing button (on many, Home together with Share or Select). It shows up below in a few seconds.").to_string(),
         );
         // my devices first (connected, then paired), then Find speakers and what it found
         let mine = self.bt.devices.iter().filter(|d| d.paired || d.connected).count();
@@ -2006,7 +2010,14 @@ impl App {
                     _ => st.to_string(),
                 }
             };
+            let pad = d.kind == bluetooth::Kind::Gamepad;
             let desc = match (d.connected, d.paired) {
+                (true, _) if pad => {
+                    tr("Connected. Its buttons work in Couchfin and in games. OK to disconnect or forget it.").into()
+                }
+                (false, true) if pad => {
+                    tr("Paired. Press its Home button to connect it, or OK here to connect or forget it.").into()
+                }
                 (true, _) if self.bt_can_play_here(d) => trf(
                     "Connected, but sound goes to {output} now. OK to play the sound here, disconnect or forget it.",
                     &[(
@@ -2460,6 +2471,7 @@ impl App {
                 Some(Kind::Earbuds) => icons::EARBUDS,
                 Some(Kind::Soundbar) => icons::SOUNDBAR,
                 Some(Kind::Car) => icons::CAR,
+                Some(Kind::Gamepad) => icons::GAMEPAD,
                 _ => icons::SPEAKER,
             },
             // settings
@@ -2705,7 +2717,7 @@ impl App {
     fn bt_search(&mut self) {
         let Some(adapter) = self.bt.adapter.clone() else { return };
         self.bt_search_until = Some(Instant::now() + Duration::from_secs(20));
-        self.status(tr("Looking for speakers in pairing mode…"));
+        self.status(tr("Looking for devices in pairing mode…"));
         self.render_settings();
         spawn(async move { bluetooth::search(&adapter).await }, |app, r| match r {
             Ok(()) => app.bt_poll(),
@@ -2735,9 +2747,9 @@ impl App {
                     }
                     let n = app.bt.devices.iter().filter(|d| !d.paired).count();
                     app.status(match n {
-                        0 => tr("No speakers found. Is it in pairing mode?").to_string(),
-                        1 => tr("Found 1 speaker").to_string(),
-                        n => trf("Found {count} speakers", &[("count", &n.to_string())]),
+                        0 => tr("Nothing found. Is it in pairing mode?").to_string(),
+                        1 => tr("Found 1 device").to_string(),
+                        n => trf("Found {count} devices", &[("count", &n.to_string())]),
                     });
                 } else {
                     app.bt_poll();
@@ -6612,6 +6624,24 @@ mod tests {
         assert!(rows[0].0 == SettingId::Info);
         assert_eq!(rows[0].2, "Not available");
         assert!(rows[0].3.contains("no Bluetooth adapter"));
+    }
+
+    #[test]
+    fn a_game_controller_gets_its_own_icon_and_words() {
+        let mut a = app(cfg(false));
+        let pad = bluetooth::Device {
+            kind: bluetooth::Kind::Gamepad,
+            audio: false,
+            ..speaker("8BitDo SN30 Pro", true, true)
+        };
+        with_bt(&mut a, true, vec![pad.clone(), bluetooth::Device { connected: false, ..pad }]);
+        let rows = a.settings_rows(CAT_BT);
+        assert!(rows[1].3.contains("in games"), "connected: {}", rows[1].3);
+        assert!(rows[2].3.contains("Home button"), "paired, asleep: {}", rows[2].3);
+        assert!(!rows[2].3.contains("speaker"), "no speaker talk for a pad");
+        assert_eq!(a.setting_icon(SettingId::BtDevice(0)), icons::GAMEPAD);
+        let search = rows.iter().find(|r| r.0 == SettingId::BtSearch).unwrap();
+        assert!(search.1.contains("controllers"));
     }
 
     #[test]

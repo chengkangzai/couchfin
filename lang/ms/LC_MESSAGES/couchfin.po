@@ -63,12 +63,12 @@ msgid "Paired, but this device has no Bluetooth audio service to play through it
 msgstr "Sudah dipasangkan, tetapi peranti ini tiada perkhidmatan audio Bluetooth untuk memainkan bunyi melaluinya. Pasang PipeWire atau bluez-alsa (lihat panduan Bluetooth Couchfin)."
 
 #: src/bluetooth.rs
-msgid "The speaker refused to pair. Put it in pairing mode and try again."
-msgstr "Speaker menolak untuk dipasangkan. Letakkannya dalam mod berpasangan dan cuba lagi."
+msgid "The device refused to pair. Put it in pairing mode and try again."
+msgstr "Peranti menolak untuk dipasangkan. Letakkannya dalam mod berpasangan dan cuba lagi."
 
 #: src/bluetooth.rs
-msgid "The speaker didn't answer. Check it's on and nearby, then try again."
-msgstr "Speaker tidak menjawab. Pastikan ia hidup dan berdekatan, kemudian cuba lagi."
+msgid "The device didn't answer. Check it's on and nearby, then try again."
+msgstr "Peranti tidak menjawab. Pastikan ia hidup dan berdekatan, kemudian cuba lagi."
 
 #: src/bluetooth.rs
 msgid "Not allowed to use Bluetooth. Check the D-Bus policy for org.bluez."
@@ -439,16 +439,16 @@ msgid "On"
 msgstr "Hidup"
 
 #: src/main.rs
-msgid "Play videos through Bluetooth speakers or headphones."
-msgstr "Mainkan video melalui speaker atau headphone Bluetooth."
+msgid "Play videos through Bluetooth speakers or headphones, and games with Bluetooth controllers."
+msgstr "Mainkan video melalui speaker atau headphone Bluetooth, dan main permainan dengan alat kawalan Bluetooth."
 
 #: src/main.rs
-msgid "Find speakers or headphones"
-msgstr "Cari speaker atau headphone"
+msgid "Find speakers, headphones or controllers"
+msgstr "Cari speaker, headphone atau alat kawalan"
 
 #: src/main.rs
-msgid "Put the speaker or headphones in pairing mode (usually a long press on the Bluetooth button), then press OK here. They show up below in a few seconds."
-msgstr "Letakkan speaker atau headphone dalam mod berpasangan (biasanya tekan lama butang Bluetooth), kemudian tekan OK di sini. Ia akan muncul di bawah dalam beberapa saat."
+msgid "Put it in pairing mode, then press OK here. Speakers and headphones: usually a long press on the Bluetooth button. Game controllers: hold the pairing button (on many, Home together with Share or Select). It shows up below in a few seconds."
+msgstr "Letakkannya dalam mod berpasangan, kemudian tekan OK di sini. Speaker dan headphone: biasanya tekan lama butang Bluetooth. Alat kawalan permainan: tekan dan tahan butang berpasangan (pada banyak alat kawalan, Home bersama Share atau Select). Ia akan muncul di bawah dalam beberapa saat."
 
 #: src/main.rs
 msgid "Working…"
@@ -469,6 +469,14 @@ msgstr "Tidak bersambung"
 #: src/main.rs
 msgid "New"
 msgstr "Baharu"
+
+#: src/main.rs
+msgid "Connected. Its buttons work in Couchfin and in games. OK to disconnect or forget it."
+msgstr "Bersambung. Butangnya berfungsi dalam Couchfin dan dalam permainan. OK untuk memutuskan atau melupakannya."
+
+#: src/main.rs
+msgid "Paired. Press its Home button to connect it, or OK here to connect or forget it."
+msgstr "Sudah dipasangkan. Tekan butang Home padanya untuk menyambung, atau OK di sini untuk menyambung atau melupakannya."
 
 #: src/main.rs
 msgid "Connected, but sound goes to {output} now. OK to play the sound here, disconnect or forget it."
@@ -879,20 +887,20 @@ msgid "Bluetooth is off"
 msgstr "Bluetooth mati"
 
 #: src/main.rs
-msgid "Looking for speakers in pairing mode…"
-msgstr "Mencari speaker dalam mod berpasangan…"
+msgid "Looking for devices in pairing mode…"
+msgstr "Mencari peranti dalam mod berpasangan…"
 
 #: src/main.rs
-msgid "No speakers found. Is it in pairing mode?"
-msgstr "Tiada speaker ditemui. Adakah ia dalam mod berpasangan?"
+msgid "Nothing found. Is it in pairing mode?"
+msgstr "Tiada apa-apa ditemui. Adakah ia dalam mod berpasangan?"
 
 #: src/main.rs
-msgid "Found 1 speaker"
-msgstr "1 speaker ditemui"
+msgid "Found 1 device"
+msgstr "1 peranti ditemui"
 
 #: src/main.rs
-msgid "Found {count} speakers"
-msgstr "{count} speaker ditemui"
+msgid "Found {count} devices"
+msgstr "{count} peranti ditemui"
 
 #: src/main.rs
 msgid "Pairing with {device}…"

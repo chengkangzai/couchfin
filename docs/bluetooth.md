@@ -1,16 +1,30 @@
-# Bluetooth speakers and headphones
+# Bluetooth speakers, headphones and controllers
 
-**Settings → Bluetooth** pairs and connects Bluetooth speakers and headphones with the remote:
+**Settings → Bluetooth** pairs and connects Bluetooth speakers, headphones and game controllers
+with the remote:
 
 1. Switch **Bluetooth** on.
 2. Put the speaker in pairing mode (usually a long press on its Bluetooth button) and choose
-   **Find speakers**. It shows up in the list within a few seconds.
+   **Find speakers, headphones or controllers**. It shows up in the list within a few seconds.
 3. Choose it, then **Pair and connect**. Next time it reconnects by itself when it's switched
    on; choose it again to **Disconnect** or **Forget** it.
 
 Your speakers are listed under **My devices**, each with a picture of what it is (speaker,
-headphones, earbuds, soundbar or car), whether it's connected, and its battery when it
-reports one. **Add a device** holds **Find speakers** and whatever it found.
+headphones, earbuds, soundbar, car or game controller), whether it's connected, and its battery when it
+reports one. **Add a device** holds the search and whatever it found.
+
+## Game controllers
+
+The same page pairs Bluetooth game controllers (Xbox, PlayStation, Switch Pro, 8BitDo and
+other gamepads). Hold the pad's pairing button (on many, Home together with Share or Select)
+and choose **Find speakers, headphones or controllers**. A paired pad reconnects when you
+press its Home button.
+
+A pad works as a remote for Couchfin: the D-pad or left stick moves, A (the bottom button)
+is OK, B is Back, Y or Select opens the menu, X or Start plays and pauses, the shoulder
+buttons skip back and forward, and the Home/Guide button goes Home. The couchfin-remote
+helper does this, and only while Couchfin is on screen: when another app (a game,
+RetroArch) is in front, the helper lets go, so the game gets the pad as it is.
 
 ## Choosing where the sound goes
 

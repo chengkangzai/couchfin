@@ -8,6 +8,11 @@ All notable changes are listed here. The format follows
 
 ### Added
 
+- **Game controllers**: Settings → Bluetooth finds and pairs Bluetooth gamepads (Low Energy
+  ones such as newer Xbox pads too), with their own icon. Any pad, wired or Bluetooth, works
+  as a remote in Couchfin (D-pad or stick to move, A for OK, B for Back, Home for Home, the
+  shoulders to skip), and is handed over untouched to a game or other app in front of
+  Couchfin. See docs/bluetooth.md
 - **Subtitle size in Settings → Language**, so it can be set before a video starts, not only
   from the control bar while watching. Display's Size is now called **Menu size**
 - **Back 30 s and Forward 10 s** as choices for a remote button during a video (Settings →

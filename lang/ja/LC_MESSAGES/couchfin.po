@@ -63,12 +63,12 @@ msgid "Paired, but this device has no Bluetooth audio service to play through it
 msgstr "ペアリングはできましたが、この機器には音声を流す Bluetooth オーディオサービスがありません。PipeWire か bluez-alsa をインストールしてください (Couchfin の Bluetooth ガイドを参照)。"
 
 #: src/bluetooth.rs
-msgid "The speaker refused to pair. Put it in pairing mode and try again."
-msgstr "スピーカーがペアリングを拒否しました。ペアリングモードにしてもう一度お試しください。"
+msgid "The device refused to pair. Put it in pairing mode and try again."
+msgstr "機器がペアリングを拒否しました。ペアリングモードにしてもう一度お試しください。"
 
 #: src/bluetooth.rs
-msgid "The speaker didn't answer. Check it's on and nearby, then try again."
-msgstr "スピーカーが応答しません。電源が入っていて近くにあるか確認し、もう一度お試しください。"
+msgid "The device didn't answer. Check it's on and nearby, then try again."
+msgstr "機器が応答しません。電源が入っていて近くにあるか確認し、もう一度お試しください。"
 
 #: src/bluetooth.rs
 msgid "Not allowed to use Bluetooth. Check the D-Bus policy for org.bluez."
@@ -439,16 +439,16 @@ msgid "On"
 msgstr "入"
 
 #: src/main.rs
-msgid "Play videos through Bluetooth speakers or headphones."
-msgstr "Bluetooth スピーカーやヘッドホンで動画の音を聞けます。"
+msgid "Play videos through Bluetooth speakers or headphones, and games with Bluetooth controllers."
+msgstr "Bluetooth スピーカーやヘッドホンで動画の音を聞けます。Bluetooth コントローラーでゲームも遊べます。"
 
 #: src/main.rs
-msgid "Find speakers or headphones"
-msgstr "スピーカーやヘッドホンを探す"
+msgid "Find speakers, headphones or controllers"
+msgstr "スピーカー・ヘッドホン・コントローラーを探す"
 
 #: src/main.rs
-msgid "Put the speaker or headphones in pairing mode (usually a long press on the Bluetooth button), then press OK here. They show up below in a few seconds."
-msgstr "スピーカーやヘッドホンをペアリングモードにして（たいていBluetoothボタンの長押し）、ここでOKを押してください。数秒で下に表示されます。"
+msgid "Put it in pairing mode, then press OK here. Speakers and headphones: usually a long press on the Bluetooth button. Game controllers: hold the pairing button (on many, Home together with Share or Select). It shows up below in a few seconds."
+msgstr "ペアリングモードにして、ここでOKを押してください。スピーカーやヘッドホンは、たいていBluetoothボタンの長押しです。ゲームコントローラーはペアリングボタンを長押しします（多くは Home と Share または Select を同時に）。数秒で下に表示されます。"
 
 #: src/main.rs
 msgid "Working…"
@@ -469,6 +469,14 @@ msgstr "未接続"
 #: src/main.rs
 msgid "New"
 msgstr "新規"
+
+#: src/main.rs
+msgid "Connected. Its buttons work in Couchfin and in games. OK to disconnect or forget it."
+msgstr "接続済み。ボタンは Couchfin でもゲームでも使えます。OK で切断、または削除できます。"
+
+#: src/main.rs
+msgid "Paired. Press its Home button to connect it, or OK here to connect or forget it."
+msgstr "ペアリング済み。コントローラーの Home ボタンで接続するか、ここで OK を押して接続・削除できます。"
 
 #: src/main.rs
 msgid "Connected, but sound goes to {output} now. OK to play the sound here, disconnect or forget it."
@@ -879,20 +887,20 @@ msgid "Bluetooth is off"
 msgstr "Bluetooth は無効です"
 
 #: src/main.rs
-msgid "Looking for speakers in pairing mode…"
-msgstr "ペアリングモードのスピーカーを探しています…"
+msgid "Looking for devices in pairing mode…"
+msgstr "ペアリングモードの機器を探しています…"
 
 #: src/main.rs
-msgid "No speakers found. Is it in pairing mode?"
-msgstr "スピーカーが見つかりません。ペアリングモードになっていますか?"
+msgid "Nothing found. Is it in pairing mode?"
+msgstr "何も見つかりません。ペアリングモードになっていますか?"
 
 #: src/main.rs
-msgid "Found 1 speaker"
-msgstr "スピーカーが1台見つかりました"
+msgid "Found 1 device"
+msgstr "機器が1台見つかりました"
 
 #: src/main.rs
-msgid "Found {count} speakers"
-msgstr "スピーカーが{count}台見つかりました"
+msgid "Found {count} devices"
+msgstr "機器が{count}台見つかりました"
 
 #: src/main.rs
 msgid "Pairing with {device}…"

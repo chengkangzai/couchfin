@@ -1224,23 +1224,24 @@ export component AppWindow inherits Window {
     }
     // the rows scroll when they don't fit (a long list of speakers): the focused row stays in view
     if root.page == "settings": Rectangle {
+        // starts below the page title and clock, so rows that scroll up are cut off under them
         x: Theme.margin + 320px;
-        y: 40px;
+        y: 76px;
         width: parent.width - 2 * Theme.margin - 320px;
-        height: parent.height - 130px;
+        height: parent.height - 166px;
         clip: true;
         property <length> focus-y: root.settings.length == 0 ? 0px
             : (root.settings-focus * 62px + root.settings[root.settings-focus].shift * 64px
                 + root.settings[root.settings-focus].gap * 18px) * Theme.scale;
-        // rows start 40px down (room for a heading); the focused row ends 12px above the bottom
-        property <length> scroll: max(0px, 40px + self.focus-y + 54px * Theme.scale + 12px - self.height);
+        // rows start 4px down (the first row has no heading); the focused row ends 12px above the bottom
+        property <length> scroll: max(0px, 4px + self.focus-y + 54px * Theme.scale + 12px - self.height);
         for row[i] in root.settings: Rectangle {
             Hit { what: "setrow"; a: i; b: 0; }
             property <bool> hot: root.settings-pane >= 1 && i == root.settings-focus;
             // actions (do something now) look like buttons: outlined, apart from the settings
             property <bool> button: row.kind == "action" || row.kind == "danger";
             property <color> button-color: row.kind == "danger" ? #f85149 : Theme.accent;
-            y: 40px + (i * 62px + row.shift * 64px + row.gap * 18px) * Theme.scale - parent.scroll;
+            y: 4px + (i * 62px + row.shift * 64px + row.gap * 18px) * Theme.scale - parent.scroll;
             width: parent.width;
             height: 54px * Theme.scale;
             border-radius: 8px;
@@ -1265,7 +1266,7 @@ export component AppWindow inherits Window {
                 fill: hot ? #ffffff : (row.tone == "good" ? #3fb950 : (parent.button ? parent.button-color : Theme.dim));
                 commands: row.icon;
             }
-            Text {
+            rowlabel := Text {
                 x: row.icon != "" ? 30px + 26px * Theme.scale : 20px;
                 text: row.label;
                 color: hot ? #ffffff : (parent.button ? parent.button-color : Theme.text);
@@ -1293,8 +1294,9 @@ export component AppWindow inherits Window {
                 }
             }
             if row.kind != "toggle": Text {
-                x: parent.width - 440px;
-                width: 420px;
+                // as wide as the label leaves free, so a long value (a speaker's name) still fits
+                width: max(200px, parent.width - rowlabel.x - rowlabel.preferred-width - 52px);
+                x: parent.width - 20px - self.width;
                 horizontal-alignment: right;
                 text: row.kind == "choice" ? row.value + "   ›" : row.value;
                 color: hot ? #ffffff : (row.tone == "good" ? #3fb950 : Theme.dim);

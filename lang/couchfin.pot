@@ -131,7 +131,7 @@ msgid "Hindi"
 msgstr ""
 
 #: src/main.rs
-msgid "Tagged “{tag}”"
+msgid "Name has “{tag}”"
 msgstr ""
 
 #: src/main.rs
@@ -147,6 +147,10 @@ msgid "Never"
 msgstr ""
 
 #: src/main.rs
+msgid "Small"
+msgstr ""
+
+#: src/main.rs
 msgid "Standard"
 msgstr ""
 
@@ -156,6 +160,10 @@ msgstr ""
 
 #: src/main.rs
 msgid "Extra large"
+msgstr ""
+
+#: src/main.rs
+msgid "Huge"
 msgstr ""
 
 #: src/main.rs
@@ -435,11 +443,11 @@ msgid "Play videos through Bluetooth speakers or headphones."
 msgstr ""
 
 #: src/main.rs
-msgid "Find speakers"
+msgid "Find speakers or headphones"
 msgstr ""
 
 #: src/main.rs
-msgid "Put the speaker in pairing mode (usually a long press on its Bluetooth button), then press OK here. It shows up below in a few seconds."
+msgid "Put the speaker or headphones in pairing mode (usually a long press on the Bluetooth button), then press OK here. They show up below in a few seconds."
 msgstr ""
 
 #: src/main.rs
@@ -535,11 +543,11 @@ msgid "Needs couchfin-remote"
 msgstr ""
 
 #: src/main.rs
-msgid "All buttons as they are"
+msgid "Not set up"
 msgstr ""
 
 #: src/main.rs
-msgid "Press each button of your remote once, so buttons that arrive as something else (OK, Back, Home, Menu, play/pause…) work here."
+msgid "For a new remote, or buttons that do nothing: press each of its buttons once when asked, so OK, Back, Home, Menu, play/pause… work here."
 msgstr ""
 
 #: src/main.rs
@@ -622,12 +630,12 @@ msgstr ""
 msgid "How loud the interface sounds are."
 msgstr ""
 
-#: src/main.rs assets/couchfin.lua
-msgid "Size"
+#: src/main.rs
+msgid "Menu size"
 msgstr ""
 
 #: src/main.rs
-msgid "How big text and posters are. Choose Large or Extra large for a small TV or a far-away couch."
+msgid "How big the menus' text and posters are. Choose Large or Extra large for a small TV or a far-away couch. Subtitle size is in Language."
 msgstr ""
 
 #: src/main.rs
@@ -679,7 +687,7 @@ msgid "As in your Jellyfin profile"
 msgstr ""
 
 #: src/main.rs
-msgid "The subtitle a video starts with. 简体中文 and 繁體中文 pick that script when the track says which; 中文 (any) takes either. A show keeps the one you switch to while watching."
+msgid "The subtitle a video starts with. 简体中文 and 繁體中文 pick that script when the track says which; 中文 (any) takes either. Name has “…” picks a subtitle by a word in its name. A show keeps the one you switch to while watching."
 msgstr ""
 
 #: src/main.rs
@@ -700,6 +708,14 @@ msgstr ""
 
 #: src/main.rs
 msgid "With the second subtitle on: the line on top in a show's first episode."
+msgstr ""
+
+#: src/main.rs
+msgid "Subtitle size"
+msgstr ""
+
+#: src/main.rs
+msgid "How big subtitles are in every video. Also on the control bar while watching."
 msgstr ""
 
 #: src/main.rs
@@ -747,7 +763,7 @@ msgid "Sign out"
 msgstr ""
 
 #: src/main.rs
-msgid "Press OK to sign this user out of this device and show a new Quick Connect code."
+msgid "Signs this user out of this TV. Signing in again needs the Jellyfin app or website on a phone, for the Quick Connect code. Asks before it does."
 msgstr ""
 
 #: src/main.rs
@@ -755,7 +771,7 @@ msgid "Restart or turn off"
 msgstr ""
 
 #: src/main.rs
-msgid "Restart this TV box, or turn it off."
+msgid "Restart this TV box, or turn it off. If the remote does nothing at all, unplug the power and plug it back in."
 msgstr ""
 
 #: src/main.rs
@@ -808,6 +824,14 @@ msgstr ""
 
 #: src/main.rs
 msgid "My devices"
+msgstr ""
+
+#: src/main.rs
+msgid "Stay signed in"
+msgstr ""
+
+#: src/main.rs
+msgid "Sign out {user}"
 msgstr ""
 
 #: src/main.rs
@@ -1672,6 +1696,10 @@ msgstr ""
 
 #: assets/couchfin.lua
 msgid "Next episode"
+msgstr ""
+
+#: assets/couchfin.lua
+msgid "Size"
 msgstr ""
 
 #: assets/couchfin.lua

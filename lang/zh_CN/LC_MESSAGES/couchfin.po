@@ -131,8 +131,8 @@ msgid "Hindi"
 msgstr "印地语"
 
 #: src/main.rs
-msgid "Tagged “{tag}”"
-msgstr "标签“{tag}”"
+msgid "Name has “{tag}”"
+msgstr "名称含“{tag}”"
 
 #: src/main.rs
 msgid "Automatic"
@@ -147,6 +147,10 @@ msgid "Never"
 msgstr "从不"
 
 #: src/main.rs
+msgid "Small"
+msgstr "小"
+
+#: src/main.rs
 msgid "Standard"
 msgstr "标准"
 
@@ -157,6 +161,10 @@ msgstr "大"
 #: src/main.rs
 msgid "Extra large"
 msgstr "特大"
+
+#: src/main.rs
+msgid "Huge"
+msgstr "最大"
 
 #: src/main.rs
 msgid "Quiet"
@@ -435,12 +443,12 @@ msgid "Play videos through Bluetooth speakers or headphones."
 msgstr "通过蓝牙音箱或耳机播放视频声音。"
 
 #: src/main.rs
-msgid "Find speakers"
-msgstr "查找音箱"
+msgid "Find speakers or headphones"
+msgstr "查找音箱或耳机"
 
 #: src/main.rs
-msgid "Put the speaker in pairing mode (usually a long press on its Bluetooth button), then press OK here. It shows up below in a few seconds."
-msgstr "让音箱进入配对模式（通常是长按它的蓝牙按钮），然后在这里按 OK。几秒钟后它会出现在下方。"
+msgid "Put the speaker or headphones in pairing mode (usually a long press on the Bluetooth button), then press OK here. They show up below in a few seconds."
+msgstr "让音箱或耳机进入配对模式（通常是长按蓝牙键），然后在这里按 OK。几秒后会出现在下方。"
 
 #: src/main.rs
 msgid "Working…"
@@ -535,12 +543,12 @@ msgid "Needs couchfin-remote"
 msgstr "需要 couchfin-remote"
 
 #: src/main.rs
-msgid "All buttons as they are"
-msgstr "所有按钮保持原样"
+msgid "Not set up"
+msgstr "未设置"
 
 #: src/main.rs
-msgid "Press each button of your remote once, so buttons that arrive as something else (OK, Back, Home, Menu, play/pause…) work here."
-msgstr "将遥控器的每个按钮各按一次，让被识别成其他按键的按钮（OK、返回、主页、菜单、播放/暂停…）在这里也能正常使用。"
+msgid "For a new remote, or buttons that do nothing: press each of its buttons once when asked, so OK, Back, Home, Menu, play/pause… work here."
+msgstr "用于新遥控器，或按了没反应的按钮：按提示把遥控器的每个按钮各按一次，OK、返回、主页、菜单、播放/暂停等就能在这里使用。"
 
 #: src/main.rs
 msgid "Learning buttons needs the couchfin-remote helper running on this device (see the README)."
@@ -622,13 +630,13 @@ msgstr "音效音量"
 msgid "How loud the interface sounds are."
 msgstr "界面音效的音量大小。"
 
-#: src/main.rs assets/couchfin.lua
-msgid "Size"
-msgstr "大小"
+#: src/main.rs
+msgid "Menu size"
+msgstr "菜单大小"
 
 #: src/main.rs
-msgid "How big text and posters are. Choose Large or Extra large for a small TV or a far-away couch."
-msgstr "文字和海报的大小。电视较小或沙发较远时，请选择“大”或“特大”。"
+msgid "How big the menus' text and posters are. Choose Large or Extra large for a small TV or a far-away couch. Subtitle size is in Language."
+msgstr "菜单文字和海报的大小。电视较小或沙发较远时，选“大”或“特大”。字幕大小在“语言”里。"
 
 #: src/main.rs
 msgid "Screensaver"
@@ -679,8 +687,8 @@ msgid "As in your Jellyfin profile"
 msgstr "与 Jellyfin 个人资料相同"
 
 #: src/main.rs
-msgid "The subtitle a video starts with. 简体中文 and 繁體中文 pick that script when the track says which; 中文 (any) takes either. A show keeps the one you switch to while watching."
-msgstr "视频开始时使用的字幕。若字幕轨标明了字体，简体中文和繁體中文会选择对应的字幕；中文（任意）则两者皆可。观看时切换的字幕会被该剧记住。"
+msgid "The subtitle a video starts with. 简体中文 and 繁體中文 pick that script when the track says which; 中文 (any) takes either. Name has “…” picks a subtitle by a word in its name. A show keeps the one you switch to while watching."
+msgstr "视频开始时使用的字幕。简体中文和繁體中文会在字幕标明时选对应的字体；中文（任意）两者都可以。名称含“…”按字幕名称里的词来选。观看时换过的字幕，该剧会一直沿用。"
 
 #: src/main.rs
 msgid "If not available"
@@ -701,6 +709,14 @@ msgstr "观看时选择"
 #: src/main.rs
 msgid "With the second subtitle on: the line on top in a show's first episode."
 msgstr "开启第二字幕时：剧集第一集中显示在上方的字幕。"
+
+#: src/main.rs
+msgid "Subtitle size"
+msgstr "字幕大小"
+
+#: src/main.rs
+msgid "How big subtitles are in every video. Also on the control bar while watching."
+msgstr "所有视频的字幕大小。观看时也可在控制栏调整。"
 
 #: src/main.rs
 msgid "The language a video starts in, when it has more than one."
@@ -747,16 +763,16 @@ msgid "Sign out"
 msgstr "退出登录"
 
 #: src/main.rs
-msgid "Press OK to sign this user out of this device and show a new Quick Connect code."
-msgstr "按 OK 让此用户退出本设备，并显示新的快速连接代码。"
+msgid "Signs this user out of this TV. Signing in again needs the Jellyfin app or website on a phone, for the Quick Connect code. Asks before it does."
+msgstr "让此用户在这台电视上退出登录。重新登录需要用手机上的 Jellyfin 应用或网页输入快速连接码。执行前会先确认。"
 
 #: src/main.rs
 msgid "Restart or turn off"
 msgstr "重启或关机"
 
 #: src/main.rs
-msgid "Restart this TV box, or turn it off."
-msgstr "重启这台电视盒，或将其关机。"
+msgid "Restart this TV box, or turn it off. If the remote does nothing at all, unplug the power and plug it back in."
+msgstr "重启或关闭这台电视盒子。如果遥控器完全没反应，请拔掉电源再插上。"
 
 #: src/main.rs
 msgid "Version"
@@ -809,6 +825,14 @@ msgstr "添加设备"
 #: src/main.rs
 msgid "My devices"
 msgstr "我的设备"
+
+#: src/main.rs
+msgid "Stay signed in"
+msgstr "保持登录"
+
+#: src/main.rs
+msgid "Sign out {user}"
+msgstr "退出登录 {user}"
 
 #: src/main.rs
 msgid "Add a user…"
@@ -1673,6 +1697,10 @@ msgstr "声音、增强与延迟"
 #: assets/couchfin.lua
 msgid "Next episode"
 msgstr "下一集"
+
+#: assets/couchfin.lua
+msgid "Size"
+msgstr "大小"
 
 #: assets/couchfin.lua
 msgid "Height"

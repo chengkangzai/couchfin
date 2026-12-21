@@ -131,8 +131,8 @@ msgid "Hindi"
 msgstr "Bahasa Hindi"
 
 #: src/main.rs
-msgid "Tagged “{tag}”"
-msgstr "Bertag “{tag}”"
+msgid "Name has “{tag}”"
+msgstr "Nama ada “{tag}”"
 
 #: src/main.rs
 msgid "Automatic"
@@ -147,6 +147,10 @@ msgid "Never"
 msgstr "Tidak pernah"
 
 #: src/main.rs
+msgid "Small"
+msgstr "Kecil"
+
+#: src/main.rs
 msgid "Standard"
 msgstr "Standard"
 
@@ -157,6 +161,10 @@ msgstr "Besar"
 #: src/main.rs
 msgid "Extra large"
 msgstr "Sangat besar"
+
+#: src/main.rs
+msgid "Huge"
+msgstr "Paling besar"
 
 #: src/main.rs
 msgid "Quiet"
@@ -435,12 +443,12 @@ msgid "Play videos through Bluetooth speakers or headphones."
 msgstr "Mainkan video melalui speaker atau headphone Bluetooth."
 
 #: src/main.rs
-msgid "Find speakers"
-msgstr "Cari speaker"
+msgid "Find speakers or headphones"
+msgstr "Cari speaker atau headphone"
 
 #: src/main.rs
-msgid "Put the speaker in pairing mode (usually a long press on its Bluetooth button), then press OK here. It shows up below in a few seconds."
-msgstr "Letakkan speaker dalam mod berpasangan (biasanya tekan lama butang Bluetoothnya), kemudian tekan OK di sini. Ia akan muncul di bawah dalam beberapa saat."
+msgid "Put the speaker or headphones in pairing mode (usually a long press on the Bluetooth button), then press OK here. They show up below in a few seconds."
+msgstr "Letakkan speaker atau headphone dalam mod berpasangan (biasanya tekan lama butang Bluetooth), kemudian tekan OK di sini. Ia akan muncul di bawah dalam beberapa saat."
 
 #: src/main.rs
 msgid "Working…"
@@ -535,12 +543,12 @@ msgid "Needs couchfin-remote"
 msgstr "Perlukan couchfin-remote"
 
 #: src/main.rs
-msgid "All buttons as they are"
-msgstr "Semua butang seperti asal"
+msgid "Not set up"
+msgstr "Belum disediakan"
 
 #: src/main.rs
-msgid "Press each button of your remote once, so buttons that arrive as something else (OK, Back, Home, Menu, play/pause…) work here."
-msgstr "Tekan setiap butang remote anda sekali, supaya butang yang diterima sebagai butang lain (OK, Kembali, Utama, Menu, main/jeda…) berfungsi di sini."
+msgid "For a new remote, or buttons that do nothing: press each of its buttons once when asked, so OK, Back, Home, Menu, play/pause… work here."
+msgstr "Untuk remote baharu, atau butang yang tak berfungsi: tekan setiap butangnya sekali apabila diminta, supaya OK, Kembali, Utama, Menu, main/jeda… berfungsi di sini."
 
 #: src/main.rs
 msgid "Learning buttons needs the couchfin-remote helper running on this device (see the README)."
@@ -622,13 +630,13 @@ msgstr "Volume bunyi"
 msgid "How loud the interface sounds are."
 msgstr "Kekuatan bunyi antara muka."
 
-#: src/main.rs assets/couchfin.lua
-msgid "Size"
-msgstr "Saiz"
+#: src/main.rs
+msgid "Menu size"
+msgstr "Saiz menu"
 
 #: src/main.rs
-msgid "How big text and posters are. Choose Large or Extra large for a small TV or a far-away couch."
-msgstr "Saiz teks dan poster. Pilih Besar atau Sangat besar untuk TV kecil atau sofa yang jauh."
+msgid "How big the menus' text and posters are. Choose Large or Extra large for a small TV or a far-away couch. Subtitle size is in Language."
+msgstr "Saiz teks dan poster menu. Pilih Besar atau Sangat besar untuk TV kecil atau sofa yang jauh. Saiz sari kata ada dalam Bahasa."
 
 #: src/main.rs
 msgid "Screensaver"
@@ -679,8 +687,8 @@ msgid "As in your Jellyfin profile"
 msgstr "Seperti dalam profil Jellyfin anda"
 
 #: src/main.rs
-msgid "The subtitle a video starts with. 简体中文 and 繁體中文 pick that script when the track says which; 中文 (any) takes either. A show keeps the one you switch to while watching."
-msgstr "Sari kata semasa video bermula. 简体中文 dan 繁體中文 memilih tulisan itu jika trek menyatakannya; Bahasa Cina (mana-mana) menerima kedua-duanya. Rancangan mengekalkan pilihan yang anda tukar semasa menonton."
+msgid "The subtitle a video starts with. 简体中文 and 繁體中文 pick that script when the track says which; 中文 (any) takes either. Name has “…” picks a subtitle by a word in its name. A show keeps the one you switch to while watching."
+msgstr "Sari kata yang digunakan apabila video bermula. 简体中文 dan 繁體中文 memilih tulisan itu jika trek menyatakannya; 中文 (mana-mana) memilih kedua-duanya. Nama ada “…” memilih sari kata ikut perkataan dalam namanya. Rancangan akan kekal dengan sari kata yang anda tukar semasa menonton."
 
 #: src/main.rs
 msgid "If not available"
@@ -701,6 +709,14 @@ msgstr "Pilih semasa menonton"
 #: src/main.rs
 msgid "With the second subtitle on: the line on top in a show's first episode."
 msgstr "Apabila sari kata kedua dihidupkan: baris di atas dalam episod pertama sesebuah rancangan."
+
+#: src/main.rs
+msgid "Subtitle size"
+msgstr "Saiz sari kata"
+
+#: src/main.rs
+msgid "How big subtitles are in every video. Also on the control bar while watching."
+msgstr "Saiz sari kata dalam semua video. Boleh juga diubah di bar kawalan semasa menonton."
 
 #: src/main.rs
 msgid "The language a video starts in, when it has more than one."
@@ -747,16 +763,16 @@ msgid "Sign out"
 msgstr "Log keluar"
 
 #: src/main.rs
-msgid "Press OK to sign this user out of this device and show a new Quick Connect code."
-msgstr "Tekan OK untuk log keluar pengguna ini daripada peranti ini dan memaparkan kod Quick Connect baharu."
+msgid "Signs this user out of this TV. Signing in again needs the Jellyfin app or website on a phone, for the Quick Connect code. Asks before it does."
+msgstr "Log keluar pengguna ini dari TV ini. Untuk log masuk semula, anda perlukan aplikasi atau laman web Jellyfin di telefon untuk kod Quick Connect. Akan bertanya dahulu."
 
 #: src/main.rs
 msgid "Restart or turn off"
 msgstr "Mula semula atau matikan"
 
 #: src/main.rs
-msgid "Restart this TV box, or turn it off."
-msgstr "Mulakan semula TV box ini, atau matikannya."
+msgid "Restart this TV box, or turn it off. If the remote does nothing at all, unplug the power and plug it back in."
+msgstr "Mulakan semula atau matikan TV box ini. Jika remote langsung tak berfungsi, cabut palam kuasa dan pasang semula."
 
 #: src/main.rs
 msgid "Version"
@@ -809,6 +825,14 @@ msgstr "Tambah peranti"
 #: src/main.rs
 msgid "My devices"
 msgstr "Peranti saya"
+
+#: src/main.rs
+msgid "Stay signed in"
+msgstr "Kekal log masuk"
+
+#: src/main.rs
+msgid "Sign out {user}"
+msgstr "Log keluar {user}"
 
 #: src/main.rs
 msgid "Add a user…"
@@ -1673,6 +1697,10 @@ msgstr "Bunyi, boost & delay"
 #: assets/couchfin.lua
 msgid "Next episode"
 msgstr "Episod seterusnya"
+
+#: assets/couchfin.lua
+msgid "Size"
+msgstr "Saiz"
 
 #: assets/couchfin.lua
 msgid "Height"

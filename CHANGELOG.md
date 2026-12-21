@@ -8,6 +8,10 @@ All notable changes are listed here. The format follows
 
 ### Added
 
+- **Subtitle size in Settings → Language**, so it can be set before a video starts, not only
+  from the control bar while watching. Display's Size is now called **Menu size**
+- **Sign out asks first** (Stay signed in is highlighted), like Forget learned buttons: one
+  stray OK no longer signs the TV out
 - **The interface in 简体中文, 繁體中文, Bahasa Melayu and 日本語** (Settings → Language →
   Interface language; Automatic follows the system's language). Menus, settings, the player's
   control bar and messages are translated; titles and descriptions come from your Jellyfin
@@ -43,6 +47,10 @@ All notable changes are listed here. The format follows
 
 ### Changed
 
+- **Clearer Settings words**, from a review by first-time users: a subtitle chosen by a word in
+  its name shows as *Name has “study”* (was *Tagged*); Bluetooth's button is *Find speakers or
+  headphones*; Set up remote says *Not set up* and what it is for; Restart or turn off says to
+  unplug the box when even the remote doesn't respond
 - **Settings buttons look like buttons.** Rows that do something now (Preview screensaver, Set
   up remote, Find speakers, Sign out, Restart or turn off, Version) are outlined, with an icon,
   and sit a little apart from the settings above them.
@@ -70,6 +78,9 @@ All notable changes are listed here. The format follows
 
 ### Fixed
 
+- **Settings rows no longer slide over the page title and clock** when a long page scrolls
+- **Long values are no longer cut short** (Sound output's "Speakers (3.5 mm jack)"): a value
+  may use the room its label leaves
 - **The screen froze for about half a minute after the first key press** following a start. The
   first interface sound opened the audio device on the interface thread, and on a Raspberry Pi
   that takes ALSA around 35 seconds. Sounds now play on their own thread, which opens the device

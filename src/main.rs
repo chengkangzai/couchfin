@@ -166,9 +166,16 @@ fn lang_label(token: &str) -> String {
     LANGS
         .iter()
         .find(|l| l.0.eq_ignore_ascii_case(token))
-        .map_or_else(|| trf("Tagged “{tag}”", &[("tag", token)]), |l| tr(l.1).to_string())
+        .map_or_else(|| trf("Name has “{tag}”", &[("tag", token)]), |l| tr(l.1).to_string())
 }
 const CONVERSIONS: [(&str, &str); 3] = [("auto", n_!("Automatic")), ("always", n_!("Always")), ("never", n_!("Never"))];
+/// Subtitle sizes for Settings → Language: (label, mpv sub-scale).
+const SUB_SIZES: [(&str, f32); 5] =
+    [(n_!("Small"), 0.8), (n_!("Standard"), 1.0), (n_!("Large"), 1.25), (n_!("Extra large"), 1.5), (n_!("Huge"), 2.0)];
+/// The index of the value in `list` nearest to `v`.
+fn near_i(v: f32, list: &[f32]) -> usize {
+    list.iter().enumerate().min_by(|a, b| (a.1 - v).abs().total_cmp(&(b.1 - v).abs())).map_or(0, |x| x.0)
+}
 const SIZES: [(&str, f32); 3] = [(n_!("Standard"), 1.0), (n_!("Large"), 1.2), (n_!("Extra large"), 1.4)];
 /// Interface sound volumes: (label, level).
 const VOLUMES: [(&str, f32); 3] = [(n_!("Quiet"), 0.15), (n_!("Medium"), 0.3), (n_!("Loud"), 0.6)];
@@ -665,6 +672,8 @@ enum SettingId {
     Profiles,
     Pin,
     Size,
+    /// Settings → Language → Subtitles: subtitle size (also on the control bar)
+    SubSize,
     Sounds,
     Volume,
     SoundMode,
@@ -1967,9 +1976,9 @@ impl App {
         let searching = self.bt_search_until.is_some();
         let search = (
             SettingId::BtSearch,
-            tr("Find speakers").to_string(),
+            tr("Find speakers or headphones").to_string(),
             if searching { tr("Searching…").to_string() } else { String::new() },
-            tr("Put the speaker in pairing mode (usually a long press on its Bluetooth button), then press OK here. It shows up below in a few seconds.").to_string(),
+            tr("Put the speaker or headphones in pairing mode (usually a long press on the Bluetooth button), then press OK here. They show up below in a few seconds.").to_string(),
         );
         // my devices first (connected, then paired), then Find speakers and what it found
         let mine = self.bt.devices.iter().filter(|d| d.paired || d.connected).count();
@@ -2069,13 +2078,13 @@ impl App {
                     if !remote::helper_up() {
                         tr("Needs couchfin-remote").into()
                     } else if self.remote_map.is_empty() {
-                        tr("All buttons as they are").into()
+                        tr("Not set up").into()
                     } else {
                         format!("{} button(s) learned", self.remote_map.len())
                     },
                     if remote::helper_up() {
                         tr(
-                            "Press each button of your remote once, so buttons that arrive as something else (OK, Back, Home, Menu, play/pause…) work here.",
+                            "For a new remote, or buttons that do nothing: press each of its buttons once when asked, so OK, Back, Home, Menu, play/pause… work here.",
                         )
                     } else {
                         tr("Learning buttons needs the couchfin-remote helper running on this device (see the README).")
@@ -2136,14 +2145,16 @@ impl App {
             CAT_DISPLAY => vec![
                 (
                     SettingId::Size,
-                    tr("Size"),
+                    tr("Menu size"),
                     tr(SIZES
                         .iter()
                         .min_by(|a, b| (a.1 - c.ui_scale).abs().total_cmp(&(b.1 - c.ui_scale).abs()))
                         .unwrap()
                         .0)
                     .into(),
-                    tr("How big text and posters are. Choose Large or Extra large for a small TV or a far-away couch."),
+                    tr(
+                        "How big the menus' text and posters are. Choose Large or Extra large for a small TV or a far-away couch. Subtitle size is in Language.",
+                    ),
                 ),
                 (
                     SettingId::Screensaver,
@@ -2191,7 +2202,7 @@ impl App {
                     tr("First choice"),
                     first(&c.subtitle_prefs, tr("As in your Jellyfin profile")),
                     tr(
-                        "The subtitle a video starts with. 简体中文 and 繁體中文 pick that script when the track says which; 中文 (any) takes either. A show keeps the one you switch to while watching.",
+                        "The subtitle a video starts with. 简体中文 and 繁體中文 pick that script when the track says which; 中文 (any) takes either. Name has “…” picks a subtitle by a word in its name. A show keeps the one you switch to while watching.",
                     ),
                 ));
                 if !c.subtitle_prefs.is_empty() {
@@ -2210,6 +2221,12 @@ impl App {
                         tr("With the second subtitle on: the line on top in a show's first episode."),
                     ));
                 }
+                rows.push((
+                    SettingId::SubSize,
+                    tr("Subtitle size"),
+                    tr(SUB_SIZES[near_i(c.sub_scale, &SUB_SIZES.map(|v| v.1))].0).into(),
+                    tr("How big subtitles are in every video. Also on the control bar while watching."),
+                ));
                 rows.push((
                     SettingId::AudioLang(0),
                     tr("First choice"),
@@ -2262,7 +2279,7 @@ impl App {
                     SettingId::SignOut,
                     tr("Sign out"),
                     c.user_name.clone(),
-                    tr("Press OK to sign this user out of this device and show a new Quick Connect code."),
+                    tr("Signs this user out of this TV. Signing in again needs the Jellyfin app or website on a phone, for the Quick Connect code. Asks before it does."),
                 ));
                 rows
             }
@@ -2271,7 +2288,9 @@ impl App {
                     SettingId::Power,
                     tr("Restart or turn off"),
                     String::new(),
-                    tr("Restart this TV box, or turn it off."),
+                    tr(
+                        "Restart this TV box, or turn it off. If the remote does nothing at all, unplug the power and plug it back in.",
+                    ),
                 ),
                 (SettingId::Update, tr("Version"), String::new(), ""),
                 (
@@ -2309,6 +2328,7 @@ impl App {
                     Some(
                         SettingId::Key(_)
                         | SettingId::Size
+                        | SettingId::SubSize
                         | SettingId::Volume
                         | SettingId::SoundMode
                         | SettingId::Boost
@@ -2450,6 +2470,7 @@ impl App {
             SettingId::Profiles | SettingId::SwitchUser => icons::PEOPLE,
             SettingId::Pin => icons::LOCK,
             SettingId::Size => icons::SIZE,
+            SettingId::SubSize => icons::SUBTITLES,
             SettingId::Sounds => icons::NOTE,
             SettingId::Volume => icons::VOLUME_LOW,
             SettingId::SoundMode => icons::EQUALIZER,
@@ -2484,6 +2505,12 @@ impl App {
             }
             SettingId::Volume => {
                 (VOLUMES.iter().map(|v| tr(v.0).to_string()).collect(), near(c.sound_volume, &VOLUMES.map(|v| v.1)))
+            }
+            SettingId::SubSize => {
+                (SUB_SIZES.iter().map(|v| tr(v.0).to_string()).collect(), near(c.sub_scale, &SUB_SIZES.map(|v| v.1)))
+            }
+            SettingId::SignOut => {
+                (vec![tr("Stay signed in").into(), trf("Sign out {user}", &[("user", &c.user_name)])], 0)
             }
             SettingId::Size => {
                 (SIZES.iter().map(|v| tr(v.0).to_string()).collect(), near(c.ui_scale, &SIZES.map(|v| v.1)))
@@ -3136,6 +3163,21 @@ impl App {
         self.ui.set_remote_open(true);
     }
 
+    /// Settings → Account → Sign out, once confirmed.
+    fn sign_out(&mut self) {
+        self.stop_cast();
+        let cfg = &mut self.api.cfg;
+        let me = cfg.user_id.clone();
+        cfg.accounts.retain(|a| a.user_id != me);
+        cfg.token.clear();
+        cfg.user_id.clear();
+        cfg.user_name.clear();
+        let _ = cfg.save();
+        self.stack.clear();
+        self.page = Page::Home;
+        quick_connect(self);
+    }
+
     /// Settings → Remote → Forget learned buttons.
     fn reset_remote(&mut self) {
         if !remote::helper_up() {
@@ -3409,6 +3451,15 @@ impl App {
                     self.render_settings();
                     return true;
                 }
+                "ok" if id == SettingId::SignOut => {
+                    if self.settings_pick == 1 {
+                        self.sign_out();
+                    } else {
+                        self.page = Page::Settings { cat, focus, pane: 1 };
+                        self.render_settings();
+                    }
+                    return true;
+                }
                 "ok" if id == SettingId::RemoteReset => {
                     self.page = Page::Settings { cat, focus, pane: 1 };
                     if self.settings_pick == 1 {
@@ -3467,18 +3518,9 @@ impl App {
                     return true;
                 }
                 SettingId::SignOut => {
-                    self.stop_cast();
-                    let cfg = &mut self.api.cfg;
-                    let me = cfg.user_id.clone();
-                    cfg.accounts.retain(|a| a.user_id != me);
-                    cfg.token.clear();
-                    cfg.user_id.clear();
-                    cfg.user_name.clear();
-                    let _ = cfg.save();
-                    self.stack.clear();
-                    self.page = Page::Home;
-                    quick_connect(self);
-                    return true;
+                    // a question first, with "Stay signed in" highlighted
+                    self.settings_pick = 0;
+                    self.page = Page::Settings { cat, focus, pane: 2 };
                 }
                 SettingId::Info => return true,
                 SettingId::RemoteSetup => {
@@ -3547,6 +3589,7 @@ impl App {
             }
             SettingId::Volume => cfg.sound_volume = VOLUMES[i.min(VOLUMES.len() - 1)].1,
             SettingId::Size => cfg.ui_scale = SIZES[i.min(SIZES.len() - 1)].1,
+            SettingId::SubSize => cfg.sub_scale = SUB_SIZES[i.min(SUB_SIZES.len() - 1)].1,
             SettingId::Boost => cfg.sound_boost = (i as i32 * 2).clamp(0, player::BOOST_MAX),
             SettingId::UiLang => {
                 cfg.ui_language =
@@ -6046,6 +6089,36 @@ mod tests {
         assert_eq!(App::CATS[about], "About");
     }
 
+    #[test]
+    fn sign_out_asks_first_and_stay_is_highlighted() {
+        let mut a = app(cfg(false));
+        a.api.cfg.token = "t".into();
+        a.api.cfg.user_name = "mei".into();
+        let at = a.settings_rows(CAT_ACCOUNT).iter().position(|r| r.0 == SettingId::SignOut).unwrap();
+        a.page = Page::Settings { cat: CAT_ACCOUNT, focus: at, pane: 1 };
+        a.key("ok");
+        assert!(matches!(a.page, Page::Settings { pane: 2, .. }), "a question, not signed out yet");
+        assert_eq!(a.api.cfg.token, "t");
+        let (opts, cur) = a.setting_options(SettingId::SignOut).unwrap();
+        assert_eq!((opts.as_slice(), cur), (["Stay signed in".to_string(), "Sign out mei".to_string()].as_slice(), 0));
+        a.key("ok"); // a stray second press keeps them signed in
+        assert_eq!(a.api.cfg.token, "t");
+        assert!(matches!(a.page, Page::Settings { pane: 1, .. }));
+    }
+
+    #[test]
+    fn subtitle_size_is_under_language_and_menu_size_says_so() {
+        let mut a = app(cfg(false));
+        let rows = a.settings_rows(CAT_LANG);
+        let r = rows.iter().find(|r| r.0 == SettingId::SubSize).expect("Subtitle size row");
+        assert_eq!((r.1.as_str(), r.2.as_str()), ("Subtitle size", "Standard"));
+        let (opts, _) = a.setting_options(SettingId::SubSize).unwrap();
+        a.set_option(SettingId::SubSize, opts.iter().position(|o| o == "Extra large").unwrap());
+        assert_eq!(a.api.cfg.sub_scale, 1.5);
+        let display = a.settings_rows(CAT_DISPLAY);
+        assert!(display.iter().any(|r| r.0 == SettingId::Size && r.1 == "Menu size"), "not just Size");
+    }
+
     fn open_power_menu_from_settings(a: &mut App) {
         let about = App::CATS.len() - 1;
         a.page = Page::Settings { cat: about, focus: 0, pane: 1 };
@@ -6331,7 +6404,7 @@ mod tests {
         assert_eq!(App::CATS[CAT_LANG], "Language");
         assert_eq!(
             ids(&a),
-            [SettingId::UiLang, SettingId::SubLang(0), SettingId::AudioLang(0)],
+            [SettingId::UiLang, SettingId::SubLang(0), SettingId::SubSize, SettingId::AudioLang(0)],
             "no Then, no Top line yet"
         );
         assert_eq!(value(&a, SettingId::SubLang(0)).as_deref(), Some("As in your Jellyfin profile"));
@@ -6369,7 +6442,7 @@ mod tests {
         // a hand-written entry is shown and kept
         a.api.cfg.subtitle_prefs = vec!["study".into()];
         let (opts, cur) = a.setting_options(SettingId::SubLang(0)).unwrap();
-        assert_eq!(opts[cur], "Tagged “study”", "a tag, not a language");
+        assert_eq!(opts[cur], "Name has “study”", "a tag, not a language");
         a.set_option(SettingId::SubLang(0), cur);
         assert_eq!(a.api.cfg.subtitle_prefs, ["study"]);
     }

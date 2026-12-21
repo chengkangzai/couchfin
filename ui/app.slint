@@ -1334,8 +1334,9 @@ export component AppWindow inherits Window {
             property <length> offset: max(0px, min((root.settings-picker.length - shown) * opt-h, (root.settings-pick - 3) * opt-h));
             // a long list says there's more above or below, so choices out of view aren't missed
             property <bool> scrolls: root.settings-picker.length > shown;
-            property <bool> more-up: offset > 0px;
-            property <bool> more-down: offset < (root.settings-picker.length - shown) * opt-h;
+            // (1px of slack: the two sides are the same sum, but rounded apart)
+            property <bool> more-up: offset > 1px;
+            property <bool> more-down: offset + 1px < (root.settings-picker.length - shown) * opt-h;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
             width: 440px * Theme.scale;

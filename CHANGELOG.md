@@ -13,6 +13,10 @@ All notable changes are listed here. The format follows
   setups bind the keys to the new `couchfin --volume up|down|mute`, which works with
   PipeWire or plain ALSA. Each press lands on a round number (65, 70, 75…). The bar also
   shows over YouTube, games and other apps the kiosk opens
+- **Raspberry Pi sound through PipeWire**: connect a speaker and the sound moves to it at
+  once in every app, mid-film or mid-game, YouTube and RetroArch included (before, only
+  Couchfin followed; other apps kept playing where they started). The limiter, the output
+  choice in Settings and the volume keys work as before. `tv-audio-mode alsa` switches back
 - **Bluetooth speakers stay connected**: the Raspberry Pi setup keeps a speaker's audio stream
   open for 5 minutes after the last sound. Closing it between interface sounds made some
   speakers (Logitech X50) refuse the reopen, and the connection dropped within a minute

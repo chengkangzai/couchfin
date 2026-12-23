@@ -128,6 +128,12 @@ pub fn current(d: &Path) -> String {
     std::fs::read_to_string(d.join("current")).map(|s| s.trim().to_string()).unwrap_or_default()
 }
 
+/// Whether the sound server moves playing sound to a new output by itself (the helper runs
+/// with PipeWire): then nothing needs reopening when the output changes.
+pub fn moves_itself(d: &Path) -> bool {
+    std::fs::read_to_string(d.join("backend")).is_ok_and(|s| s.trim() == "pipewire")
+}
+
 /// Asks the helper for another output. Written whole and renamed into place, so the helper
 /// never reads half a line.
 pub fn choose(d: &Path, id: &str) -> std::io::Result<()> {
@@ -157,6 +163,18 @@ mod tests {
         let own = parse("bt:AA\tLogitech X50\n", "bt:AA", "auto");
         assert_eq!(own.list[0].1, "Logitech X50", "a speaker's own name stays");
         crate::i18n::set_language("en");
+    }
+
+    #[test]
+    fn pipewire_moves_the_sound_itself() {
+        let d = std::env::temp_dir().join(format!("cf-backend-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        assert!(!moves_itself(&d), "an older helper writes no backend");
+        std::fs::write(d.join("backend"), "alsa\n").unwrap();
+        assert!(!moves_itself(&d));
+        std::fs::write(d.join("backend"), "pipewire\n").unwrap();
+        assert!(moves_itself(&d));
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

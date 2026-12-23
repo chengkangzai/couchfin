@@ -2702,7 +2702,9 @@ impl App {
         let first = self.out_current.is_empty();
         self.out_current = now;
         if !first {
-            self.sounds.reopen();
+            if !output::moves_itself(&self.audio_dir) {
+                self.sounds.reopen();
+            }
             // a device just plugged in or connected took over (Automatic): say where sound went
             if let Some(o) = output::read(&self.audio_dir)
                 && o.choice == output::AUTO

@@ -831,9 +831,12 @@ pub async fn play(
                 _ = out_tick.tick() => {
                     let now = crate::output::current(&audio_dir);
                     if now != out_now {
-                        eprintln!("[player] sound output now {now:?}: reopening it");
                         out_now = now;
-                        ipc.cmd(json!(["ao-reload"])).await;
+                        // PipeWire moves the sound itself; reopening would only make a gap
+                        if !crate::output::moves_itself(&audio_dir) {
+                            eprintln!("[player] sound output now {out_now:?}: reopening it");
+                            ipc.cmd(json!(["ao-reload"])).await;
+                        }
                     }
                     continue;
                 }

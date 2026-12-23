@@ -67,12 +67,43 @@ Couchfin, so it works the same for every app on the box:
   Debian 12+ desktops): nothing to do. It moves the sound to a speaker as soon as it
   connects, and back when it disconnects. Install `libspa-0.2-bluetooth` (Debian/Ubuntu) if
   pairing works but there's no sound.
-- **Plain ALSA** (a minimal TV box such as the [Raspberry Pi setup](raspberry-pi.md)): install
-  [bluez-alsa](https://github.com/arkq/bluez-alsa) and the small `tv-audio-follow` helper
-  below.
+- **A TV box with no desktop** (such as the [Raspberry Pi setup](raspberry-pi.md)): PipeWire
+  as the TV's user plus the small `tv-audio-follow` helper, below. That is what the Raspberry
+  Pi setup uses. Plain ALSA with [bluez-alsa](https://github.com/arkq/bluez-alsa) also works,
+  with one limit: apps other than Couchfin move to a new speaker only when they open the
+  sound again.
 
 If **Pair and connect** says the device has no Bluetooth audio service, neither of these is
 installed.
+
+## A TV box: PipeWire and tv-audio-follow
+
+```sh
+sudo apt install bluez pipewire pipewire-pulse pipewire-alsa wireplumber \
+    libspa-0.2-bluetooth swh-plugins
+sudo rfkill unblock bluetooth
+sudo mkdir -p /etc/tv-audio /etc/pipewire/pipewire.conf.d /etc/wireplumber/wireplumber.conf.d
+sudo cp contrib/raspberry-pi/pipewire/60-tv-limiter.conf /etc/pipewire/pipewire.conf.d/
+sudo cp contrib/raspberry-pi/pipewire/50-tv.conf /etc/wireplumber/wireplumber.conf.d/
+sudo cp contrib/raspberry-pi/bluetooth/asound.conf.in /etc/tv-audio/
+sudo install -m 755 contrib/raspberry-pi/bluetooth/tv-audio-follow /usr/local/bin/
+sudo install -m 755 contrib/raspberry-pi/pipewire/tv-audio-mode /usr/local/bin/
+sudo cp contrib/raspberry-pi/bluetooth/tv-audio-follow.service /etc/systemd/system/
+sudo systemctl enable tv-audio-follow
+sudo tv-audio-mode pipewire     # PW_USER=<name> if the TV's user isn't "pi"
+```
+
+PipeWire runs as the TV's user and starts at boot (`loginctl enable-linger`). The helper
+picks the speaker (Settings → Sound → Sound output, or Automatic: the one connected last)
+and makes it PipeWire's default; every app's sound, playing or not, moves there at once:
+Couchfin, mpv, YouTube, games. On its way it passes the TV limiter (`60-tv-limiter.conf`,
+a WirePlumber smart filter, +6 dB with peaks held at -1 dB), whichever speaker that is.
+`50-tv.conf` keeps apps following the default, keeps a speaker on music quality, starts a
+new speaker at 80% and turns sound cards' volume in software, leaving the level the helper
+set once (below).
+
+`sudo tv-audio-mode alsa` goes back to bluez-alsa and the ALSA template, and
+`tv-audio-mode` says which is in use.
 
 ## Plain ALSA: bluez-alsa and tv-audio-follow
 

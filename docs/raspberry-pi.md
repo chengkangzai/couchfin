@@ -105,7 +105,8 @@ without a sound server, set `COUCHFIN_MPV_ARGS="--ao=alsa --audio-device=alsa/hd
 (`mpv --audio-device=help` lists the names).
 
 For Bluetooth speakers, USB sound cards, and a limiter so the volume keys never crackle,
-see [bluetooth.md](bluetooth.md#plain-alsa-bluez-alsa-and-tv-audio-follow).
+see [bluetooth.md](bluetooth.md#a-tv-box-pipewire-and-tv-audio-follow): PipeWire as the TV's
+user, so a speaker that connects takes the sound at once in every app.
 
 **Volume keys**: the kiosk config ([sway-kiosk.conf](../contrib/raspberry-pi/sway-kiosk.conf))
 sends them to `couchfin --volume up|down|mute`. Couchfin changes the volume and shows a bar

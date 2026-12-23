@@ -1,13 +1,14 @@
 #!/bin/bash
 # Decides where the TV's sound goes: the 3.5 mm jack, the TV over HDMI, a USB sound card or
-# headset, an add-on sound board, or a Bluetooth speaker. For boxes with plain ALSA and
-# bluez-alsa (PipeWire does this by itself). Nothing is set up per device: whatever can play
-# is listed, and a device that's plugged in or connected is used at once.
+# headset, an add-on sound board, or a Bluetooth speaker. Nothing is set up per device:
+# whatever can play is listed, and a device that's plugged in or connected is used at once.
 #
 # Every couple of seconds it lists the outputs that can play right now, reads which one
-# Couchfin's Settings → Sound → Sound output asked for, and when the answer changes rewrites
-# /etc/asound.conf from a template. Apps pick that up when they next open the sound device
-# (each new video), so it works for YouTube, Kodi and the rest too.
+# Couchfin's Settings → Sound → Sound output asked for, and when the answer changes:
+#  - with PipeWire (/etc/tv-audio/mode says "pipewire", see tv-audio-mode): makes that
+#    speaker PipeWire's default, and every app's sound moves there at once, playing or not;
+#  - with plain ALSA and bluez-alsa: rewrites /etc/asound.conf from a template. Apps pick that
+#    up when they next open the sound device (each new video).
 #
 # $STATE (default /var/lib/tv-audio), shared with Couchfin:
 #   outputs  one "id<TAB>label" per line, what can play now (written here)
@@ -23,6 +24,9 @@ STATE=${STATE:-/var/lib/tv-audio}
 LOCAL_CARD=${LOCAL_CARD:-Headphones}
 LOCAL_LABEL=${LOCAL_LABEL:-Speakers (3.5 mm jack)}
 EVERY=${EVERY:-2}
+MODE=$(cat "${MODE_FILE:-/etc/tv-audio/mode}" 2>/dev/null || echo alsa)
+# whose PipeWire: the TV's user
+PW_USER=${PW_USER:-pi}
 
 mkdir -p "$STATE"
 chgrp audio "$STATE" 2>/dev/null && chmod 2775 "$STATE"
@@ -139,15 +143,69 @@ pcm() {
 
 put() { printf '%s' "$2" >"$STATE/.$1" && mv "$STATE/.$1" "$STATE/$1"; }
 
+pw() {
+    local uid
+    uid=$(id -u "$PW_USER") || return 1
+    runuser -u "$PW_USER" -- env XDG_RUNTIME_DIR="/run/user/$uid" "$@"
+}
+
+# PipeWire's id for the speaker of an output id, if it is there yet (a Bluetooth speaker's
+# appears a few seconds after it connects)
+pw_sink() {
+    pw pw-dump 2>/dev/null | python3 -c '
+import json, sys, glob
+want, local = sys.argv[1], sys.argv[2]
+cards = {}
+for d in glob.glob("/proc/asound/card[0-9]*"):
+    try:
+        cards[open(d + "/id").read().strip()] = d.rsplit("card", 1)[1]
+    except OSError:
+        pass
+kind, _, arg = want.partition(":")
+card = cards.get(local if kind == "jack" else arg)
+best = None
+for o in json.load(sys.stdin):
+    p = ((o.get("info") or {}).get("props")) or {}
+    if o.get("type") != "PipeWire:Interface:Node" or p.get("media.class") != "Audio/Sink":
+        continue
+    if kind == "bt":
+        if str(p.get("api.bluez5.address", "")).upper() == arg.upper():
+            best = o["id"]
+    elif card is not None and str(p.get("alsa.card", p.get("api.alsa.card", ""))) == card:
+        # an HDMI card has one sink per port: the first
+        dev = int(p.get("alsa.device", p.get("api.alsa.pcm.device", 0)) or 0)
+        if best is None or dev == 0:
+            best = o["id"]
+if best is not None:
+    print(best)
+' "$1" "$LOCAL_CARD"
+}
+
+# sends the sound to an output; fails when it can't yet
+use() {
+    if [ "$MODE" = pipewire ]; then
+        local sink
+        sink=$(pw_sink "$1") && [ -n "$sink" ] && pw wpctl set-default "$sink"
+    else
+        sed "s|@OUTPUT@|$(pcm "$1")|" "$TEMPLATE" >"$OUT.tmp" && mv "$OUT.tmp" "$OUT"
+    fi
+}
+
+if [ "$MODE" = pipewire ]; then
+    # apps play through PipeWire (pipewire-alsa's default); nothing of ours in the way
+    printf '%s\n' "# PipeWire mode (tv-audio-mode): ALSA apps play through PipeWire, which follows" \
+        "# the speaker tv-audio-follow makes the default. The ALSA template is not used." >"$OUT"
+fi
+put backend "$MODE"$'\n'
+
 cur=""
 while :; do
     list=$(outputs)
     remember "$list"
     want=$(tr -cd 'a-zA-Z0-9:_-' <"$STATE/choice" 2>/dev/null)
     now=$(pick "$list" "${want:-auto}")
-    if [ "$now" != "$cur" ]; then
-        sed "s|@OUTPUT@|$(pcm "$now")|" "$TEMPLATE" >"$OUT.tmp" && mv "$OUT.tmp" "$OUT"
-        echo "sound goes to ${now:-nothing}"
+    if [ "$now" != "$cur" ] && [ -n "$now" ] && use "$now"; then
+        echo "sound goes to $now"
         cur=$now
     fi
     [ "$list"$'\n' != "$(cat "$STATE/outputs" 2>/dev/null)"$'\n' ] && put outputs "$list"$'\n'

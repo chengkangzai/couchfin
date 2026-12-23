@@ -1,0 +1,52 @@
+#!/bin/bash
+# Switches the TV's sound between PipeWire and plain ALSA + bluez-alsa, and back.
+#
+#   tv-audio-mode pipewire   PipeWire + WirePlumber, as the TV's user (started at boot)
+#   tv-audio-mode alsa       bluez-alsa, and /etc/asound.conf written by tv-audio-follow
+#   tv-audio-mode            which one is in use
+#
+# With PipeWire, sound moves to a speaker the moment it connects, even mid-film, in every app
+# (YouTube, games, Couchfin). With ALSA, apps other than Couchfin keep playing where they
+# started until they open the sound again. Needs: pipewire pipewire-pulse pipewire-alsa
+# wireplumber libspa-0.2-bluetooth swh-plugins, and the two .conf files next to this script
+# in /etc/pipewire/pipewire.conf.d and /etc/wireplumber/wireplumber.conf.d.
+set -eu
+U=${PW_USER:-pi}
+MODE_FILE=/etc/tv-audio/mode
+UNITS="pipewire.socket pipewire.service pipewire-pulse.socket pipewire-pulse.service wireplumber.service"
+usr() { systemctl --user -M "$U@" "$@"; }
+now() { cat "$MODE_FILE" 2>/dev/null || echo alsa; }
+
+case ${1:-} in
+pipewire)
+    systemctl disable --now bluealsa-aplay.service bluealsa.service 2>/dev/null || true
+    # unmasked (the alsa mode masks them so a login can't start them)
+    for u in $UNITS filter-chain.service; do
+        [ "$(readlink "/etc/systemd/user/$u" 2>/dev/null)" = /dev/null ] && rm "/etc/systemd/user/$u"
+    done
+    loginctl enable-linger "$U"
+    usr daemon-reload
+    usr enable --now pipewire.socket pipewire-pulse.socket wireplumber.service
+    echo pipewire >"$MODE_FILE"
+    systemctl restart tv-audio-follow
+    ;;
+alsa)
+    usr disable --now wireplumber.service pipewire-pulse.socket pipewire.socket 2>/dev/null || true
+    usr stop pipewire.service pipewire-pulse.service 2>/dev/null || true
+    for u in $UNITS; do ln -sf /dev/null "/etc/systemd/user/$u"; done
+    usr daemon-reload
+    echo alsa >"$MODE_FILE"
+    systemctl enable --now bluealsa.service
+    systemctl enable --now bluealsa-aplay.service 2>/dev/null || true
+    systemctl restart tv-audio-follow
+    ;;
+"")
+    echo "$(now)"
+    exit
+    ;;
+*)
+    echo "usage: tv-audio-mode [pipewire|alsa]" >&2
+    exit 2
+    ;;
+esac
+echo "Sound now uses $(now). Apps that were playing open the sound again when restarted."

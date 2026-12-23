@@ -75,7 +75,16 @@ full_volume() {
     amixer -c "$card" scontrols 2>/dev/null | sed -n "s/^Simple mixer control '\(.*\)',0$/\1/p" |
         while read -r ctl; do
             amixer -c "$card" sget "$ctl" 2>/dev/null | grep -q 'Capabilities:.*pvolume' || continue
-            amixer -q -c "$card" sset "$ctl" 100% unmute 2>/dev/null || amixer -q -c "$card" sset "$ctl" 100%
+            case $ctl in
+            # an input played back through the speaker (a headset mic): off, or it hisses,
+            # howls and pumps the music
+            *Mic* | *Line* | *CD* | *Aux* | *Capture* | *Loopback* | *Sidetone*)
+                amixer -q -c "$card" sset "$ctl" 0% mute 2>/dev/null || amixer -q -c "$card" sset "$ctl" 0%
+                ;;
+            *)
+                amixer -q -c "$card" sset "$ctl" 100% unmute 2>/dev/null || amixer -q -c "$card" sset "$ctl" 100%
+                ;;
+            esac
         done
 }
 

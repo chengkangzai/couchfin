@@ -16,7 +16,8 @@ All notable changes are listed here. The format follows
 - **Any sound card, plugged in and used**: the Raspberry Pi audio helper lists USB sound
   cards and headsets and add-on boards as well as the jack, HDMI and Bluetooth. Automatic
   switches to whatever was connected last, turns a new card's own volume up (USB cards often
-  start at -20 dB), and Couchfin says where the sound went
+  start at -20 dB) but keeps a headset mic's playback off, so it can't hiss or howl
+  through the speaker, and Couchfin says where the sound went
 - **Game controllers**: Settings → Bluetooth finds and pairs Bluetooth gamepads (Low Energy
   ones such as newer Xbox pads too), with their own icon. Any pad, wired or Bluetooth, works
   as a remote in Couchfin (D-pad or stick to move, A for OK, B for Back, Home for Home, the

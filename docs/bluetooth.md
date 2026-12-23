@@ -84,6 +84,10 @@ sudo cp contrib/raspberry-pi/bluetooth/asound.conf.in /etc/tv-audio/
 sudo install -m 755 contrib/raspberry-pi/bluetooth/tv-audio-follow /usr/local/bin/
 sudo cp contrib/raspberry-pi/bluetooth/tv-audio-follow.service /etc/systemd/system/
 sudo systemctl enable --now tv-audio-follow
+# keep a speaker's stream open between sounds (some speakers drop the link otherwise)
+sudo mkdir -p /etc/systemd/system/bluealsa.service.d
+sudo cp contrib/raspberry-pi/bluetooth/bluealsa-keep-alive.conf /etc/systemd/system/bluealsa.service.d/keep-alive.conf
+sudo systemctl daemon-reload && sudo systemctl restart bluealsa
 ```
 
 `tv-audio-follow` checks every two seconds what can play (the jack, an HDMI screen that
@@ -102,9 +106,10 @@ TV user must be in that group):
 | `choice` | Couchfin | `auto`, or an id from `outputs` |
 
 Ids are `jack`, `hdmi:<card>`, `usb:<card>`, `card:<card>` and `bt:<address>`. A sound
-card that appears has its own volume turned to full once: the volume keys turn the
-template's one volume, which every output goes through, and USB cards often start at
--20 dB. Another distribution can offer the same
+card seen for the first time has its own volume set once, to -12 dB (`CARD_LEVEL`): the
+volume keys turn the template's one volume, which every output goes through, so a USB card
+left at its usual -20 dB stays quiet, while at full volume many distort on loud music. Its
+mic and line inputs are kept out of the speaker. A level tuned by hand is kept. Another distribution can offer the same
 setting by keeping these files up to date its own way (`COUCHFIN_AUDIO_DIR` points Couchfin
 at another folder).
 

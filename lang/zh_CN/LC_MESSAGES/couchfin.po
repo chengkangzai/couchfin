@@ -255,6 +255,18 @@ msgid "Yesterday"
 msgstr "昨天"
 
 #: src/main.rs
+msgid "Couldn't change the volume on this device."
+msgstr "无法调整这台设备的音量。"
+
+#: src/main.rs
+msgid "Muted"
+msgstr "静音"
+
+#: src/main.rs
+msgid "Volume"
+msgstr "音量"
+
+#: src/main.rs
 msgid "Couldn't load home: {error}"
 msgstr "无法加载主页：{error}"
 
@@ -399,8 +411,8 @@ msgid "About"
 msgstr "关于"
 
 #: src/main.rs
-msgid "Where the sound comes out: this box's speakers, the TV over HDMI, or a Bluetooth speaker. Automatic switches to a Bluetooth speaker when it connects and back when it goes. Changes within a couple of seconds, a video that's playing included."
-msgstr "声音从哪里输出：本机扬声器、通过 HDMI 的电视，或蓝牙音箱。选择自动时，蓝牙音箱连接后切换到音箱，断开后切换回来。几秒内生效，正在播放的视频也会切换。"
+msgid "Where the sound comes out: this box's speakers, the TV over HDMI, a USB sound card or headset, or a Bluetooth speaker. Automatic switches to whatever you plug in or connect, and back when it goes. Changes within a couple of seconds, a video that's playing included."
+msgstr "声音从哪里出来：本机的扬声器、通过 HDMI 的电视、USB 声卡或耳机，或蓝牙音箱。自动模式会切换到你刚插上或连接的设备，拔掉后再切回来。几秒内生效，正在播放的视频也一样。"
 
 #: src/main.rs
 msgid "{chosen} can't play right now, so sound goes to {current} until it can."
@@ -863,6 +875,10 @@ msgid "Forget {count} learned buttons"
 msgstr "忘记 {count} 个已学习的按钮"
 
 #: src/main.rs
+msgid "Sound now plays through {output}."
+msgstr "声音现在从 {output} 播放。"
+
+#: src/main.rs
 msgid "Sound output: {output}."
 msgstr "声音输出：{output}。"
 
@@ -1303,8 +1319,8 @@ msgid "Latest in {library}"
 msgstr "{library} 最新"
 
 #: src/output.rs
-msgid "Automatic: a Bluetooth speaker when one is connected"
-msgstr "自动：连接蓝牙音箱时使用音箱"
+msgid "Automatic: the speaker or headphones connected last"
+msgstr "自动：最后连接的音箱或耳机"
 
 #: src/output.rs
 msgid "{output} (not connected)"

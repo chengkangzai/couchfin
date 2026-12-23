@@ -240,6 +240,7 @@ fn cast_to_mpv(c: &crate::cast::Cmd, has_next: bool) -> Option<Value> {
         Cmd::Mute(Some(m)) => json!(["set_property", "mute", m]),
         Cmd::Mute(None) => json!(["cycle", "mute"]),
         Cmd::Message(m) => json!(["show-text", m, 5000]),
+        Cmd::Osd(m) => json!(["show-text", m, 1500]),
         Cmd::Key(k) => json!([
             "keypress",
             match *k {

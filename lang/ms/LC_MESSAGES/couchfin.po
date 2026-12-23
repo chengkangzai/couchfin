@@ -255,6 +255,18 @@ msgid "Yesterday"
 msgstr "Semalam"
 
 #: src/main.rs
+msgid "Couldn't change the volume on this device."
+msgstr "Tidak dapat mengubah kelantangan peranti ini."
+
+#: src/main.rs
+msgid "Muted"
+msgstr "Disenyapkan"
+
+#: src/main.rs
+msgid "Volume"
+msgstr "Kelantangan"
+
+#: src/main.rs
 msgid "Couldn't load home: {error}"
 msgstr "Tidak dapat memuatkan Laman Utama: {error}"
 
@@ -399,8 +411,8 @@ msgid "About"
 msgstr "Perihal"
 
 #: src/main.rs
-msgid "Where the sound comes out: this box's speakers, the TV over HDMI, or a Bluetooth speaker. Automatic switches to a Bluetooth speaker when it connects and back when it goes. Changes within a couple of seconds, a video that's playing included."
-msgstr "Tempat bunyi keluar: speaker TV box ini, TV melalui HDMI atau speaker Bluetooth. Automatik bertukar ke speaker Bluetooth apabila ia bersambung dan bertukar semula apabila ia terputus. Bertukar dalam beberapa saat, termasuk video yang sedang dimainkan."
+msgid "Where the sound comes out: this box's speakers, the TV over HDMI, a USB sound card or headset, or a Bluetooth speaker. Automatic switches to whatever you plug in or connect, and back when it goes. Changes within a couple of seconds, a video that's playing included."
+msgstr "Tempat bunyi keluar: speaker peranti ini, TV melalui HDMI, kad bunyi atau set kepala USB, atau speaker Bluetooth. Automatik bertukar kepada apa sahaja yang anda pasang atau sambungkan, dan kembali apabila ia dicabut. Berubah dalam beberapa saat, termasuk video yang sedang dimainkan."
 
 #: src/main.rs
 msgid "{chosen} can't play right now, so sound goes to {current} until it can."
@@ -863,6 +875,10 @@ msgid "Forget {count} learned buttons"
 msgstr "Lupakan {count} butang yang dipelajari"
 
 #: src/main.rs
+msgid "Sound now plays through {output}."
+msgstr "Bunyi kini dimainkan melalui {output}."
+
+#: src/main.rs
 msgid "Sound output: {output}."
 msgstr "Output bunyi: {output}."
 
@@ -1303,8 +1319,8 @@ msgid "Latest in {library}"
 msgstr "Terkini dalam {library}"
 
 #: src/output.rs
-msgid "Automatic: a Bluetooth speaker when one is connected"
-msgstr "Automatik: speaker Bluetooth apabila ada yang bersambung"
+msgid "Automatic: the speaker or headphones connected last"
+msgstr "Automatik: speaker atau headphone yang terakhir disambungkan"
 
 #: src/output.rs
 msgid "{output} (not connected)"

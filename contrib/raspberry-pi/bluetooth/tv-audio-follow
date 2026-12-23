@@ -1,6 +1,8 @@
 #!/bin/bash
-# Decides where the TV's sound goes: the 3.5 mm jack, the TV over HDMI, or a Bluetooth
-# speaker. For boxes with plain ALSA and bluez-alsa (PipeWire does this by itself).
+# Decides where the TV's sound goes: the 3.5 mm jack, the TV over HDMI, a USB sound card or
+# headset, an add-on sound board, or a Bluetooth speaker. For boxes with plain ALSA and
+# bluez-alsa (PipeWire does this by itself). Nothing is set up per device: whatever can play
+# is listed, and a device that's plugged in or connected is used at once.
 #
 # Every couple of seconds it lists the outputs that can play right now, reads which one
 # Couchfin's Settings → Sound → Sound output asked for, and when the answer changes rewrites
@@ -11,7 +13,8 @@
 #   outputs  one "id<TAB>label" per line, what can play now (written here)
 #   current  the id in use (written here)
 #   choice   "auto", or an id from outputs (written by Couchfin; group audio may write)
-# "auto" means a connected Bluetooth speaker if there is one, else the 3.5 mm jack. A choice
+# "auto" means the device connected last (Bluetooth, USB or another sound card, like a phone
+# does), else the 3.5 mm jack, else HDMI. Unplug it and the one before takes over. A choice
 # that can't play now (a speaker that is off) falls back to auto until it can.
 set -u
 TEMPLATE=${TEMPLATE:-/etc/tv-audio/asound.conf.in}
@@ -26,16 +29,36 @@ chgrp audio "$STATE" 2>/dev/null && chmod 2775 "$STATE"
 [ -f "$STATE/choice" ] || echo auto >"$STATE/choice"
 chgrp audio "$STATE/choice" 2>/dev/null && chmod 664 "$STATE/choice"
 
+# a card's own name, as /proc/asound/cards gives it ("USB Audio Device")
+card_name() {
+    sed -n "s/^ *$1 \[[^]]*\]: [^ ]* - //p" /proc/asound/cards | head -n1
+}
+
 outputs() {
     [ -e "/proc/asound/$LOCAL_CARD" ] && printf 'jack\t%s\n' "$LOCAL_LABEL"
-    # an HDMI port with a screen that says it plays sound
-    for eld in /proc/asound/card*/eld#*; do
-        [ -e "$eld" ] || continue
-        name=$(sed -n 's/^monitor_name[[:space:]]*//p' "$eld")
-        sads=$(sed -n 's/^sad_count[[:space:]]*//p' "$eld")
-        [ -n "$name" ] && [ "${sads:-0}" -gt 0 ] || continue
-        card=$(cat "$(dirname "$eld")/id")
-        printf 'hdmi:%s\tTV over HDMI (%s)\n' "$card" "$name"
+    for dir in /proc/asound/card[0-9]*; do
+        [ -d "$dir" ] || continue
+        compgen -G "$dir/pcm*p" >/dev/null || continue # it can't play
+        id=$(cat "$dir/id")
+        [ "$id" = "$LOCAL_CARD" ] && continue
+        n=${dir#/proc/asound/card}
+        if compgen -G "$dir/eld#*" >/dev/null; then
+            # an HDMI port, offered while a screen that plays sound is plugged in
+            for eld in "$dir"/eld#*; do
+                name=$(sed -n 's/^monitor_name[[:space:]]*//p' "$eld")
+                sads=$(sed -n 's/^sad_count[[:space:]]*//p' "$eld")
+                [ -n "$name" ] && [ "${sads:-0}" -gt 0 ] || continue
+                printf 'hdmi:%s\tTV over HDMI (%s)\n' "$id" "$name"
+                break
+            done
+        elif [ -e "$dir/usbid" ]; then
+            name=$(card_name "$n")
+            case $name in *USB* | *usb*) ;; *) name="$name (USB)" ;; esac
+            printf 'usb:%s\t%s\n' "$id" "${name:-USB sound}"
+        else
+            name=$(card_name "$n")
+            printf 'card:%s\t%s\n' "$id" "${name:-$id}"
+        fi
     done
     bluetoothctl devices Connected 2>/dev/null | while read -r _ mac _; do
         info=$(bluetoothctl info "$mac" 2>/dev/null)
@@ -44,22 +67,55 @@ outputs() {
     done
 }
 
+# A sound card's own volume to full, once when it appears: the volume keys turn "Boost"
+# (asound.conf.in), which every output goes through, so a card left at its own low default
+# would stay quiet however far they go up. USB cards often start at -20 dB.
+full_volume() {
+    local card=$1 ctl
+    amixer -c "$card" scontrols 2>/dev/null | sed -n "s/^Simple mixer control '\(.*\)',0$/\1/p" |
+        while read -r ctl; do
+            amixer -c "$card" sget "$ctl" 2>/dev/null | grep -q 'Capabilities:.*pvolume' || continue
+            amixer -q -c "$card" sset "$ctl" 100% unmute 2>/dev/null || amixer -q -c "$card" sset "$ctl" 100%
+        done
+}
+
+# When each output appeared, so "auto" can prefer the newest. Outputs there at start count
+# as appearing in list order, Bluetooth last (a connected speaker wins over a USB card).
+declare -A SEEN
+TICK=0
+remember() {
+    local list=$1 id now
+    now=$(date +%s)
+    for id in "${!SEEN[@]}"; do grep -q "^$id"$'\t' <<<"$list" || unset "SEEN[$id]"; done
+    while IFS=$'\t' read -r id _; do
+        [ -n "$id" ] && [ -z "${SEEN[$id]:-}" ] || continue
+        SEEN[$id]=$((now * 100 + TICK++ % 100))
+        case $id in usb:* | card:*) full_volume "${id#*:}" ;; esac
+    done < <(grep -v '^bt:' <<<"$list"; grep '^bt:' <<<"$list")
+}
+
 # the output to use, from what can play ($1) and what was asked for ($2)
 pick() {
-    local list=$1 want=$2
+    local list=$1 want=$2 id best="" at=-1
     if [ "$want" != auto ] && grep -q "^$want"$'\t' <<<"$list"; then
         echo "$want"
         return
     fi
-    local bt
-    bt=$(grep -m1 '^bt:' <<<"$list" | cut -f1)
-    if [ -n "$bt" ]; then echo "$bt"; else head -n1 <<<"$list" | cut -f1; fi
+    # the external device connected last
+    while IFS=$'\t' read -r id _; do
+        case $id in bt:* | usb:* | card:*) ;; *) continue ;; esac
+        [ "${SEEN[$id]:-0}" -gt "$at" ] && { best=$id; at=${SEEN[$id]:-0}; }
+    done <<<"$list"
+    [ -n "$best" ] || best=$(grep -m1 '^jack'$'\t' <<<"$list" | cut -f1)
+    [ -n "$best" ] || best=$(head -n1 <<<"$list" | cut -f1)
+    echo "$best"
 }
 
 pcm() {
     case $1 in
     bt:*) echo "bluealsa:DEV=${1#bt:},PROFILE=a2dp" ;;
     hdmi:*) echo "hdmi:CARD=${1#hdmi:},DEV=0" ;;
+    usb:* | card:*) echo "sysdefault:CARD=${1#*:}" ;;
     *) echo "sysdefault:CARD=$LOCAL_CARD" ;;
     esac
 }
@@ -69,6 +125,7 @@ put() { printf '%s' "$2" >"$STATE/.$1" && mv "$STATE/.$1" "$STATE/$1"; }
 cur=""
 while :; do
     list=$(outputs)
+    remember "$list"
     want=$(tr -cd 'a-zA-Z0-9:_-' <"$STATE/choice" 2>/dev/null)
     now=$(pick "$list" "${want:-auto}")
     if [ "$now" != "$cur" ]; then

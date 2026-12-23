@@ -29,8 +29,11 @@ RetroArch) is in front, the helper lets go, so the game gets the pad as it is.
 ## Choosing where the sound goes
 
 **Settings → Sound → Sound output** picks the output: this box's own speakers (the 3.5 mm
-jack), the TV over HDMI, or a connected Bluetooth speaker. **Automatic** (the default) uses a
-Bluetooth speaker while one is connected and the built-in output otherwise. A connected
+jack), the TV over HDMI, a USB sound card or headset, an add-on sound board, or a connected
+Bluetooth speaker. **Automatic** (the default) uses whatever was plugged in or connected
+last, like a phone, and goes back to the one before when it's unplugged; with nothing
+extra connected, the built-in output. Couchfin says where the sound went ("Sound now plays
+through …"). Nothing is set up per device. A connected
 speaker that isn't playing also offers **Play the sound here** in Settings → Bluetooth.
 
 In Couchfin the change is heard within a couple of seconds: the interface sounds, and a
@@ -75,7 +78,7 @@ sudo systemctl enable --now tv-audio-follow
 ```
 
 `tv-audio-follow` checks every two seconds what can play (the jack, an HDMI screen that
-takes sound, connected Bluetooth speakers) and which one Settings asked for, and writes
+takes sound, any other sound card: USB or an add-on board, connected Bluetooth speakers) and which one Settings asked for, and writes
 `/etc/asound.conf` from `/etc/tv-audio/asound.conf.in` (edit the template, not the result).
 Apps pick the change up when they next open the sound device. Couchfin watches `current` and
 reopens its own: the interface sounds' device, and mpv's (`ao-reload`) while a video plays.
@@ -89,7 +92,10 @@ TV user must be in that group):
 | `current` | the helper | the id sound goes to now |
 | `choice` | Couchfin | `auto`, or an id from `outputs` |
 
-Ids are `jack`, `hdmi:<card>` and `bt:<address>`. Another distribution can offer the same
+Ids are `jack`, `hdmi:<card>`, `usb:<card>`, `card:<card>` and `bt:<address>`. A sound
+card that appears has its own volume turned to full once: the volume keys turn the
+template's one volume, which every output goes through, and USB cards often start at
+-20 dB. Another distribution can offer the same
 setting by keeping these files up to date its own way (`COUCHFIN_AUDIO_DIR` points Couchfin
 at another folder).
 

@@ -21,6 +21,7 @@ mod remote;
 mod signin;
 mod sound;
 mod update;
+mod volume;
 
 use api::{Item, Jellyfin, Shelf as ApiShelf};
 use slint::{Image, Model, ModelRc, Rgb8Pixel, SharedPixelBuffer, SharedString, VecModel};
@@ -84,6 +85,7 @@ mod icons {
     pub const HEADPHONES: &str = "M12 1c-4.97 0-9 4.03-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2c0-3.87 3.13-7 7-7s7 3.13 7 7v2h-4v8h3c1.66 0 3-1.34 3-3v-7c0-4.97-4.03-9-9-9z";
     pub const EARBUDS: &str = "M7 3C4.79 3 3 4.79 3 7s1.79 4 4 4h1v9.5c0 .83.67 1.5 1.5 1.5S11 21.33 11 20.5V7c0-2.21-1.79-4-4-4zm10 0c-2.21 0-4 1.79-4 4v13.5c0 .83.67 1.5 1.5 1.5s1.5-.67 1.5-1.5V11h1c2.21 0 4-1.79 4-4s-1.79-4-4-4z";
     pub const SOUNDBAR: &str = "M2 8h20c.55 0 1 .45 1 1v6c0 .55-.45 1-1 1H2c-.55 0-1-.45-1-1V9c0-.55.45-1 1-1zm3 2.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zm14 0c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zM9 11v2h6v-2H9z";
+    pub const MUTED: &str = "M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z";
     pub const GAMEPAD: &str = "M21.58 16.09l-1.09-7.66C20.21 6.46 18.52 5 16.53 5H7.47C5.48 5 3.79 6.46 3.51 8.43l-1.09 7.66C2.2 17.63 3.39 19 4.94 19c.68 0 1.32-.27 1.8-.75L9 16h6l2.25 2.25c.48.48 1.13.75 1.8.75 1.56 0 2.75-1.37 2.53-2.91zM11 11H9v2H8v-2H6v-1h2V8h1v2h2v1zm4-1c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm2 3c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1z";
     // Settings categories
     pub const PLAYBACK: &str =
@@ -550,6 +552,7 @@ fn new_app(ui: &AppWindow, cfg: api::Config, fullscreen: bool) -> App {
         search_seq: 0,
         header_focus: None,
         status_timer: slint::Timer::default(),
+        vol_timer: slint::Timer::default(),
         countdown_timer: slint::Timer::default(),
         sounds: sound::Sounds::new(cfg_sounds.0, cfg_sounds.1),
         nav_gen: 0,
@@ -905,6 +908,8 @@ struct App {
     search_seq: u64,             // bumps on every query change; stale results are dropped
     header_focus: Option<usize>, // home page header: Some(0) = Search, Some(1) = Settings
     status_timer: slint::Timer,
+    /// hides the volume bar a moment after the last press
+    vol_timer: slint::Timer,
     countdown_timer: slint::Timer,
     sounds: sound::Sounds,
     // home banner
@@ -1022,6 +1027,56 @@ impl App {
 
     fn status(&mut self, msg: impl Into<SharedString>) {
         self.status_for(msg, 4);
+    }
+
+    /// A volume key (`couchfin --volume`, from the kiosk's compositor): changes the box's
+    /// volume, then shows it.
+    fn volume_key(&mut self, key: &'static str) {
+        let ctl = self.api.cfg.volume_control.clone();
+        spawn(
+            async move {
+                tokio::task::spawn_blocking(move || volume::backend(&ctl).and_then(|b| volume::press(&b, key)))
+                    .await
+                    .ok()
+                    .flatten()
+            },
+            |app, lv| app.show_volume(lv),
+        );
+    }
+
+    /// The volume after a key: a bar over the menus, or a line over the video.
+    fn show_volume(&mut self, lv: Option<volume::Level>) {
+        let Some(lv) = lv else {
+            self.status(tr("Couldn't change the volume on this device."));
+            return;
+        };
+        let level = if lv.muted || lv.percent == 0 { tr("Muted").to_string() } else { format!("{}%", lv.percent) };
+        let out =
+            output::read(&self.audio_dir).and_then(|o| o.label(&o.current).map(str::to_string)).unwrap_or_default();
+        if self.playing {
+            let mut line = format!("{} {}  {level}", tr("Volume"), volume::bar(if lv.muted { 0 } else { lv.percent }));
+            if !out.is_empty() {
+                line = format!("{line}  ·  {out}");
+            }
+            if let Some(tx) = &self.player_ctl {
+                let _ = tx.send(cast::Cmd::Osd(line));
+            }
+            return;
+        }
+        self.ui.set_vol_level(if lv.muted { 0 } else { i32::from(lv.percent.min(100)) });
+        self.ui.set_vol_text(level.into());
+        self.ui.set_vol_output(out.into());
+        self.ui.set_vol_icon(if lv.muted || lv.percent == 0 { icons::MUTED } else { icons::SOUND }.into());
+        self.ui.set_vol_shown(true);
+        if !lv.muted {
+            self.sounds.play(sound::Sfx::Move); // hear the new level
+        }
+        let weak = self.ui.as_weak();
+        self.vol_timer.start(slint::TimerMode::SingleShot, Duration::from_millis(2000), move || {
+            if let Some(ui) = weak.upgrade() {
+                ui.set_vol_shown(false);
+            }
+        });
     }
 
     fn status_for(&mut self, msg: impl Into<SharedString>, secs: u64) {
@@ -1935,7 +1990,7 @@ impl App {
         if cat == CAT_SOUND
             && let Some(o) = &self.outputs
         {
-            let mut d = tr("Where the sound comes out: this box's speakers, the TV over HDMI, or a Bluetooth speaker. Automatic switches to a Bluetooth speaker when it connects and back when it goes. Changes within a couple of seconds, a video that's playing included.").to_string();
+            let mut d = tr("Where the sound comes out: this box's speakers, the TV over HDMI, a USB sound card or headset, or a Bluetooth speaker. Automatic switches to whatever you plug in or connect, and back when it goes. Changes within a couple of seconds, a video that's playing included.").to_string();
             if o.choice != output::AUTO && o.choice != o.current {
                 let chosen = o.options().iter().find(|x| x.0 == o.choice).map(|x| x.1.clone());
                 let s = trf(
@@ -2638,6 +2693,20 @@ impl App {
         self.out_current = now;
         if !first {
             self.sounds.reopen();
+            // a device just plugged in or connected took over (Automatic): say where sound went
+            if let Some(o) = output::read(&self.audio_dir)
+                && o.choice == output::AUTO
+                && let Some(label) = o.label(&o.current)
+            {
+                let msg = trf("Sound now plays through {output}.", &[("output", label)]);
+                match &self.player_ctl {
+                    Some(tx) if self.playing => {
+                        let _ = tx.send(cast::Cmd::Osd(msg));
+                    }
+                    _ => self.status(msg),
+                }
+                self.outputs = Some(o);
+            }
             if matches!(self.page, Page::Settings { cat: CAT_SOUND | CAT_BT, .. }) {
                 self.render_settings();
             }
@@ -5702,6 +5771,10 @@ OPTIONS:
                      The password is read from $COUCHFIN_PASSWORD, or asked for.
     --fullscreen     Start fullscreen (what you want on a TV).
     --logout         Forget the saved sign-in.
+    --volume up|down|mute
+                     Change the volume and show it in the running Couchfin (for a TV box's
+                     volume keys; see contrib/raspberry-pi/sway-kiosk.conf). Without a
+                     running Couchfin it only changes the volume.
     -h, --help       Show this help.
     -V, --version    Show the version.
 
@@ -5750,6 +5823,20 @@ fn main() -> anyhow::Result<()> {
         println!("couchfin {}", env!("CARGO_PKG_VERSION"));
         return Ok(());
     }
+    if let Some(k) = arg_value(&args, "--volume") {
+        let k = match k.as_str() {
+            "up" => "up",
+            "down" => "down",
+            "mute" => "mute",
+            _ => anyhow::bail!("--volume takes up, down or mute"),
+        };
+        if !volume::send(k) {
+            let ctl = api::Config::load().volume_control;
+            let b = volume::backend(&ctl).ok_or_else(|| anyhow::anyhow!("no volume control found"))?;
+            volume::press(&b, k).ok_or_else(|| anyhow::anyhow!("couldn't change the volume"))?;
+        }
+        return Ok(());
+    }
     let known = ["--server", "--user", "--fullscreen", "--logout"];
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -5790,6 +5877,10 @@ fn main() -> anyhow::Result<()> {
     // the remote helper (if installed) applies learned buttons while Couchfin runs
     RT.get().unwrap().spawn(remote::hold(|map| {
         let _ = slint::invoke_from_event_loop(move || with_app(|a| a.remote_map = map));
+    }));
+    // the volume keys (couchfin --volume)
+    RT.get().unwrap().spawn(volume::listen(|k| {
+        let _ = slint::invoke_from_event_loop(move || with_app(|a| a.volume_key(k)));
     }));
 
     if let Some(user) = arg_value(&args, "--user") {
@@ -6710,6 +6801,35 @@ mod tests {
         assert_eq!(a.out_current, "bt:CC", "followed at once, so interface sounds reopen there");
         a.use_output("jack", "Speakers");
         assert!(!a.ui.get_status().contains("next video"), "{}", a.ui.get_status());
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn plugging_in_a_usb_card_says_where_the_sound_went() {
+        let mut a = app(cfg(false));
+        let d = with_outputs(&mut a, "jack\tSpeakers\nusb:Device\tUSB Audio Device\n", "jack", "auto");
+        a.watch_output();
+        assert_eq!(a.ui.get_status(), "", "nothing to say at start");
+        std::fs::write(d.join("current"), "usb:Device\n").unwrap();
+        a.watch_output();
+        assert_eq!(a.ui.get_status(), "Sound now plays through USB Audio Device.");
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_volume_key_shows_a_bar_with_where_the_sound_goes() {
+        let mut a = app(cfg(false));
+        let d = with_outputs(&mut a, "jack\tSpeakers\nusb:Device\tUSB Audio Device\n", "usb:Device", "auto");
+        a.show_volume(Some(volume::Level { percent: 45, muted: false }));
+        assert!(a.ui.get_vol_shown());
+        assert_eq!((a.ui.get_vol_level(), a.ui.get_vol_text().as_str()), (45, "45%"));
+        assert_eq!(a.ui.get_vol_output(), "USB Audio Device");
+        assert_eq!(a.ui.get_vol_icon(), icons::SOUND);
+        a.show_volume(Some(volume::Level { percent: 45, muted: true }));
+        assert_eq!((a.ui.get_vol_level(), a.ui.get_vol_text().as_str()), (0, "Muted"));
+        assert_eq!(a.ui.get_vol_icon(), icons::MUTED);
+        a.show_volume(None);
+        assert!(a.ui.get_status().contains("Couldn't change the volume"));
         let _ = std::fs::remove_dir_all(d);
     }
 

@@ -47,6 +47,8 @@ pub enum Cmd {
     Mute(Option<bool>),
     /// A message to show on the TV.
     Message(String),
+    /// A short line over the video (the volume while it changes).
+    Osd(String),
     /// Open this item's page.
     Show(String),
 }

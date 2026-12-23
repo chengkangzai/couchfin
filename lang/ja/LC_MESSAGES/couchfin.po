@@ -255,6 +255,18 @@ msgid "Yesterday"
 msgstr "昨日"
 
 #: src/main.rs
+msgid "Couldn't change the volume on this device."
+msgstr "この機器の音量を変更できませんでした。"
+
+#: src/main.rs
+msgid "Muted"
+msgstr "ミュート"
+
+#: src/main.rs
+msgid "Volume"
+msgstr "音量"
+
+#: src/main.rs
 msgid "Couldn't load home: {error}"
 msgstr "ホームを読み込めませんでした: {error}"
 
@@ -399,8 +411,8 @@ msgid "About"
 msgstr "情報"
 
 #: src/main.rs
-msgid "Where the sound comes out: this box's speakers, the TV over HDMI, or a Bluetooth speaker. Automatic switches to a Bluetooth speaker when it connects and back when it goes. Changes within a couple of seconds, a video that's playing included."
-msgstr "音の出力先: この本体のスピーカー、HDMI 経由のテレビ、または Bluetooth スピーカー。「自動」では Bluetooth スピーカーが接続されるとそちらに切り替わり、切断されると元に戻ります。数秒で切り替わり、再生中の動画にも反映されます。"
+msgid "Where the sound comes out: this box's speakers, the TV over HDMI, a USB sound card or headset, or a Bluetooth speaker. Automatic switches to whatever you plug in or connect, and back when it goes. Changes within a couple of seconds, a video that's playing included."
+msgstr "音の出力先：この機器のスピーカー、HDMI でつないだテレビ、USB オーディオや USB ヘッドセット、または Bluetooth スピーカー。自動では、差し込んだり接続したりした機器に切り替わり、外すと元に戻ります。再生中の動画も含め、数秒で切り替わります。"
 
 #: src/main.rs
 msgid "{chosen} can't play right now, so sound goes to {current} until it can."
@@ -863,6 +875,10 @@ msgid "Forget {count} learned buttons"
 msgstr "学習したボタン{count}個を消去"
 
 #: src/main.rs
+msgid "Sound now plays through {output}."
+msgstr "音声の出力先を {output} に切り替えました。"
+
+#: src/main.rs
 msgid "Sound output: {output}."
 msgstr "音声出力: {output}。"
 
@@ -1303,8 +1319,8 @@ msgid "Latest in {library}"
 msgstr "{library}の新着"
 
 #: src/output.rs
-msgid "Automatic: a Bluetooth speaker when one is connected"
-msgstr "自動: 接続中の Bluetooth スピーカーを優先"
+msgid "Automatic: the speaker or headphones connected last"
+msgstr "自動：最後に接続したスピーカーやヘッドホン"
 
 #: src/output.rs
 msgid "{output} (not connected)"

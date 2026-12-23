@@ -1,4 +1,5 @@
-//! Settings → Sound → Sound output: the 3.5 mm jack, the TV over HDMI, or a Bluetooth speaker.
+//! Settings → Sound → Sound output: the 3.5 mm jack, the TV over HDMI, a USB sound card or
+//! headset, another sound card, or a Bluetooth speaker.
 //!
 //! Choosing where sound goes is the operating system's job, and it differs from box to box,
 //! so Couchfin only shows the choice when a small helper on the box offers it. The helper for
@@ -34,7 +35,7 @@ impl Outputs {
     /// output stays on the list while it can't play (a speaker that's off), so it's clear
     /// what was picked.
     pub fn options(&self) -> Vec<(String, String)> {
-        let mut o = vec![(AUTO.to_string(), tr("Automatic: a Bluetooth speaker when one is connected").to_string())];
+        let mut o = vec![(AUTO.to_string(), tr("Automatic: the speaker or headphones connected last").to_string())];
         o.extend(self.list.iter().cloned());
         if self.choice != AUTO && self.label(&self.choice).is_none() && !self.choice.is_empty() {
             o.push((self.choice.clone(), trf("{output} (not connected)", &[("output", &pretty_id(&self.choice))])));
@@ -58,6 +59,8 @@ fn pretty_id(id: &str) -> String {
     match id.split_once(':') {
         Some(("bt", mac)) => format!("Bluetooth {mac}"),
         Some(("hdmi", card)) => format!("HDMI {card}"),
+        Some(("usb", card)) => format!("USB {card}"),
+        Some(("card", card)) => card.to_string(),
         _ => id.to_string(),
     }
 }

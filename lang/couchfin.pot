@@ -255,6 +255,18 @@ msgid "Yesterday"
 msgstr ""
 
 #: src/main.rs
+msgid "Couldn't change the volume on this device."
+msgstr ""
+
+#: src/main.rs
+msgid "Muted"
+msgstr ""
+
+#: src/main.rs
+msgid "Volume"
+msgstr ""
+
+#: src/main.rs
 msgid "Couldn't load home: {error}"
 msgstr ""
 
@@ -399,7 +411,7 @@ msgid "About"
 msgstr ""
 
 #: src/main.rs
-msgid "Where the sound comes out: this box's speakers, the TV over HDMI, or a Bluetooth speaker. Automatic switches to a Bluetooth speaker when it connects and back when it goes. Changes within a couple of seconds, a video that's playing included."
+msgid "Where the sound comes out: this box's speakers, the TV over HDMI, a USB sound card or headset, or a Bluetooth speaker. Automatic switches to whatever you plug in or connect, and back when it goes. Changes within a couple of seconds, a video that's playing included."
 msgstr ""
 
 #: src/main.rs
@@ -863,6 +875,10 @@ msgid "Forget {count} learned buttons"
 msgstr ""
 
 #: src/main.rs
+msgid "Sound now plays through {output}."
+msgstr ""
+
+#: src/main.rs
 msgid "Sound output: {output}."
 msgstr ""
 
@@ -1303,7 +1319,7 @@ msgid "Latest in {library}"
 msgstr ""
 
 #: src/output.rs
-msgid "Automatic: a Bluetooth speaker when one is connected"
+msgid "Automatic: the speaker or headphones connected last"
 msgstr ""
 
 #: src/output.rs

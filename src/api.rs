@@ -53,6 +53,10 @@ pub struct Config {
     /// (Settings → Sound, or the control bar). A limiter keeps loud scenes from clipping.
     #[serde(default, rename = "soundBoost")]
     pub sound_boost: i32,
+    /// The ALSA control the volume keys turn (`couchfin --volume`); empty: PipeWire's default
+    /// speaker, else the first of Master, Boost, PCM… that this box has.
+    #[serde(default, rename = "volumeControl", skip_serializing_if = "String::is_empty")]
+    pub volume_control: String,
     /// What each remote button does during playback.
     #[serde(default, rename = "playerKeys")]
     pub player_keys: PlayerKeys,

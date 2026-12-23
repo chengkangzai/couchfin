@@ -8,6 +8,14 @@ All notable changes are listed here. The format follows
 
 ### Added
 
+- **Volume bar**: the volume keys show Couchfin's own bar, with the level and where the
+  sound goes, instead of a separate overlay; over a video, a line in the picture. Kiosk
+  setups bind the keys to the new `couchfin --volume up|down|mute`, which works with
+  PipeWire or plain ALSA
+- **Any sound card, plugged in and used**: the Raspberry Pi audio helper lists USB sound
+  cards and headsets and add-on boards as well as the jack, HDMI and Bluetooth. Automatic
+  switches to whatever was connected last, turns a new card's own volume up (USB cards often
+  start at -20 dB), and Couchfin says where the sound went
 - **Game controllers**: Settings → Bluetooth finds and pairs Bluetooth gamepads (Low Energy
   ones such as newer Xbox pads too), with their own icon. Any pad, wired or Bluetooth, works
   as a remote in Couchfin (D-pad or stick to move, A for OK, B for Back, Home for Home, the

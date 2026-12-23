@@ -546,6 +546,12 @@ export component AppWindow inherits Window {
 
     in property <string> page: "loading";
     in property <string> status;
+    // the volume bar (couchfin --volume)
+    in property <bool> vol-shown;
+    in property <int> vol-level;
+    in property <string> vol-text;
+    in property <string> vol-output;
+    in property <string> vol-icon;
     in property <string> clock;
     // screensaver: two picture slots that cross-fade
     in property <bool> saver-on;
@@ -2570,6 +2576,64 @@ export component AppWindow inherits Window {
                     }
                 }
             }
+        }
+    }
+
+    // ---------------------------------------------------------------- volume bar
+    if root.vol-shown: Rectangle {
+        width: 420px * Theme.scale;
+        height: (root.vol-output != "" ? 96px : 70px) * Theme.scale;
+        x: parent.width - self.width - Theme.margin;
+        y: Theme.margin;
+        border-radius: 18px * Theme.scale;
+        background: #000000d8;
+        Path {
+            x: 20px * Theme.scale;
+            y: 19px * Theme.scale;
+            width: 32px * Theme.scale;
+            height: 32px * Theme.scale;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            fill: Theme.text;
+            commands: root.vol-icon;
+        }
+        // the bar
+        Rectangle {
+            x: 68px * Theme.scale;
+            y: 31px * Theme.scale;
+            width: parent.width - 168px * Theme.scale;
+            height: 8px * Theme.scale;
+            border-radius: self.height / 2;
+            background: #ffffff30;
+            Rectangle {
+                x: 0;
+                width: parent.width * root.vol-level / 100;
+                height: parent.height;
+                border-radius: parent.border-radius;
+                background: Theme.accent;
+                animate width { duration: 120ms; }
+            }
+        }
+        Text {
+            x: parent.width - 88px * Theme.scale;
+            y: 16px * Theme.scale;
+            width: 72px * Theme.scale;
+            height: 38px * Theme.scale;
+            text: root.vol-text;
+            color: Theme.text;
+            font-size: 20px * Theme.scale;
+            font-weight: 600;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+        if root.vol-output != "": Text {
+            x: 68px * Theme.scale;
+            y: 54px * Theme.scale;
+            width: parent.width - 84px * Theme.scale;
+            text: root.vol-output;
+            color: Theme.dim;
+            font-size: 15px * Theme.scale;
+            overflow: elide;
         }
     }
 

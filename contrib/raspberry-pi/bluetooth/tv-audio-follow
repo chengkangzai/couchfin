@@ -64,8 +64,8 @@ outputs() {
             printf 'card:%s\t%s\n' "$id" "${name:-$id}"
         fi
     done
-    bluetoothctl devices Connected 2>/dev/null | while read -r _ mac _; do
-        info=$(bluetoothctl info "$mac" 2>/dev/null)
+    timeout 3 bluetoothctl devices Connected 2>/dev/null | while read -r _ mac _; do
+        info=$(timeout 3 bluetoothctl info "$mac" 2>/dev/null)
         grep -q "UUID: Audio Sink" <<<"$info" || continue
         printf 'bt:%s\t%s\n' "$mac" "$(sed -n 's/^[[:space:]]*Alias: //p' <<<"$info")"
     done
@@ -152,7 +152,7 @@ pw() {
 # PipeWire's id for the speaker of an output id, if it is there yet (a Bluetooth speaker's
 # appears a few seconds after it connects)
 pw_sink() {
-    pw pw-dump 2>/dev/null | python3 -c '
+    pw timeout 5 pw-dump 2>/dev/null | python3 -c '
 import json, sys, glob
 want, local = sys.argv[1], sys.argv[2]
 cards = {}
@@ -185,7 +185,7 @@ if best is not None:
 use() {
     if [ "$MODE" = pipewire ]; then
         local sink
-        sink=$(pw_sink "$1") && [ -n "$sink" ] && pw wpctl set-default "$sink"
+        sink=$(pw_sink "$1") && [ -n "$sink" ] && pw timeout 5 wpctl set-default "$sink"
     else
         sed "s|@OUTPUT@|$(pcm "$1")|" "$TEMPLATE" >"$OUT.tmp" && mv "$OUT.tmp" "$OUT"
     fi

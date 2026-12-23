@@ -26,6 +26,15 @@ buttons skip back and forward, and the Home/Guide button goes Home. The couchfin
 helper does this, and only while Couchfin is on screen: when another app (a game,
 RetroArch) is in front, the helper lets go, so the game gets the pad as it is.
 
+## Batteries
+
+A connected speaker, headphones or controller that reports its charge shows it next to the
+clock, and in Settings → Bluetooth. At 35% Couchfin says to charge it when you finish, and at
+20% that it is low; each once per charge, over a film as a line in the picture. Speakers and
+Xbox controllers report through BlueZ; PlayStation and Switch controllers through their Linux
+driver. A speaker that reports nothing (many only tell a phone, over the hands-free profile)
+shows no level.
+
 ## Choosing where the sound goes
 
 **Settings → Sound → Sound output** picks the output: this box's own speakers (the 3.5 mm

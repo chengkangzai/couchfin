@@ -82,6 +82,14 @@ msgstr "ここでは Bluetooth を使えません (システム D-Bus があり�
 msgid "Bluetooth: {error}"
 msgstr "Bluetooth: {error}"
 
+#: src/bluetooth.rs
+msgid "{device} battery is low ({percent}%). Charge it soon."
+msgstr "{device} のバッテリー残量が少なくなっています（{percent}%）。早めに充電してください。"
+
+#: src/bluetooth.rs
+msgid "{device} battery is at {percent}%. Charge it when you finish."
+msgstr "{device} のバッテリー残量は {percent}% です。終わったら充電してください。"
+
 #: src/i18n.rs
 msgid "{n} downloads"
 msgstr "{n} ダウンロード"

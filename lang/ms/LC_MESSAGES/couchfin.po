@@ -82,6 +82,14 @@ msgstr "Bluetooth tidak tersedia di sini (tiada D-Bus sistem)."
 msgid "Bluetooth: {error}"
 msgstr "Bluetooth: {error}"
 
+#: src/bluetooth.rs
+msgid "{device} battery is low ({percent}%). Charge it soon."
+msgstr "Bateri {device} lemah ({percent}%). Cas segera."
+
+#: src/bluetooth.rs
+msgid "{device} battery is at {percent}%. Charge it when you finish."
+msgstr "Bateri {device} tinggal {percent}%. Cas selepas anda selesai."
+
 #: src/i18n.rs
 msgid "{n} downloads"
 msgstr "{n} muat turun"

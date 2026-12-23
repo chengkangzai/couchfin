@@ -80,6 +80,18 @@ fn clock_dim(hour: u32) -> f32 {
 /// Settings → Playback → Server conversion: (config value, label).
 /// Settings categories (indices into `App::CATS`) that code refers to by name.
 /// Small pictures for settings rows: SVG path commands on a 24 × 24 grid, drawn by Slint.
+fn kind_icon(k: bluetooth::Kind) -> &'static str {
+    use bluetooth::Kind;
+    match k {
+        Kind::Headphones => icons::HEADPHONES,
+        Kind::Earbuds => icons::EARBUDS,
+        Kind::Soundbar => icons::SOUNDBAR,
+        Kind::Car => icons::CAR,
+        Kind::Gamepad => icons::GAMEPAD,
+        _ => icons::SPEAKER,
+    }
+}
+
 mod icons {
     pub const BLUETOOTH: &str = "M17.71 7.71L12 2h-1v7.59L6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 11 14.41V22h1l5.71-5.71-4.3-4.29 4.3-4.29zM13 5.83l1.88 1.88L13 9.59V5.83zm1.88 10.46L13 18.17v-3.76l1.88 1.88z";
     pub const SEARCH: &str = "M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z";
@@ -537,6 +549,7 @@ fn new_app(ui: &AppWindow, cfg: api::Config, fullscreen: bool) -> App {
         bt: Default::default(),
         bt_error: None,
         bt_fetched: None,
+        battery_watch: Default::default(),
         bt_search_until: None,
         bt_busy: None,
         audio_dir: if cfg!(test) { "/nonexistent/couchfin-audio".into() } else { output::dir() },
@@ -884,6 +897,8 @@ struct App {
     bt: bluetooth::State,
     bt_error: Option<String>,
     bt_fetched: Option<Instant>,
+    /// which low-battery warnings were given
+    battery_watch: bluetooth::BatteryWatch,
     /// a search for speakers runs until then
     bt_search_until: Option<Instant>,
     /// the device being paired, connected… (it can take 10–20 s)
@@ -2523,14 +2538,7 @@ impl App {
             SettingId::Update => icons::UPDATE,
             SettingId::SignOut => icons::SIGN_OUT,
             SettingId::RemoteReset => icons::DELETE,
-            SettingId::BtDevice(i) => match self.bt.devices.get(usize::from(i)).map(|d| d.kind) {
-                Some(Kind::Headphones) => icons::HEADPHONES,
-                Some(Kind::Earbuds) => icons::EARBUDS,
-                Some(Kind::Soundbar) => icons::SOUNDBAR,
-                Some(Kind::Car) => icons::CAR,
-                Some(Kind::Gamepad) => icons::GAMEPAD,
-                _ => icons::SPEAKER,
-            },
+            SettingId::BtDevice(i) => kind_icon(self.bt.devices.get(usize::from(i)).map_or(Kind::Speaker, |d| d.kind)),
             // settings
             SettingId::Conversion => icons::CONVERT,
             SettingId::SecondSub | SettingId::SubLang(_) | SettingId::TopLang => icons::SUBTITLES,
@@ -2737,6 +2745,7 @@ impl App {
                 Ok(st) => {
                     app.bt = st;
                     app.bt_error = None;
+                    app.show_batteries();
                 }
                 Err(e) => {
                     app.bt = Default::default();
@@ -2746,6 +2755,53 @@ impl App {
             app.bt_fetched = Some(Instant::now());
             app.bt_redraw();
         });
+    }
+
+    /// Every minute: the charge of connected speakers and controllers, next to the clock, and a
+    /// word when one runs low (once at 35%, once at 20%), over a film too.
+    fn battery_check(&mut self) {
+        spawn(bluetooth::state(), |app, r| {
+            // no Bluetooth here, or it is off: nothing to say
+            if let Ok(st) = r {
+                app.battery_update(st);
+            }
+        });
+    }
+
+    fn battery_update(&mut self, st: bluetooth::State) {
+        let fresh = self.bt.devices != st.devices;
+        self.bt = st;
+        self.show_batteries();
+        for (name, p, level) in self.battery_watch.check(&self.bt.devices) {
+            let msg = bluetooth::battery_message(&name, p, level);
+            match &self.player_ctl {
+                Some(tx) if self.playing => {
+                    let _ = tx.send(cast::Cmd::Osd(msg));
+                }
+                _ => self.status_for(msg, 10),
+            }
+        }
+        if fresh {
+            self.bt_redraw();
+        }
+    }
+
+    fn show_batteries(&self) {
+        let chips: Vec<BatteryChip> = self
+            .bt
+            .devices
+            .iter()
+            .filter(|d| d.connected)
+            .filter_map(|d| {
+                let b = d.battery?;
+                Some(BatteryChip {
+                    icon: kind_icon(d.kind).into(),
+                    text: format!("{b}%").into(),
+                    low: b <= bluetooth::BATTERY_WARN[1],
+                })
+            })
+            .collect();
+        self.ui.set_batteries(ModelRc::new(VecModel::from(chips)));
     }
 
     /// Whether sound goes to this connected speaker now (as the output helper reports it).
@@ -5977,6 +6033,10 @@ fn main() -> anyhow::Result<()> {
     tick();
     clock.start(slint::TimerMode::Repeated, Duration::from_secs(15), tick);
     // the sound output: interface sounds follow it when it changes
+    // speaker and controller batteries
+    let battery_watch = slint::Timer::default();
+    battery_watch.start(slint::TimerMode::Repeated, Duration::from_secs(60), || with_app(|a| a.battery_check()));
+    slint::Timer::single_shot(Duration::from_secs(5), || with_app(|a| a.battery_check()));
     let output_watch = slint::Timer::default();
     output_watch.start(slint::TimerMode::Repeated, Duration::from_secs(2), || with_app(|a| a.watch_output()));
 
@@ -6876,6 +6936,48 @@ mod tests {
         assert_eq!(std::fs::read_to_string(d.join("choice")).unwrap().trim(), "hdmi:vc4hdmi0");
         assert!(matches!(a.page, Page::Settings { pane: 1, .. }));
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_speaker_running_low_shows_its_battery_and_says_so_once() {
+        let mut a = app(cfg(false));
+        let mut x50 = speaker("Logitech X50", true, true);
+        let mut pad = speaker("Wireless Controller", true, true);
+        pad.kind = bluetooth::Kind::Gamepad;
+        pad.address = "A0:AB:51:12:34:56".into();
+        pad.battery = Some(90);
+        let st = |x50: &bluetooth::Device, pad: &bluetooth::Device| bluetooth::State {
+            adapter: Some("/org/bluez/hci0".into()),
+            powered: true,
+            discovering: false,
+            devices: vec![x50.clone(), pad.clone()],
+        };
+        x50.battery = Some(60);
+        a.battery_update(st(&x50, &pad));
+        let chips: Vec<_> =
+            a.ui.get_batteries().iter().map(|c| (c.icon.to_string(), c.text.to_string(), c.low)).collect();
+        assert_eq!(
+            chips,
+            [
+                (icons::SPEAKER.to_string(), "60%".to_string(), false),
+                (icons::GAMEPAD.to_string(), "90%".to_string(), false)
+            ]
+        );
+        assert_eq!(a.ui.get_status(), "");
+        x50.battery = Some(34);
+        a.battery_update(st(&x50, &pad));
+        assert_eq!(a.ui.get_status(), "Logitech X50 battery is at 34%. Charge it when you finish.");
+        a.ui.set_status("".into());
+        a.battery_update(st(&x50, &pad));
+        assert_eq!(a.ui.get_status(), "", "once");
+        x50.battery = Some(19);
+        a.battery_update(st(&x50, &pad));
+        assert_eq!(a.ui.get_status(), "Logitech X50 battery is low (19%). Charge it soon.");
+        assert!(a.ui.get_batteries().row_data(0).unwrap().low);
+        // turned off to charge: its chip goes
+        x50.connected = false;
+        a.battery_update(st(&x50, &pad));
+        assert_eq!(a.ui.get_batteries().row_count(), 1);
     }
 
     #[test]

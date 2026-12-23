@@ -19,6 +19,12 @@ export struct Card {
     pos: int,          // absolute index (grids/lists are windowed by Rust)
 }
 
+export struct BatteryChip {
+    icon: string,      // SVG path commands (24 × 24): speaker, headphones, controller
+    text: string,      // "60%"
+    low: bool,
+}
+
 export struct RemoteRow {
     glyph: string,
     label: string,
@@ -631,6 +637,7 @@ export component AppWindow inherits Window {
     in property <string> vol-output;
     in property <string> vol-icon;
     in property <string> clock;
+    in property <[BatteryChip]> batteries; // connected Bluetooth devices that report a charge
     // screensaver: two picture slots that cross-fade
     in property <bool> saver-on;
     in property <image> saver-a;
@@ -956,6 +963,31 @@ export component AppWindow inherits Window {
         text: root.clock;
         color: Theme.dim;
         font-size: 18px * Theme.scale;
+    }
+    // battery levels, left of the clock
+    HorizontalLayout {
+        x: parent.width - Theme.margin - 76px * Theme.scale - self.preferred-width;
+        y: 22px;
+        height: 24px * Theme.scale;
+        spacing: 18px * Theme.scale;
+        for b in root.batteries: HorizontalLayout {
+            spacing: 5px * Theme.scale;
+            Path {
+                width: 20px * Theme.scale;
+                height: 20px * Theme.scale;
+                y: 2px * Theme.scale;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                fill: b.low ? #f85149 : Theme.dim;
+                commands: b.icon;
+            }
+            Text {
+                text: b.text;
+                color: b.low ? #f85149 : Theme.dim;
+                font-size: 18px * Theme.scale;
+                vertical-alignment: center;
+            }
+        }
     }
 
     // ---------------------------------------------------------------- loading / login

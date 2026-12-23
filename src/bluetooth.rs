@@ -11,6 +11,7 @@
 use crate::i18n::{tr, trf};
 use anyhow::{Result, anyhow};
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::sync::OnceCell;
@@ -247,7 +248,12 @@ pub async fn state() -> Result<State> {
         if !pad && !is_audio(&uuids, &icon, class) {
             continue;
         }
-        let battery = ifaces.get("org.bluez.Battery1").and_then(|b| prop::<u8>(b, "Percentage"));
+        let connected: bool = prop(d, "Connected").unwrap_or(false);
+        // BlueZ knows a speaker's or an Xbox pad's charge; PlayStation and Switch pads tell Linux
+        let battery = ifaces
+            .get("org.bluez.Battery1")
+            .and_then(|b| prop::<u8>(b, "Percentage"))
+            .or_else(|| connected.then(|| sysfs_battery(Path::new(POWER_SUPPLY), &address)).flatten());
         st.devices.push(Device {
             kind: if pad { Kind::Gamepad } else { kind(&name, &icon, class) },
             battery,
@@ -255,12 +261,94 @@ pub async fn state() -> Result<State> {
             name,
             address,
             paired: prop(d, "Paired").unwrap_or(false),
-            connected: prop(d, "Connected").unwrap_or(false),
+            connected,
             audio: !pad,
         });
     }
     sort(&mut st.devices);
     Ok(st)
+}
+
+const POWER_SUPPLY: &str = "/sys/class/power_supply";
+
+/// A controller's charge as its kernel driver reports it (hid-sony, hid-nintendo, hid-playstation,
+/// xpadneo): a power supply whose name or HID id holds the Bluetooth address.
+pub fn sysfs_battery(root: &Path, address: &str) -> Option<u8> {
+    let want = address.to_ascii_lowercase();
+    let want_bare = want.replace(':', "");
+    for e in std::fs::read_dir(root).ok()?.flatten() {
+        let dir = e.path();
+        let name = e.file_name().to_string_lossy().to_ascii_lowercase();
+        let read = |f: &str| std::fs::read_to_string(dir.join(f)).map(|s| s.trim().to_string());
+        // the box's own supply, if it has one, is not a device's
+        if read("scope").is_ok_and(|s| s != "Device") {
+            continue;
+        }
+        let uniq = read("device/uevent").unwrap_or_default().to_ascii_lowercase();
+        let mine = name.contains(&want)
+            || name.replace(['_', '-', ':'], "").contains(&want_bare)
+            || uniq.lines().any(|l| l.strip_prefix("hid_uniq=") == Some(want.as_str()));
+        if !mine {
+            continue;
+        }
+        if let Some(p) = read("capacity").ok().and_then(|c| c.parse::<u8>().ok()) {
+            return Some(p.min(100));
+        }
+        // some drivers give only a level
+        let level = match read("capacity_level").ok()?.as_str() {
+            "Full" => 100,
+            "High" => 75,
+            "Normal" => 50,
+            "Low" => 20,
+            "Critical" => 5,
+            _ => continue,
+        };
+        return Some(level);
+    }
+    None
+}
+
+/// Charges at which a device's battery is mentioned: first a reminder to charge it after this
+/// film or game, then that it is low.
+pub const BATTERY_WARN: [u8; 2] = [35, 20];
+
+/// Remembers which battery warnings were given, so each is said once per charge.
+#[derive(Default)]
+pub struct BatteryWatch {
+    /// address → the lowest warning given
+    warned: HashMap<String, u8>,
+}
+
+impl BatteryWatch {
+    /// The warnings due now: (device, its charge, the warning's level). A device charged
+    /// 10 points past a warning can be warned again next time it runs down.
+    pub fn check(&mut self, devices: &[Device]) -> Vec<(String, u8, u8)> {
+        let mut due = Vec::new();
+        for d in devices.iter().filter(|d| d.connected) {
+            let Some(b) = d.battery else { continue };
+            if let Some(&w) = self.warned.get(&d.address)
+                && b >= w.saturating_add(10)
+            {
+                self.warned.remove(&d.address);
+            }
+            let Some(level) = BATTERY_WARN.iter().copied().filter(|&t| b <= t).min() else { continue };
+            if self.warned.get(&d.address).is_none_or(|&w| level < w) {
+                self.warned.insert(d.address.clone(), level);
+                due.push((d.name.clone(), b, level));
+            }
+        }
+        due
+    }
+}
+
+/// What a battery warning says.
+pub fn battery_message(name: &str, percent: u8, level: u8) -> String {
+    let p = percent.to_string();
+    if level <= BATTERY_WARN[1] {
+        trf("{device} battery is low ({percent}%). Charge it soon.", &[("device", name), ("percent", &p)])
+    } else {
+        trf("{device} battery is at {percent}%. Charge it when you finish.", &[("device", name), ("percent", &p)])
+    }
 }
 
 pub async fn set_powered(adapter: &str, on: bool) -> Result<()> {
@@ -457,6 +545,58 @@ mod tests {
         assert_eq!(kind("Kenwood", "", 0x240420), Kind::Car, "by class: car audio");
         assert_eq!(kind("My car", "", 0), Kind::Car);
         assert_eq!(kind("Scarlett", "", 0), Kind::Speaker, "\"car\" inside a word is not a car");
+    }
+
+    #[test]
+    fn each_battery_warning_is_said_once_per_charge() {
+        let mut w = BatteryWatch::default();
+        let mut x50 = dev("Logitech X50", true, true);
+        let at = |w: &mut BatteryWatch, d: &mut Device, b: u8| {
+            d.battery = Some(b);
+            w.check(std::slice::from_ref(d)).into_iter().map(|(_, p, l)| (p, l)).collect::<Vec<_>>()
+        };
+        assert_eq!(at(&mut w, &mut x50, 60), []);
+        assert_eq!(at(&mut w, &mut x50, 35), [(35, 35)]);
+        assert_eq!(at(&mut w, &mut x50, 30), [], "said once");
+        assert_eq!(at(&mut w, &mut x50, 20), [(20, 20)]);
+        assert_eq!(at(&mut w, &mut x50, 12), []);
+        assert_eq!(at(&mut w, &mut x50, 25), [], "a reading that wobbles up a little");
+        assert_eq!(at(&mut w, &mut x50, 80), [], "charged");
+        assert_eq!(at(&mut w, &mut x50, 34), [(34, 35)], "runs down again");
+        // turned on at 15%: only the low warning
+        let mut w = BatteryWatch::default();
+        assert_eq!(at(&mut w, &mut x50, 15), [(15, 20)]);
+        x50.connected = false;
+        assert_eq!(at(&mut w, &mut x50, 5), [], "not connected");
+    }
+
+    #[test]
+    fn the_warnings_say_what_to_do() {
+        assert_eq!(battery_message("X50", 35, 35), "X50 battery is at 35%. Charge it when you finish.");
+        assert_eq!(battery_message("X50", 18, 20), "X50 battery is low (18%). Charge it soon.");
+    }
+
+    #[test]
+    fn a_controllers_charge_comes_from_its_driver() {
+        let root = std::env::temp_dir().join(format!("cf-psu-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let mk = |name: &str, files: &[(&str, &str)]| {
+            let d = root.join(name);
+            std::fs::create_dir_all(d.join("device")).unwrap();
+            for (f, v) in files {
+                std::fs::write(d.join(f), v).unwrap();
+            }
+        };
+        mk("BAT0", &[("scope", "System\n"), ("capacity", "90\n")]);
+        mk("sony_controller_battery_a0:ab:51:12:34:56", &[("scope", "Device\n"), ("capacity", "40\n")]);
+        mk(
+            "nintendo_switch_controller_battery_0",
+            &[("capacity_level", "Low\n"), ("device/uevent", "HID_NAME=Pro Controller\nHID_UNIQ=98:b6:e9:00:11:22\n")],
+        );
+        assert_eq!(sysfs_battery(&root, "A0:AB:51:12:34:56"), Some(40));
+        assert_eq!(sysfs_battery(&root, "98:B6:E9:00:11:22"), Some(20));
+        assert_eq!(sysfs_battery(&root, "00:11:22:33:44:55"), None, "not the box's own battery");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

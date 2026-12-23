@@ -13,6 +13,8 @@ All notable changes are listed here. The format follows
   setups bind the keys to the new `couchfin --volume up|down|mute`, which works with
   PipeWire or plain ALSA. Each press lands on a round number (65, 70, 75…). The bar also
   shows over YouTube, games and other apps the kiosk opens
+- **Batteries**: connected speakers and controllers show their charge next to the clock, and
+  Couchfin says when one runs low: at 35% to charge it when you finish, at 20% that it is low
 - **Any sound card, plugged in and used**: the Raspberry Pi audio helper lists USB sound
   cards and headsets and add-on boards as well as the jack, HDMI and Bluetooth. Automatic
   switches to whatever was connected last, sets a new card's own volume once, the first time

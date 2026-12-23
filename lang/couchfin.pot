@@ -82,6 +82,14 @@ msgstr ""
 msgid "Bluetooth: {error}"
 msgstr ""
 
+#: src/bluetooth.rs
+msgid "{device} battery is low ({percent}%). Charge it soon."
+msgstr ""
+
+#: src/bluetooth.rs
+msgid "{device} battery is at {percent}%. Charge it when you finish."
+msgstr ""
+
 #: src/i18n.rs
 msgid "{n} downloads"
 msgstr ""

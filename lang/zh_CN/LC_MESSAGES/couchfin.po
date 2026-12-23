@@ -82,6 +82,14 @@ msgstr "此处无法使用蓝牙（没有系统 D-Bus）。"
 msgid "Bluetooth: {error}"
 msgstr "蓝牙：{error}"
 
+#: src/bluetooth.rs
+msgid "{device} battery is low ({percent}%). Charge it soon."
+msgstr "{device} 电量低（{percent}%），请尽快充电。"
+
+#: src/bluetooth.rs
+msgid "{device} battery is at {percent}%. Charge it when you finish."
+msgstr "{device} 电量剩 {percent}%。用完后记得充电。"
+
 #: src/i18n.rs
 msgid "{n} downloads"
 msgstr "{n} 次下载"

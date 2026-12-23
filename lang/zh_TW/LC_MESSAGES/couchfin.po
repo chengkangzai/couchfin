@@ -258,7 +258,7 @@ msgstr "昨天"
 msgid "Couldn't change the volume on this device."
 msgstr "無法調整這台裝置的音量。"
 
-#: src/main.rs
+#: src/main.rs src/osd.rs
 msgid "Muted"
 msgstr "靜音"
 

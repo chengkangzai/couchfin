@@ -258,7 +258,7 @@ msgstr "昨日"
 msgid "Couldn't change the volume on this device."
 msgstr "この機器の音量を変更できませんでした。"
 
-#: src/main.rs
+#: src/main.rs src/osd.rs
 msgid "Muted"
 msgstr "ミュート"
 

@@ -533,6 +533,84 @@ component ListRow inherits Rectangle {
     }
 }
 
+// The volume bar: Couchfin's own over its menus, and VolumeOsd's over other apps.
+component VolumeBar inherits Rectangle {
+    in property <int> level;
+    in property <string> text;
+    in property <string> output;
+    in property <string> icon;
+    width: 420px * Theme.scale;
+    height: (root.output != "" ? 96px : 70px) * Theme.scale;
+    border-radius: 18px * Theme.scale;
+    background: #000000d8;
+    Path {
+        x: 20px * Theme.scale;
+        y: 19px * Theme.scale;
+        width: 32px * Theme.scale;
+        height: 32px * Theme.scale;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: Theme.text;
+        commands: root.icon;
+    }
+    Rectangle {
+        x: 68px * Theme.scale;
+        y: 31px * Theme.scale;
+        width: parent.width - 168px * Theme.scale;
+        height: 8px * Theme.scale;
+        border-radius: self.height / 2;
+        background: #ffffff30;
+        Rectangle {
+            x: 0;
+            width: parent.width * root.level / 100;
+            height: parent.height;
+            border-radius: parent.border-radius;
+            background: Theme.accent;
+        }
+    }
+    Text {
+        x: parent.width - 88px * Theme.scale;
+        y: 16px * Theme.scale;
+        width: 72px * Theme.scale;
+        height: 38px * Theme.scale;
+        text: root.text;
+        color: Theme.text;
+        font-size: 20px * Theme.scale;
+        font-weight: 600;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+    if root.output != "": Text {
+        x: 68px * Theme.scale;
+        y: 54px * Theme.scale;
+        width: parent.width - 84px * Theme.scale;
+        text: root.output;
+        color: Theme.dim;
+        font-size: 15px * Theme.scale;
+        overflow: elide;
+    }
+}
+
+// The volume bar on its own, drawn over another app (YouTube, RetroArch) by
+// `couchfin --volume` when Couchfin itself isn't running.
+export component VolumeOsd inherits Window {
+    in property <int> level;
+    in property <string> text;
+    in property <string> output;
+    in property <string> bar-icon;
+    in property <string> font-family;
+    default-font-family: root.font-family;
+    background: transparent;
+    width: bar.width;
+    height: bar.height;
+    bar := VolumeBar {
+        level: root.level;
+        text: root.text;
+        output: root.output;
+        icon: root.bar-icon;
+    }
+}
+
 export component AppWindow inherits Window {
     title: "Couchfin";
     icon: @image-url("../assets/icon.svg");
@@ -2580,61 +2658,13 @@ export component AppWindow inherits Window {
     }
 
     // ---------------------------------------------------------------- volume bar
-    if root.vol-shown: Rectangle {
-        width: 420px * Theme.scale;
-        height: (root.vol-output != "" ? 96px : 70px) * Theme.scale;
+    if root.vol-shown: VolumeBar {
         x: parent.width - self.width - Theme.margin;
         y: Theme.margin;
-        border-radius: 18px * Theme.scale;
-        background: #000000d8;
-        Path {
-            x: 20px * Theme.scale;
-            y: 19px * Theme.scale;
-            width: 32px * Theme.scale;
-            height: 32px * Theme.scale;
-            viewbox-width: 24;
-            viewbox-height: 24;
-            fill: Theme.text;
-            commands: root.vol-icon;
-        }
-        // the bar
-        Rectangle {
-            x: 68px * Theme.scale;
-            y: 31px * Theme.scale;
-            width: parent.width - 168px * Theme.scale;
-            height: 8px * Theme.scale;
-            border-radius: self.height / 2;
-            background: #ffffff30;
-            Rectangle {
-                x: 0;
-                width: parent.width * root.vol-level / 100;
-                height: parent.height;
-                border-radius: parent.border-radius;
-                background: Theme.accent;
-                animate width { duration: 120ms; }
-            }
-        }
-        Text {
-            x: parent.width - 88px * Theme.scale;
-            y: 16px * Theme.scale;
-            width: 72px * Theme.scale;
-            height: 38px * Theme.scale;
-            text: root.vol-text;
-            color: Theme.text;
-            font-size: 20px * Theme.scale;
-            font-weight: 600;
-            horizontal-alignment: right;
-            vertical-alignment: center;
-        }
-        if root.vol-output != "": Text {
-            x: 68px * Theme.scale;
-            y: 54px * Theme.scale;
-            width: parent.width - 84px * Theme.scale;
-            text: root.vol-output;
-            color: Theme.dim;
-            font-size: 15px * Theme.scale;
-            overflow: elide;
-        }
+        level: root.vol-level;
+        text: root.vol-text;
+        output: root.vol-output;
+        icon: root.vol-icon;
     }
 
     // ---------------------------------------------------------------- status toast

@@ -258,7 +258,7 @@ msgstr "Semalam"
 msgid "Couldn't change the volume on this device."
 msgstr "Tidak dapat mengubah kelantangan peranti ini."
 
-#: src/main.rs
+#: src/main.rs src/osd.rs
 msgid "Muted"
 msgstr "Disenyapkan"
 

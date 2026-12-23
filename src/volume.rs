@@ -92,18 +92,32 @@ pub fn press(b: &Backend, key: &str) -> Option<Level> {
     let now = get(b)?;
     match (b, key) {
         (_, "up" | "down") if now.muted => toggle_mute(b, now),
-        (Backend::Wpctl, "up" | "down") => {
-            let d = format!("{STEP}%{}", if key == "up" { '+' } else { '-' });
-            run("wpctl", &["set-volume", "-l", "1.0", "@DEFAULT_AUDIO_SINK@", &d]).map(|_| ())
-        }
-        (Backend::Amixer(c), "up" | "down") => {
-            let d = format!("{STEP}%{}", if key == "up" { '+' } else { '-' });
-            run("amixer", &["-q", "-M", "sset", c, &d]).map(|_| ())
+        (_, "up" | "down") => {
+            // to a round number: 68 goes up to 75 and down to 65, then on in steps of 5
+            let to = step(now.percent, key == "up");
+            match b {
+                Backend::Wpctl => run("wpctl", &["set-volume", "@DEFAULT_AUDIO_SINK@", &format!("{to}%")]),
+                Backend::Amixer(c) => run("amixer", &["-q", "-M", "sset", c, &format!("{to}%")]),
+            }?;
+            // the mixer may store a hair off (255 steps); show the round number that was asked for
+            return Some(Level { percent: to, muted: false });
         }
         (_, "mute") => toggle_mute(b, now),
         _ => None,
     }?;
     get(b)
+}
+
+/// The next round level from `p`, up or down: the nearest multiple of [`STEP`] first.
+pub fn step(p: u8, up: bool) -> u8 {
+    let p = i32::from(p.min(100));
+    let snapped = (p + STEP / 2) / STEP * STEP;
+    let to = match (up, snapped.cmp(&p)) {
+        (true, std::cmp::Ordering::Greater) | (false, std::cmp::Ordering::Less) => snapped,
+        (true, _) => snapped + STEP,
+        (false, _) => snapped - STEP,
+    };
+    to.clamp(0, 100) as u8
 }
 
 fn toggle_mute(b: &Backend, now: Level) -> Option<()> {
@@ -212,6 +226,20 @@ mod tests {
         let master = "Simple mixer control 'Master',0\n  Mono: Playback 40 [62%] [-12.00dB] [off]\n";
         assert_eq!(parse_amixer(master), Some(Level { percent: 62, muted: true }));
         assert_eq!(parse_amixer("nothing here"), None);
+    }
+
+    #[test]
+    fn presses_land_on_round_numbers() {
+        assert_eq!(step(68, true), 70);
+        assert_eq!(step(68, false), 65);
+        assert_eq!(step(70, true), 75);
+        assert_eq!(step(70, false), 65);
+        assert_eq!(step(72, true), 75);
+        assert_eq!(step(72, false), 70);
+        assert_eq!(step(98, true), 100);
+        assert_eq!(step(100, true), 100);
+        assert_eq!(step(2, false), 0);
+        assert_eq!(step(0, false), 0);
     }
 
     #[test]

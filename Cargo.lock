@@ -965,6 +965,7 @@ dependencies = [
  "serde_json",
  "slint",
  "slint-build",
+ "smithay-client-toolkit 0.19.2",
  "tokio",
  "tokio-tungstenite",
  "zbus",

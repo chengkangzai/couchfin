@@ -15,6 +15,8 @@ mod collate;
 mod display;
 use i18n::{tr, trf};
 mod imgcache;
+#[cfg(target_os = "linux")]
+mod osd;
 mod output;
 mod player;
 mod remote;
@@ -5774,7 +5776,8 @@ OPTIONS:
     --volume up|down|mute
                      Change the volume and show it in the running Couchfin (for a TV box's
                      volume keys; see contrib/raspberry-pi/sway-kiosk.conf). Without a
-                     running Couchfin it only changes the volume.
+                     running Couchfin it shows the same bar over whatever app is on
+                     screen (Wayland compositors with layer-shell, like sway).
     -h, --help       Show this help.
     -V, --version    Show the version.
 
@@ -5831,9 +5834,16 @@ fn main() -> anyhow::Result<()> {
             _ => anyhow::bail!("--volume takes up, down or mute"),
         };
         if !volume::send(k) {
-            let ctl = api::Config::load().volume_control;
-            let b = volume::backend(&ctl).ok_or_else(|| anyhow::anyhow!("no volume control found"))?;
-            volume::press(&b, k).ok_or_else(|| anyhow::anyhow!("couldn't change the volume"))?;
+            // no Couchfin on screen (another app is): change it, and show the bar over that app
+            let cfg = api::Config::load();
+            let b = volume::backend(&cfg.volume_control).ok_or_else(|| anyhow::anyhow!("no volume control found"))?;
+            let lv = volume::press(&b, k).ok_or_else(|| anyhow::anyhow!("couldn't change the volume"))?;
+            #[cfg(target_os = "linux")]
+            if std::env::var_os("WAYLAND_DISPLAY").is_some() {
+                osd::run(&b, lv, i18n::resolve(&cfg.ui_language, &system_lang()));
+            }
+            #[cfg(not(target_os = "linux"))]
+            let _ = lv;
         }
         return Ok(());
     }

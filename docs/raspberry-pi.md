@@ -109,7 +109,9 @@ see [bluetooth.md](bluetooth.md#plain-alsa-bluez-alsa-and-tv-audio-follow).
 
 **Volume keys**: the kiosk config ([sway-kiosk.conf](../contrib/raspberry-pi/sway-kiosk.conf))
 sends them to `couchfin --volume up|down|mute`. Couchfin changes the volume and shows a bar
-with the level and the output (over a video, a line from mpv). It turns PipeWire's default
+with the level and the output (over a video, a line from mpv; over another app such as
+YouTube or RetroArch, a small overlay of its own). Each press goes to the next multiple
+of 5. It turns PipeWire's default
 speaker when there is one, else the first ALSA control of Master, Boost, PCM…; set
 `"volumeControl"` in config.json to name another.
 

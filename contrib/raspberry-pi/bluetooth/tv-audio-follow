@@ -67,11 +67,17 @@ outputs() {
     done
 }
 
-# A sound card's own volume to full, once when it appears: the volume keys turn "Boost"
-# (asound.conf.in), which every output goes through, so a card left at its own low default
-# would stay quiet however far they go up. USB cards often start at -20 dB.
+# A sound card's own volume, set once, the first time the card is ever seen (alsactl keeps
+# it after that, so a level someone tuned by hand survives restarts and replugs). The volume
+# keys turn "Boost" (asound.conf.in), which every output goes through, so a card left at its
+# own default (USB cards often start at -20 dB) would stay quiet however far they go up; at
+# 0 dB a cheap USB card or the speaker behind it distorts on loud music, high notes first,
+# because the limiter keeps peaks near full scale. CARD_LEVEL is the level in between.
+CARD_LEVEL=${CARD_LEVEL:--12dB}
 full_volume() {
     local card=$1 ctl
+    [ -e "$STATE/cards/$card" ] && return
+    mkdir -p "$STATE/cards" && : >"$STATE/cards/$card"
     amixer -c "$card" scontrols 2>/dev/null | sed -n "s/^Simple mixer control '\(.*\)',0$/\1/p" |
         while read -r ctl; do
             amixer -c "$card" sget "$ctl" 2>/dev/null | grep -q 'Capabilities:.*pvolume' || continue
@@ -82,10 +88,12 @@ full_volume() {
                 amixer -q -c "$card" sset "$ctl" 0% mute 2>/dev/null || amixer -q -c "$card" sset "$ctl" 0%
                 ;;
             *)
-                amixer -q -c "$card" sset "$ctl" 100% unmute 2>/dev/null || amixer -q -c "$card" sset "$ctl" 100%
+                amixer -q -c "$card" sset "$ctl" -- "$CARD_LEVEL" unmute 2>/dev/null ||
+                    amixer -q -c "$card" sset "$ctl" -- "$CARD_LEVEL"
                 ;;
             esac
         done
+    alsactl store 2>/dev/null || true
 }
 
 # When each output appeared, so "auto" can prefer the newest. Outputs there at start count

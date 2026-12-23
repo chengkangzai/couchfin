@@ -174,8 +174,8 @@ impl Osd {
     /// premultiplied BGRA in memory) and shows it.
     fn present(&mut self, px: &[PremultipliedRgbaColor], w: u32, h: u32) -> anyhow::Result<()> {
         let (buffer, canvas) = self.pool.create_buffer(w as i32, h as i32, w as i32 * 4, wl_shm::Format::Argb8888)?;
-        for (c, p) in canvas.chunks_exact_mut(4).zip(px) {
-            c.copy_from_slice(&[p.blue, p.green, p.red, p.alpha]);
+        for (c, p) in canvas.as_chunks_mut::<4>().0.iter_mut().zip(px) {
+            *c = [p.blue, p.green, p.red, p.alpha];
         }
         let s = self.layer.wl_surface();
         s.damage_buffer(0, 0, w as i32, h as i32);

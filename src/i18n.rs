@@ -15,15 +15,17 @@ use std::collections::HashMap;
 use std::sync::OnceLock;
 
 /// The interface languages: (config value, locale folder, name in that language).
-pub const LANGUAGES: [(&str, &str, &str); 5] = [
+pub const LANGUAGES: [(&str, &str, &str); 6] = [
     ("en", "en", "English"),
+    ("fr", "fr", "Français"),
     ("zh-Hans", "zh_CN", "简体中文"),
     ("zh-Hant", "zh_TW", "繁體中文"),
     ("ms", "ms", "Bahasa Melayu"),
     ("ja", "ja", "日本語"),
 ];
 
-const CATALOGS: [(&str, &str); 4] = [
+const CATALOGS: [(&str, &str); 5] = [
+    ("fr", include_str!("../lang/fr/LC_MESSAGES/couchfin.po")),
     ("zh_CN", include_str!("../lang/zh_CN/LC_MESSAGES/couchfin.po")),
     ("zh_TW", include_str!("../lang/zh_TW/LC_MESSAGES/couchfin.po")),
     ("ms", include_str!("../lang/ms/LC_MESSAGES/couchfin.po")),
@@ -148,6 +150,7 @@ pub fn resolve(setting: &str, env_lang: &str) -> &'static str {
         Some(match v.as_str() {
             "zh-cn" | "zh-sg" | "zh-hans-cn" | "zh" => "zh-Hans",
             "zh-tw" | "zh-hk" | "zh-mo" | "zh-hant-tw" => "zh-Hant",
+            _ if v.starts_with("fr") => "fr",
             _ if v.starts_with("ms") => "ms",
             _ if v.starts_with("ja") => "ja",
             _ if v.starts_with("en") => "en",
@@ -244,6 +247,7 @@ mod tests {
         assert_eq!(font("zh-Hant"), "Noto Sans CJK TC");
         assert_eq!(font("ja"), "Noto Sans CJK JP");
         assert_eq!(font("ms"), "", "the system's default");
+        assert_eq!(font("fr"), "", "latin letters, the system's default");
         assert_eq!(font("en"), "");
     }
 
@@ -290,6 +294,7 @@ msgstr "说“嗨”\n"
         assert_eq!(resolve("", "zh_CN.UTF-8"), "zh-Hans");
         assert_eq!(resolve("", "ms_MY.UTF-8"), "ms");
         assert_eq!(resolve("", "ja_JP.UTF-8"), "ja");
+        assert_eq!(resolve("", "fr_FR.UTF-8"), "fr");
         assert_eq!(resolve("", "de_DE.UTF-8"), "en");
         assert_eq!(resolve("", "C.UTF-8"), "en");
         assert_eq!(resolve("en", "ja_JP.UTF-8"), "en");

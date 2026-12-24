@@ -1,0 +1,1887 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: couchfin\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: src/api.rs
+msgid "Version {number}"
+msgstr "Version {number}"
+
+#: src/api.rs
+msgid "Matches this file"
+msgstr "Correspond à ce fichier"
+
+#: src/api.rs
+msgid "For the hard of hearing"
+msgstr "Malentendants"
+
+#: src/api.rs
+msgid "Machine translated"
+msgstr "Traduction automatique"
+
+#: src/api.rs
+msgid "{count} downloads"
+msgstr "{count} téléchargements"
+
+#: src/bluetooth.rs
+msgid "Play the sound here"
+msgstr "Jouer le son ici"
+
+#: src/bluetooth.rs ui/app.slint
+msgid "Connect"
+msgstr "Connecter"
+
+#: src/bluetooth.rs
+msgid "Pair and connect"
+msgstr "Associer et connecter"
+
+#: src/bluetooth.rs
+msgid "Disconnect"
+msgstr "Déconnecter"
+
+#: src/bluetooth.rs
+msgid "Forget this device"
+msgstr "Oublier cet appareil"
+
+#: src/bluetooth.rs
+msgid "The Bluetooth service (BlueZ) isn't running on this device."
+msgstr "Le service Bluetooth (BlueZ) ne fonctionne pas sur cet appareil."
+
+#: src/bluetooth.rs
+msgid "This device has no Bluetooth adapter."
+msgstr "Cet appareil n'a pas d'adaptateur Bluetooth."
+
+#: src/bluetooth.rs
+msgid "Bluetooth is switched off for the whole system. Turn it on with: sudo rfkill unblock bluetooth"
+msgstr "Bluetooth désactivé pour tout le système. Activez-le avec : sudo rfkill unblock bluetooth"
+
+#: src/bluetooth.rs
+msgid "Paired, but this device has no Bluetooth audio service to play through it. Install PipeWire, or bluez-alsa (see Couchfin's Bluetooth guide)."
+msgstr "Appairé, mais cet appareil n'a pas de service audio Bluetooth pour lire le son. Installez PipeWire, ou bluez-alsa (voir le guide Bluetooth de Couchfin)."
+
+#: src/bluetooth.rs
+msgid "The device refused to pair. Put it in pairing mode and try again."
+msgstr "L'appareil a refusé l'appairage. Mettez-le en mode appairage et réessayez."
+
+#: src/bluetooth.rs
+msgid "The device didn't answer. Check it's on and nearby, then try again."
+msgstr "L'appareil n'a pas répondu. Vérifiez qu'il est allumé et à portée, puis réessayez."
+
+#: src/bluetooth.rs
+msgid "Not allowed to use Bluetooth. Check the D-Bus policy for org.bluez."
+msgstr "Utilisation du Bluetooth non autorisée. Vérifiez la politique D-Bus de org.bluez."
+
+#: src/bluetooth.rs
+msgid "Bluetooth isn't available here (no system D-Bus)."
+msgstr "Bluetooth indisponible ici (pas de D-Bus système)."
+
+#: src/bluetooth.rs
+msgid "Bluetooth: {error}"
+msgstr "Bluetooth : {error}"
+
+#: src/bluetooth.rs
+msgid "{device} battery is low ({percent}%). Charge it soon."
+msgstr "La batterie de {device} est faible ({percent} %). Rechargez-la bientôt."
+
+#: src/bluetooth.rs
+msgid "{device} battery is at {percent}%. Charge it when you finish."
+msgstr "La batterie de {device} est à {percent} %. Rechargez-la à la fin."
+
+#: src/i18n.rs
+msgid "{n} downloads"
+msgstr "{n} téléchargements"
+
+#: src/main.rs src/player.rs assets/couchfin.lua
+msgid "Off"
+msgstr "Désactivé"
+
+#: src/main.rs
+msgid "After 5 minutes"
+msgstr "Après 5 minutes"
+
+#: src/main.rs
+msgid "After 10 minutes"
+msgstr "Après 10 minutes"
+
+#: src/main.rs
+msgid "After 20 minutes"
+msgstr "Après 20 minutes"
+
+#: src/main.rs
+msgid "After 30 minutes"
+msgstr "Après 30 minutes"
+
+#: src/main.rs
+msgid "Backdrops"
+msgstr "Diaporama"
+
+#: src/main.rs
+msgid "Night clock"
+msgstr "Horloge de nuit"
+
+#: src/main.rs
+msgid "中文 (any)"
+msgstr "Chinois (tous)"
+
+#: src/main.rs
+msgid "Thai"
+msgstr "Thaï"
+
+#: src/main.rs
+msgid "Arabic"
+msgstr "Arabe"
+
+#: src/main.rs
+msgid "Hindi"
+msgstr "Hindi"
+
+#: src/main.rs
+msgid "Name has “{tag}”"
+msgstr "Le nom contient « {tag} »"
+
+#: src/main.rs
+msgid "Automatic"
+msgstr "Automatique"
+
+#: src/main.rs
+msgid "Always"
+msgstr "Toujours"
+
+#: src/main.rs
+msgid "Never"
+msgstr "Jamais"
+
+#: src/main.rs
+msgid "Small"
+msgstr "Petite"
+
+#: src/main.rs
+msgid "Standard"
+msgstr "Normale"
+
+#: src/main.rs
+msgid "Large"
+msgstr "Grande"
+
+#: src/main.rs
+msgid "Extra large"
+msgstr "Très grande"
+
+#: src/main.rs
+msgid "Huge"
+msgstr "Énorme"
+
+#: src/main.rs
+msgid "Quiet"
+msgstr "Faible"
+
+#: src/main.rs
+msgid "Medium"
+msgstr "Moyen"
+
+#: src/main.rs
+msgid "Loud"
+msgstr "Fort"
+
+#: src/main.rs
+msgid "A–Z"
+msgstr "A–Z"
+
+#: src/main.rs
+msgid "Newly added"
+msgstr "Ajouts récents"
+
+#: src/main.rs
+msgid "Year"
+msgstr "Année"
+
+#: src/main.rs
+msgid "Rating"
+msgstr "Note"
+
+#: src/main.rs
+msgid "Recently watched"
+msgstr "Vus récemment"
+
+#: src/main.rs
+msgid "Continue watching"
+msgstr "À reprendre"
+
+#: src/main.rs
+msgid "Top rated"
+msgstr "Mieux notés"
+
+#: src/main.rs
+msgid "Not watched yet"
+msgstr "Pas encore vus"
+
+#: src/main.rs
+msgid "All titles · {sort}"
+msgstr "Tous les titres · {sort}"
+
+#: src/main.rs ui/app.slint
+msgid "All"
+msgstr "Tous"
+
+#: src/main.rs
+msgid "Not watched"
+msgstr "Non vus"
+
+#: src/main.rs
+msgid "In progress"
+msgstr "En cours"
+
+#: src/main.rs
+msgid "Watched"
+msgstr "Vus"
+
+#: src/main.rs
+msgid "Favourites"
+msgstr "Favoris"
+
+#: src/main.rs ui/app.slint
+msgid "Grid"
+msgstr "Grille"
+
+#: src/main.rs ui/app.slint
+msgid "List"
+msgstr "Liste"
+
+#: src/main.rs ui/app.slint
+msgid "Showcase"
+msgstr "Vitrine"
+
+#: src/main.rs
+msgid "Today"
+msgstr "Aujourd'hui"
+
+#: src/main.rs
+msgid "Yesterday"
+msgstr "Hier"
+
+#: src/main.rs
+msgid "Couldn't change the volume on this device."
+msgstr "Impossible de changer le volume sur cet appareil."
+
+#: src/main.rs src/osd.rs
+msgid "Muted"
+msgstr "Muet"
+
+#: src/main.rs
+msgid "Volume"
+msgstr "Volume"
+
+#: src/main.rs
+msgid "Couldn't load home: {error}"
+msgstr "Impossible de charger l'accueil : {error}"
+
+#: src/main.rs
+msgid "Library"
+msgstr "Bibliothèque"
+
+#: src/main.rs
+msgid "App"
+msgstr "Application"
+
+#: src/main.rs
+msgid "Opening {app}…"
+msgstr "Ouverture de {app}…"
+
+#: src/main.rs
+msgid "Couldn't open {app}: {error}"
+msgstr "Impossible d'ouvrir {app} : {error}"
+
+#: src/main.rs
+msgid "Search in {library}"
+msgstr "Rechercher dans {library}"
+
+#: src/main.rs ui/app.slint
+msgid "Search"
+msgstr "Rechercher"
+
+#: src/main.rs
+msgid "Type to search this library (pinyin and romanised Korean work too)"
+msgstr "Tapez pour chercher dans cette bibliothèque (pinyin et coréen romanisé fonctionnent aussi)"
+
+#: src/main.rs
+msgid "Find movies, shows and episodes"
+msgstr "Films, séries et épisodes"
+
+#: src/main.rs
+msgid "Nothing found for “{query}”"
+msgstr "Aucun résultat pour « {query} »"
+
+#: src/main.rs
+msgid "1 result"
+msgstr "1 résultat"
+
+#: src/main.rs
+msgid "{count} results"
+msgstr "{count} résultats"
+
+#: src/main.rs assets/couchfin.lua
+msgid "Searching…"
+msgstr "Recherche…"
+
+#: src/main.rs
+msgid "Search failed: {error}"
+msgstr "Échec de la recherche : {error}"
+
+#: src/main.rs ui/app.slint
+msgid "Loading…"
+msgstr "Chargement…"
+
+#: src/main.rs ui/app.slint
+msgid "History"
+msgstr "Historique"
+
+#: src/main.rs
+msgid "Nothing watched yet"
+msgstr "Aucun visionnage pour l'instant"
+
+#: src/main.rs
+msgid "Couldn't load history: {error}"
+msgstr "Impossible de charger l'historique : {error}"
+
+#: src/main.rs
+msgid "Resume {time}"
+msgstr "Reprendre à {time}"
+
+#: src/main.rs ui/app.slint
+msgid "Start over"
+msgstr "Recommencer"
+
+#: src/main.rs ui/app.slint assets/couchfin.lua
+msgid "Play"
+msgstr "Lire"
+
+#: src/main.rs
+msgid "Trailer"
+msgstr "Bande-annonce"
+
+#: src/main.rs
+msgid "Mark unwatched"
+msgstr "Marquer non vu"
+
+#: src/main.rs
+msgid "Mark watched"
+msgstr "Marquer vu"
+
+#: src/main.rs
+msgid "♥ Favourite"
+msgstr "♥ Favori"
+
+#: src/main.rs
+msgid "♡ Favourite"
+msgstr "♡ Favori"
+
+#: src/main.rs
+msgid "Nothing else with {person} here"
+msgstr "Rien d'autre avec {person} ici"
+
+#: src/main.rs
+msgid "Couldn't load: {error}"
+msgstr "Impossible de charger : {error}"
+
+#: src/main.rs
+msgid "Playback"
+msgstr "Lecture"
+
+#: src/main.rs
+msgid "Remote"
+msgstr "Télécommande"
+
+#: src/main.rs assets/couchfin.lua
+msgid "Sound"
+msgstr "Son"
+
+#: src/main.rs
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+#: src/main.rs
+msgid "Display"
+msgstr "Affichage"
+
+#: src/main.rs
+msgid "Language"
+msgstr "Langue"
+
+#: src/main.rs
+msgid "Account"
+msgstr "Compte"
+
+#: src/main.rs
+msgid "About"
+msgstr "À propos"
+
+#: src/main.rs
+msgid "Where the sound comes out: this box's speakers, the TV over HDMI, a USB sound card or headset, or a Bluetooth speaker. Automatic switches to whatever you plug in or connect, and back when it goes. Changes within a couple of seconds, a video that's playing included."
+msgstr "Où sort le son : les haut-parleurs de ce boîtier, le TV par HDMI, une carte son ou un casque USB, ou une enceinte Bluetooth. Automatique bascule vers ce que vous branchez ou connectez, et revient quand il part. Changement en quelques secondes, vidéo en cours comprise."
+
+#: src/main.rs
+msgid "{chosen} can't play right now, so sound goes to {current} until it can."
+msgstr "{chosen} ne peut pas lire le son pour l'instant : il part vers {current} en attendant."
+
+#: src/main.rs
+msgid "The chosen output"
+msgstr "La sortie choisie"
+
+#: src/main.rs
+msgid "the built-in output"
+msgstr "la sortie intégrée"
+
+#: src/main.rs
+msgid "Sound output"
+msgstr "Sortie audio"
+
+#: src/main.rs
+msgid "Sound goes to the speaker once it's connected, and back to this device's own output when it disconnects. Bluetooth sound runs a fraction of a second late."
+msgstr "Le son part vers l'enceinte dès qu'elle est connectée, et revient sur la sortie de cet appareil quand elle se déconnecte. Le son Bluetooth a une fraction de seconde de retard."
+
+#: src/main.rs
+msgid "Not available"
+msgstr "Indisponible"
+
+#: src/main.rs
+msgid "Looking…"
+msgstr "Recherche…"
+
+#: src/main.rs
+msgid "Asking the Bluetooth service what's here."
+msgstr "Le service Bluetooth est interrogé."
+
+#: src/main.rs ui/app.slint
+msgid "On"
+msgstr "Activé"
+
+#: src/main.rs
+msgid "Play videos through Bluetooth speakers or headphones, and games with Bluetooth controllers."
+msgstr "Lisez des vidéos sur des enceintes ou un casque Bluetooth, et des jeux avec des manettes Bluetooth."
+
+#: src/main.rs
+msgid "Find speakers, headphones or controllers"
+msgstr "Rechercher des enceintes, casques ou manettes"
+
+#: src/main.rs
+msgid "Put it in pairing mode, then press OK here. Speakers and headphones: usually a long press on the Bluetooth button. Game controllers: hold the pairing button (on many, Home together with Share or Select). It shows up below in a few seconds."
+msgstr "Mettez-le en mode appairage, puis appuyez sur OK ici. Enceintes et casques : souvent une pression longue sur le bouton Bluetooth. Manettes : maintenez le bouton d'appairage (souvent Home avec Share ou Select). Il apparaît ci-dessous en quelques secondes."
+
+#: src/main.rs
+msgid "Working…"
+msgstr "En cours…"
+
+#: src/main.rs
+msgid "Sound plays here"
+msgstr "Le son sort ici"
+
+#: src/main.rs
+msgid "Connected"
+msgstr "Connecté"
+
+#: src/main.rs
+msgid "Not connected"
+msgstr "Non connecté"
+
+#: src/main.rs
+msgid "New"
+msgstr "Nouveau"
+
+#: src/main.rs
+msgid "Connected. Its buttons work in Couchfin and in games. OK to disconnect or forget it."
+msgstr "Connecté. Ses boutons fonctionnent dans Couchfin et dans les jeux. OK pour le déconnecter ou l'oublier."
+
+#: src/main.rs
+msgid "Paired. Press its Home button to connect it, or OK here to connect or forget it."
+msgstr "Appairé. Appuyez sur son bouton Accueil pour le connecter, ou sur OK ici pour le connecter ou l'oublier."
+
+#: src/main.rs
+msgid "Connected, but sound goes to {output} now. OK to play the sound here, disconnect or forget it."
+msgstr "Connecté, mais le son part vers {output} maintenant. OK pour lire le son ici, le déconnecter ou l'oublier."
+
+#: src/main.rs
+msgid "another output"
+msgstr "une autre sortie"
+
+#: src/main.rs
+msgid "Playing through {device}. OK to disconnect or forget it."
+msgstr "Lecture par {device}. OK pour le déconnecter ou l'oublier."
+
+#: src/main.rs
+msgid "Paired. OK to connect, or forget it."
+msgstr "Appairé. OK pour le connecter ou l'oublier."
+
+#: src/main.rs
+msgid "Found nearby. OK pairs and connects it."
+msgstr "Trouvé à proximité. OK l'appaire et le connecte."
+
+#: src/main.rs
+msgid "What this remote button does while a video plays."
+msgstr "Ce que fait ce bouton de la télécommande pendant une vidéo."
+
+#: src/main.rs
+msgid "Second subtitle"
+msgstr "Second sous-titre"
+
+#: src/main.rs
+msgid "Two subtitles at once, for example one you know and one you're learning. While watching, the subtitle menu (▲) has a Bottom and a Top column: put any track on either line. Each show remembers its pair."
+msgstr "Deux sous-titres à la fois, par exemple un que vous connaissez et un que vous apprenez. Pendant la lecture, le menu des sous-titres (▲) a deux colonnes, Bas et Haut : placez n'importe quelle piste sur l'une des lignes. Chaque série garde son couple."
+
+#: src/main.rs
+msgid "Server conversion"
+msgstr "Conversion serveur"
+
+#: src/main.rs
+msgid "Automatic: the server converts only videos this device can't play smoothly by itself."
+msgstr "Automatique : le serveur ne convertit que les vidéos que cet appareil ne peut pas lire seul sans saccade."
+
+#: src/main.rs
+msgid "Match frame rate"
+msgstr "Adapter la fréquence"
+
+#: src/main.rs
+msgid "While a video plays, the TV switches to a refresh rate that suits it (a 25 fps film at 50 Hz), so motion doesn't stutter. The screen may go dark for a second when it starts and ends."
+msgstr "Pendant une vidéo, le TV passe à une fréquence d'affichage qui lui convient (un film à 25 i/s en 50 Hz), l'image ne saccade plus. L'écran peut s'éteindre une seconde au début et à la fin."
+
+#: src/main.rs
+msgid "Up next during credits"
+msgstr "Épisode suivant pendant le générique"
+
+#: src/main.rs
+msgid "When an episode's end credits start, a card shows the next episode, with Play now and Cancel."
+msgstr "Au début du générique de fin, une carte propose l'épisode suivant, avec Lire maintenant et Annuler."
+
+#: src/main.rs
+msgid "Autoplay next episode"
+msgstr "Lecture auto de l'épisode suivant"
+
+#: src/main.rs
+msgid "The next episode starts by itself after a short countdown. Cancel stops it for that time."
+msgstr "L'épisode suivant démarre seul après un court compte à rebours. Annuler l'interrompt pour cette fois."
+
+#: src/main.rs
+msgid "Set up remote"
+msgstr "Configurer la télécommande"
+
+#: src/main.rs
+msgid "Needs couchfin-remote"
+msgstr "Nécessite couchfin-remote"
+
+#: src/main.rs
+msgid "Not set up"
+msgstr "Non configurée"
+
+#: src/main.rs
+msgid "For a new remote, or buttons that do nothing: press each of its buttons once when asked, so OK, Back, Home, Menu, play/pause… work here."
+msgstr "Pour une nouvelle télécommande, ou des boutons sans effet : appuyez une fois sur chacun quand on vous le demande, pour qu'OK, Retour, Accueil, Menu, lecture/pause… fonctionnent ici."
+
+#: src/main.rs
+msgid "Learning buttons needs the couchfin-remote helper running on this device (see the README)."
+msgstr "Apprendre les boutons nécessite l'outil couchfin-remote sur cet appareil (voir le README)."
+
+#: src/main.rs src/remote.rs
+msgid "Up"
+msgstr "Haut"
+
+#: src/main.rs src/remote.rs
+msgid "Down"
+msgstr "Bas"
+
+#: src/main.rs src/remote.rs
+msgid "Left"
+msgstr "Gauche"
+
+#: src/main.rs src/remote.rs
+msgid "Right"
+msgstr "Droite"
+
+#: src/main.rs src/remote.rs assets/couchfin.lua
+msgid "OK"
+msgstr "OK"
+
+#: src/main.rs
+msgid "\"Show controls\" opens a bar with play/pause, seek, subtitles, audio and next episode."
+msgstr "« Afficher les commandes » ouvre une barre avec lecture/pause, avance, sous-titres, audio et épisode suivant."
+
+#: src/main.rs
+msgid "Forget learned buttons"
+msgstr "Oublier les boutons appris"
+
+#: src/main.rs
+msgid "Nothing learned"
+msgstr "Aucun bouton appris"
+
+#: src/main.rs
+msgid "Puts every remote back the way it came: every button learned in Set up remote is forgotten. Asks before it does."
+msgstr "Remet toutes les télécommandes à l'état d'origine : tous les boutons appris dans Configurer la télécommande sont oubliés. Demande la confirmation avant."
+
+#: src/main.rs
+msgid "Video sound"
+msgstr "Son des vidéos"
+
+#: src/main.rs
+msgid "Night mode evens out the volume: quiet speech comes up, explosions and music come down. Clear voices lifts the dialogue over music and effects. Also on the control bar while watching."
+msgstr "Le mode nuit égalise le volume : les voix montent, les explosions et la musique baissent. Voix claires met les dialogues au-dessus de la musique et des effets. Aussi dans la barre de commandes pendant la lecture."
+
+#: src/main.rs assets/couchfin.lua
+msgid "Volume boost"
+msgstr "Boost du volume"
+
+#: src/main.rs
+msgid "Makes videos louder, like Kodi's volume amplification, for quiet speakers or quietly mixed videos. Loud scenes are kept from crackling. Also under the control bar's Sound button, in 1 dB steps."
+msgstr "Monte le volume des vidéos, comme l'amplification de Kodi, pour les haut-parleurs faibles ou les mixages bas. Les scènes fortes ne saturent pas. Aussi sous le bouton Son de la barre de commandes, par pas de 1 dB."
+
+#: src/main.rs assets/couchfin.lua
+msgid "Audio delay"
+msgstr "Retard audio"
+
+#: src/main.rs
+msgid "Moves the sound to match the picture. Bluetooth speakers play late, so choose Sound … earlier when lips move before you hear them. Kept for each speaker or output separately. Also under the control bar's Sound button, in 25 ms steps."
+msgstr "Décale le son pour l'aligner sur l'image. Les enceintes Bluetooth jouent en retard : choisissez Son plus tôt quand les lèvres bougent avant le son. Réglé pour chaque enceinte ou sortie séparément. Aussi sous le bouton Son de la barre de commandes, par pas de 25 ms."
+
+#: src/main.rs
+msgid "Interface sounds"
+msgstr "Sons d'interface"
+
+#: src/main.rs
+msgid "Soft clicks when you move, select and go back."
+msgstr "Petits clics quand vous vous déplacez, sélectionnez et revenez."
+
+#: src/main.rs
+msgid "Sound volume"
+msgstr "Volume des sons"
+
+#: src/main.rs
+msgid "How loud the interface sounds are."
+msgstr "Niveau des sons d'interface."
+
+#: src/main.rs
+msgid "Menu size"
+msgstr "Taille des menus"
+
+#: src/main.rs
+msgid "How big the menus' text and posters are. Choose Large or Extra large for a small TV or a far-away couch. Subtitle size is in Language."
+msgstr "Taille du texte et des affiches des menus. Choisissez Grande ou Très grande pour un petit TV ou un canapé éloigné. La taille des sous-titres est dans Langue."
+
+#: src/main.rs
+msgid "Screensaver"
+msgstr "Économiseur d'écran"
+
+#: src/main.rs
+msgid "Starts when the remote hasn't been touched for a while."
+msgstr "Se lance quand la télécommande n'a pas servi depuis un moment."
+
+#: src/main.rs
+msgid "Screensaver style"
+msgstr "Style d'économiseur"
+
+#: src/main.rs
+msgid "Backdrops: a slideshow of your titles. Night clock: a dim clock on black that drifts slowly, easy on the eyes and on the screen."
+msgstr "Diaporama : les images de vos titres. Horloge de nuit : une horloge tamisée sur fond noir qui dérive lentement, douce pour les yeux et pour l'écran."
+
+#: src/main.rs
+msgid "Preview screensaver"
+msgstr "Aperçu de l'économiseur"
+
+#: src/main.rs
+msgid "Press OK to see the screensaver now; any button brings you back here."
+msgstr "Appuyez sur OK pour voir l'économiseur maintenant ; n'importe quel bouton ramène ici."
+
+#: src/main.rs
+msgid "Nothing else"
+msgstr "Rien d'autre"
+
+#: src/main.rs
+msgid "Automatic ({language})"
+msgstr "Automatique ({language})"
+
+#: src/main.rs
+msgid "Interface language"
+msgstr "Langue de l'interface"
+
+#: src/main.rs
+msgid "The language of menus, settings and the player's buttons. Titles and descriptions come from your Jellyfin server."
+msgstr "La langue des menus, des réglages et des boutons du lecteur. Les titres et résumés viennent de votre serveur Jellyfin."
+
+#: src/main.rs
+msgid "First choice"
+msgstr "Premier choix"
+
+#: src/main.rs
+msgid "As in your Jellyfin profile"
+msgstr "Comme dans votre profil Jellyfin"
+
+#: src/main.rs
+msgid "The subtitle a video starts with. 简体中文 and 繁體中文 pick that script when the track says which; 中文 (any) takes either. Name has “…” picks a subtitle by a word in its name. A show keeps the one you switch to while watching."
+msgstr "Le sous-titre choisi au début d'une vidéo. 简体中文 et 繁體中文 imposent cette écriture quand la piste l'indique ; Chinois (tous) prend l'une ou l'autre. Le nom contient « … » choisit un sous-titre d'après un mot de son nom. Une série garde celui que vous prenez pendant la lecture."
+
+#: src/main.rs
+msgid "If not available"
+msgstr "Si indisponible"
+
+#: src/main.rs
+msgid "When a video has no subtitle in the first choice."
+msgstr "Quand une vidéo n'a pas de sous-titre du premier choix."
+
+#: src/main.rs
+msgid "Top subtitle"
+msgstr "Sous-titre du haut"
+
+#: src/main.rs
+msgid "Choose while watching"
+msgstr "Choisir pendant la lecture"
+
+#: src/main.rs
+msgid "With the second subtitle on: the line on top in a show's first episode."
+msgstr "Avec le second sous-titre activé : la ligne du haut au premier épisode d'une série."
+
+#: src/main.rs
+msgid "Subtitle size"
+msgstr "Taille des sous-titres"
+
+#: src/main.rs
+msgid "How big subtitles are in every video. Also on the control bar while watching."
+msgstr "Taille des sous-titres de toutes les vidéos. Aussi dans la barre de commandes pendant la lecture."
+
+#: src/main.rs
+msgid "The language a video starts in, when it has more than one."
+msgstr "La langue de démarrage d'une vidéo quand elle en a plusieurs."
+
+#: src/main.rs
+msgid "When a video has no audio in the first choice."
+msgstr "Quand une vidéo n'a pas de piste audio du premier choix."
+
+#: src/main.rs ui/app.slint
+msgid "Server"
+msgstr "Serveur"
+
+#: src/main.rs
+msgid "The Jellyfin server Couchfin is connected to."
+msgstr "Le serveur Jellyfin auquel Couchfin est connecté."
+
+#: src/main.rs
+msgid "Profiles"
+msgstr "Profils"
+
+#: src/main.rs
+msgid "A profile button on Home to switch between people who have signed in here, without signing in again."
+msgstr "Un bouton de profil sur l'accueil pour passer entre les personnes connectées ici, sans se reconnecter."
+
+#: src/main.rs
+msgid "User"
+msgstr "Utilisateur"
+
+#: src/main.rs
+msgid "Switch to someone else who has signed in here, or add a user with Quick Connect."
+msgstr "Passer à quelqu'un d'autre connecté ici, ou ajouter un utilisateur avec Quick Connect."
+
+#: src/main.rs
+msgid "Profile PIN"
+msgstr "PIN du profil"
+
+#: src/main.rs
+msgid "Asks for a 4-digit PIN before anyone switches to this profile. Kept on this TV only."
+msgstr "Demande un PIN à 4 chiffres avant que quiconque passe à ce profil. Conservé sur ce TV uniquement."
+
+#: src/main.rs
+msgid "Sign out"
+msgstr "Se déconnecter"
+
+#: src/main.rs
+msgid "Signs this user out of this TV. Signing in again needs the Jellyfin app or website on a phone, for the Quick Connect code. Asks before it does."
+msgstr "Déconnecte cet utilisateur de ce TV. Pour se reconnecter, il faut l'application ou le site Jellyfin sur un téléphone, pour le code Quick Connect. Demande la confirmation avant."
+
+#: src/main.rs
+msgid "Restart or turn off"
+msgstr "Redémarrer ou éteindre"
+
+#: src/main.rs
+msgid "Restart this TV box, or turn it off. If the remote does nothing at all, unplug the power and plug it back in."
+msgstr "Redémarre ce boîtier TV, ou l'éteint. Si la télécommande ne fait rien du tout, débranchez et rebranchez le secteur."
+
+#: src/main.rs
+msgid "Version"
+msgstr "Version"
+
+#: src/main.rs
+msgid "Project"
+msgstr "Projet"
+
+#: src/main.rs
+msgid "Free and open source (MIT or Apache-2.0). Bug reports and ideas welcome."
+msgstr "Libre et open source (MIT ou Apache-2.0). Rapports de bugs et idées bienvenus."
+
+#: src/main.rs
+msgid "Choose a category with ▲ ▼, then press ▶ or OK."
+msgstr "Choisissez une catégorie avec ▲ ▼, puis appuyez sur ▶ ou OK."
+
+#: src/main.rs
+msgid "▲ ▼ choose, OK to pick, Back to cancel."
+msgstr "▲ ▼ choisir, OK pour valider, Retour pour annuler."
+
+#: src/main.rs
+msgid "OK switches it on or off."
+msgstr "OK l'active ou le désactive."
+
+#: src/main.rs
+msgid "Press OK to change."
+msgstr "Appuyez sur OK pour changer."
+
+#: src/main.rs
+msgid "During a video"
+msgstr "Pendant une vidéo"
+
+#: src/main.rs assets/couchfin.lua
+msgid "Subtitles"
+msgstr "Sous-titres"
+
+#: src/main.rs
+msgid "Audio"
+msgstr "Audio"
+
+#: src/main.rs
+msgid "Reset"
+msgstr "Réinitialiser"
+
+#: src/main.rs
+msgid "Add a device"
+msgstr "Ajouter un appareil"
+
+#: src/main.rs
+msgid "My devices"
+msgstr "Mes appareils"
+
+#: src/main.rs
+msgid "Stay signed in"
+msgstr "Rester connecté"
+
+#: src/main.rs
+msgid "Sign out {user}"
+msgstr "Déconnecter {user}"
+
+#: src/main.rs
+msgid "Add a user…"
+msgstr "Ajouter un utilisateur…"
+
+#: src/main.rs
+msgid "Set a new PIN…"
+msgstr "Définir un nouveau PIN…"
+
+#: src/main.rs
+msgid "Keep them"
+msgstr "Les garder"
+
+#: src/main.rs
+msgid "Forget 1 learned button"
+msgstr "Oublier 1 bouton appris"
+
+#: src/main.rs
+msgid "Forget {count} learned buttons"
+msgstr "Oublier {count} boutons appris"
+
+#: src/main.rs
+msgid "Sound now plays through {output}."
+msgstr "Le son sort maintenant par {output}."
+
+#: src/main.rs
+msgid "Sound output: {output}."
+msgstr "Sortie audio : {output}."
+
+#: src/main.rs
+msgid "Couldn't change the sound output: {error}"
+msgstr "Impossible de changer la sortie audio : {error}"
+
+#: src/main.rs
+msgid "Turning Bluetooth on…"
+msgstr "Activation du Bluetooth…"
+
+#: src/main.rs
+msgid "Turning Bluetooth off…"
+msgstr "Désactivation du Bluetooth…"
+
+#: src/main.rs
+msgid "Bluetooth is on"
+msgstr "Bluetooth activé"
+
+#: src/main.rs
+msgid "Bluetooth is off"
+msgstr "Bluetooth désactivé"
+
+#: src/main.rs
+msgid "Looking for devices in pairing mode…"
+msgstr "Recherche d'appareils en mode appairage…"
+
+#: src/main.rs
+msgid "Nothing found. Is it in pairing mode?"
+msgstr "Rien trouvé. Est-il en mode appairage ?"
+
+#: src/main.rs
+msgid "Found 1 device"
+msgstr "1 appareil trouvé"
+
+#: src/main.rs
+msgid "Found {count} devices"
+msgstr "{count} appareils trouvés"
+
+#: src/main.rs
+msgid "Pairing with {device}…"
+msgstr "Appairage avec {device}…"
+
+#: src/main.rs
+msgid "Connecting to {device}…"
+msgstr "Connexion à {device}…"
+
+#: src/main.rs
+msgid "Disconnecting {device}…"
+msgstr "Déconnexion de {device}…"
+
+#: src/main.rs
+msgid "Forgetting {device}…"
+msgstr "Oubli de {device}…"
+
+#: src/main.rs
+msgid "Connected to {device}"
+msgstr "Connecté à {device}"
+
+#: src/main.rs
+msgid "{device} disconnected"
+msgstr "{device} déconnecté"
+
+#: src/main.rs
+msgid "{device} forgotten"
+msgstr "{device} oublié"
+
+#: src/main.rs
+msgid "Switched to {user}"
+msgstr "Passé à {user}"
+
+#: src/main.rs
+msgid "Press Back to cancel"
+msgstr "Appuyez sur Retour pour annuler"
+
+#: src/main.rs
+msgid "Can't reach a Jellyfin server there: {error}"
+msgstr "Serveur Jellyfin injoignable à cette adresse : {error}"
+
+#: src/main.rs
+msgid "Wrong user name or password"
+msgstr "Nom d'utilisateur ou mot de passe incorrect"
+
+#: src/main.rs
+msgid "Connected to {server}"
+msgstr "Connecté à {server}"
+
+#: src/main.rs
+msgid "⇧ Shift"
+msgstr "⇧ Maj"
+
+#: src/main.rs ui/app.slint
+msgid "Space"
+msgstr "Espace"
+
+#: src/main.rs
+msgid "Done"
+msgstr "Terminé"
+
+#: src/main.rs
+msgid "Learning buttons needs the couchfin-remote helper (see the README)"
+msgstr "Apprendre les boutons nécessite l'outil couchfin-remote (voir le README)"
+
+#: src/main.rs
+msgid "Remote setup closed: no button for a minute"
+msgstr "Configuration de la télécommande fermée : aucun bouton pendant une minute"
+
+#: src/main.rs
+msgid "Saved: every button already works"
+msgstr "Enregistré : tous les boutons fonctionnent déjà"
+
+#: src/main.rs
+msgid "Saved: 1 button learned"
+msgstr "Enregistré : 1 bouton appris"
+
+#: src/main.rs
+msgid "Saved: {count} buttons learned"
+msgstr "Enregistré : {count} boutons appris"
+
+#: src/main.rs
+msgid "Remote setup: {error}"
+msgstr "Configuration télécommande : {error}"
+
+#: src/main.rs
+msgid "Remote setup: lost the couchfin-remote helper"
+msgstr "Configuration télécommande : outil couchfin-remote perdu"
+
+#: src/main.rs
+msgid "Teach Couchfin your remote"
+msgstr "Apprenez à Couchfin votre télécommande"
+
+#: src/main.rs
+msgid "All set?"
+msgstr "Tout est prêt ?"
+
+#: src/main.rs
+msgid "Button {number} of {total}"
+msgstr "Bouton {number} sur {total}"
+
+#: src/main.rs
+msgid "The couchfin-remote helper isn't running"
+msgstr "L'outil couchfin-remote ne fonctionne pas"
+
+#: src/main.rs
+msgid "Every remote is back the way it came"
+msgstr "Toutes les télécommandes sont revenues à l'état d'origine"
+
+#: src/main.rs
+msgid "Couldn't reset the remote: {error}"
+msgstr "Impossible de réinitialiser la télécommande : {error}"
+
+#: src/main.rs
+msgid "Add profile"
+msgstr "Ajouter un profil"
+
+#: src/main.rs
+msgid "Enter {user}'s PIN"
+msgstr "Saisissez le PIN de {user}"
+
+#: src/main.rs
+msgid "Wrong PIN — try again"
+msgstr "PIN incorrect — réessayez"
+
+#: src/main.rs
+msgid "Type the same PIN again"
+msgstr "Saisissez le même PIN une seconde fois"
+
+#: src/main.rs
+msgid "Choose a 4-digit PIN"
+msgstr "Choisissez un PIN à 4 chiffres"
+
+#: src/main.rs
+msgid "The two PINs were different — start again"
+msgstr "Les deux PINs diffèrent — recommencez"
+
+#: src/main.rs
+msgid "PIN set: it is asked before switching to this profile"
+msgstr "PIN défini : il est demandé avant de passer à ce profil"
+
+#: src/main.rs
+msgid "PIN removed"
+msgstr "PIN supprimé"
+
+#: src/main.rs
+msgid "No buttons have been learned"
+msgstr "Aucun bouton n'a été appris"
+
+#: src/main.rs
+msgid "Wait a moment: Bluetooth is busy"
+msgstr "Un instant : Bluetooth occupé"
+
+#: src/main.rs
+msgid "Nothing here"
+msgstr "Rien ici"
+
+#: src/main.rs
+msgid "Couldn't open: {error}"
+msgstr "Impossible d'ouvrir : {error}"
+
+#: src/main.rs
+msgid "No titles match “{filter}”"
+msgstr "Aucun titre ne correspond à « {filter} »"
+
+#: src/main.rs
+msgid "Couldn't save: {error}"
+msgstr "Impossible d'enregistrer : {error}"
+
+#: src/main.rs
+msgid "Couldn't open series: {error}"
+msgstr "Impossible d'ouvrir la série : {error}"
+
+#: src/main.rs
+msgid "Open show"
+msgstr "Ouvrir la série"
+
+#: src/main.rs
+msgid "Details"
+msgstr "Détails"
+
+#: src/main.rs
+msgid "Open"
+msgstr "Ouvrir"
+
+#: src/main.rs
+msgid "Go to series"
+msgstr "Voir la série"
+
+#: src/main.rs
+msgid "♥  Remove from Favourites"
+msgstr "♥  Retirer des favoris"
+
+#: src/main.rs
+msgid "♡  Add to Favourites"
+msgstr "♡  Ajouter aux favoris"
+
+#: src/main.rs
+msgid "Remove from Continue Watching"
+msgstr "Retirer de « Reprendre la lecture »"
+
+#: src/main.rs
+msgid "Remove from History"
+msgstr "Retirer de l'historique"
+
+#: src/main.rs
+msgid "Close"
+msgstr "Fermer"
+
+#: src/main.rs
+msgid "Which version?"
+msgstr "Quelle version ?"
+
+#: src/main.rs
+msgid "Next episode in {seconds}"
+msgstr "Épisode suivant dans {seconds}"
+
+#: src/main.rs
+msgid "Added to Favourites"
+msgstr "Ajouté aux favoris"
+
+#: src/main.rs
+msgid "Removed from Favourites"
+msgstr "Retiré des favoris"
+
+#: src/main.rs
+msgid "Couldn't update: {error}"
+msgstr "Impossible de mettre à jour : {error}"
+
+#: src/main.rs
+msgid "Marked as watched"
+msgstr "Marqué comme vu"
+
+#: src/main.rs
+msgid "Marked as unwatched"
+msgstr "Marqué comme non vu"
+
+#: src/main.rs
+msgid "Removed from Continue Watching"
+msgstr "Retiré de « Reprendre la lecture »"
+
+#: src/main.rs
+msgid "Removed from History"
+msgstr "Retiré de l'historique"
+
+#: src/main.rs
+msgid "This TV box"
+msgstr "Ce boîtier TV"
+
+#: src/main.rs
+msgid "Restart"
+msgstr "Redémarrer"
+
+#: src/main.rs
+msgid "Turn off"
+msgstr "Éteindre"
+
+#: src/main.rs
+msgid "Restart it when something is stuck. After Turn off, unplug and plug in the power to start it again."
+msgstr "Redémarrez en cas de blocage. Après Éteindre, débranchez puis rebranchez le secteur pour le relancer."
+
+#: src/main.rs
+msgid "{current} · {version} is out"
+msgstr "{current} · {version} disponible"
+
+#: src/main.rs
+msgid "{current} · Checking…"
+msgstr "{current} · Vérification…"
+
+#: src/main.rs
+msgid "{current} · Up to date"
+msgstr "{current} · À jour"
+
+#: src/main.rs
+msgid "Press OK to update to {version}. Couchfin restarts by itself when it's done, in about a minute."
+msgstr "Appuyez sur OK pour mettre à jour vers {version}. Couchfin redémarre seul à la fin, en une minute environ."
+
+#: src/main.rs
+msgid "Couchfin {version} is out. Get it from github.com/{repo}/releases, or update it the way you installed it."
+msgstr "Couchfin {version} est disponible. Prenez-la sur github.com/{repo}/releases, ou mettez-la à jour comme vous l'avez installée."
+
+#: src/main.rs
+msgid "Couchfin, a remote-first Jellyfin client. Press OK to look for a new version."
+msgstr "Couchfin, un client Jellyfin pensé pour la télécommande. Appuyez sur OK pour chercher une nouvelle version."
+
+#: src/main.rs
+msgid "Updating: wait a moment"
+msgstr "Mise à jour en cours : un instant"
+
+#: src/main.rs
+msgid "Get Couchfin {version} from github.com/{repo}/releases"
+msgstr "Obtenir Couchfin {version} sur github.com/{repo}/releases"
+
+#: src/main.rs
+msgid "Couchfin {version} is out"
+msgstr "Couchfin {version} est disponible"
+
+#: src/main.rs
+msgid "Couchfin is up to date"
+msgstr "Couchfin est à jour"
+
+#: src/main.rs
+msgid "Couldn't check for updates: {error}"
+msgstr "Impossible de vérifier les mises à jour : {error}"
+
+#: src/main.rs
+msgid "Couchfin {version} is out: Settings → About to update"
+msgstr "Couchfin {version} disponible : Réglages → À propos pour mettre à jour"
+
+#: src/main.rs
+msgid "Updating to {version}…"
+msgstr "Mise à jour vers {version}…"
+
+#: src/main.rs
+msgid "Couchfin {version} is installed. Restarting…"
+msgstr "Couchfin {version} est installé. Redémarrage…"
+
+#: src/main.rs
+msgid "Couldn't restart ({error}). Restart the box to use the new version."
+msgstr "Impossible de redémarrer ({error}). Redémarrez le boîtier pour utiliser la nouvelle version."
+
+#: src/main.rs
+msgid "Restarting…"
+msgstr "Redémarrage…"
+
+#: src/main.rs
+msgid "Turning off…"
+msgstr "Extinction…"
+
+#: src/main.rs
+msgid "Couldn't restart: {error}"
+msgstr "Impossible de redémarrer : {error}"
+
+#: src/main.rs
+msgid "Couldn't turn off: {error}"
+msgstr "Impossible d'éteindre : {error}"
+
+#: src/main.rs
+msgid "Starting {title}…"
+msgstr "Démarrage de {title}…"
+
+#: src/main.rs
+msgid "Playback failed: {error}"
+msgstr "Échec de la lecture : {error}"
+
+#: src/main.rs
+msgid "Couldn't open that: {error}"
+msgstr "Impossible d'ouvrir ce contenu : {error}"
+
+#: src/main.rs
+msgid "Couldn't play that: {error}"
+msgstr "Impossible de lire ce contenu : {error}"
+
+#: src/main.rs
+msgid "Couldn't play the trailer: {error}"
+msgstr "Impossible de lire la bande-annonce : {error}"
+
+#: src/main.rs
+msgid "Looking for a new version…"
+msgstr "Recherche d'une nouvelle version…"
+
+#: src/main.rs
+msgid "Downloading {version}…"
+msgstr "Téléchargement de {version}…"
+
+#: src/main.rs
+msgid "Installing {version}…"
+msgstr "Installation de {version}…"
+
+#: src/main.rs
+msgid "Looking for Jellyfin servers on your network…"
+msgstr "Recherche de serveurs Jellyfin sur votre réseau…"
+
+#: src/main.rs
+msgid "No Jellyfin server answered on this network."
+msgstr "Aucun serveur Jellyfin n'a répondu sur ce réseau."
+
+#: src/main.rs
+msgid "Server unreachable: {error} — retrying"
+msgstr "Serveur injoignable : {error} — nouvelle tentative"
+
+#: src/main.rs
+msgid "Quick Connect isn't available here ({error})."
+msgstr "Quick Connect n'est pas disponible ici ({error})."
+
+#: src/main.rs
+msgid "Continue Watching"
+msgstr "Reprendre la lecture"
+
+#: src/main.rs
+msgid "Libraries"
+msgstr "Bibliothèques"
+
+#: src/main.rs
+msgid "Apps"
+msgstr "Applications"
+
+#: src/main.rs
+msgid "Latest in {library}"
+msgstr "Derniers ajouts dans {library}"
+
+#: src/output.rs
+msgid "Automatic: the speaker or headphones connected last"
+msgstr "Automatique : l'enceinte ou le casque connecté en dernier"
+
+#: src/output.rs
+msgid "{output} (not connected)"
+msgstr "{output} (non connecté)"
+
+#: src/output.rs src/player.rs
+msgid "Nothing"
+msgstr "Aucun"
+
+#: src/output.rs
+msgid "Automatic · {output}"
+msgstr "Automatique · {output}"
+
+#: src/output.rs
+msgid "Speakers (3.5 mm jack)"
+msgstr "Haut-parleurs (prise jack 3,5 mm)"
+
+#: src/output.rs
+msgid "TV over HDMI"
+msgstr "TV par HDMI"
+
+#: src/output.rs
+msgid "TV over HDMI ({name})"
+msgstr "TV par HDMI ({name})"
+
+#: src/player.rs
+msgid "Show controls"
+msgstr "Afficher les commandes"
+
+#: src/player.rs
+msgid "Subtitle menu"
+msgstr "Menu des sous-titres"
+
+#: src/player.rs
+msgid "Audio menu"
+msgstr "Menu audio"
+
+#: src/player.rs
+msgid "Next subtitle"
+msgstr "Sous-titre suivant"
+
+#: src/player.rs
+msgid "Next audio track"
+msgstr "Piste audio suivante"
+
+#: src/player.rs src/remote.rs
+msgid "Play / pause"
+msgstr "Lecture / pause"
+
+#: src/player.rs assets/couchfin.lua
+msgid "Back 10 s"
+msgstr "Retour 10 s"
+
+#: src/player.rs
+msgid "Back 30 s"
+msgstr "Retour 30 s"
+
+#: src/player.rs assets/couchfin.lua
+msgid "Forward 30 s"
+msgstr "Avance 30 s"
+
+#: src/player.rs
+msgid "Forward 10 s"
+msgstr "Avance 10 s"
+
+#: src/player.rs src/remote.rs
+msgid "Volume up"
+msgstr "Monter le volume"
+
+#: src/player.rs src/remote.rs
+msgid "Volume down"
+msgstr "Baisser le volume"
+
+#: src/player.rs
+msgid "Next chapter"
+msgstr "Chapitre suivant"
+
+#: src/player.rs
+msgid "Previous chapter"
+msgstr "Chapitre précédent"
+
+#: src/player.rs
+msgid "Night mode"
+msgstr "Mode nuit"
+
+#: src/player.rs
+msgid "Clear voices"
+msgstr "Voix claires"
+
+#: src/player.rs assets/couchfin.lua
+msgid "Sound {ms} ms earlier"
+msgstr "Son {ms} ms plus tôt"
+
+#: src/player.rs assets/couchfin.lua
+msgid "Sound {ms} ms later"
+msgstr "Son {ms} ms plus tard"
+
+#: src/player.rs
+msgid "Study"
+msgstr "Apprentissage"
+
+#: src/player.rs
+msgid "Forced"
+msgstr "Forcé"
+
+#: src/player.rs
+msgid "Signs"
+msgstr "Panneaux"
+
+#: src/player.rs
+msgid "Full"
+msgstr "Complet"
+
+#: src/player.rs
+msgid "Bilingual"
+msgstr "Bilingue"
+
+#: src/player.rs
+msgid "Commentary"
+msgstr "Commentaire"
+
+#: src/player.rs
+msgid "Subtitles {number}"
+msgstr "Sous-titres {number}"
+
+#: src/player.rs
+msgid "This Jellyfin user may not download subtitles. An admin can allow it: Dashboard › Users › Allow subtitle management."
+msgstr "Cet utilisateur Jellyfin ne peut pas télécharger de sous-titres. Un administrateur peut l'autoriser : Tableau de bord › Utilisateurs › Autoriser la gestion des sous-titres."
+
+#: src/player.rs
+msgid "Couldn't search: {error}"
+msgstr "Impossible de chercher : {error}"
+
+#: src/player.rs
+msgid "Couldn't download it: {error}"
+msgstr "Impossible de le télécharger : {error}"
+
+#: src/player.rs
+msgid "Nothing found. The Jellyfin server needs a subtitle plugin, such as OpenSubtitles (Dashboard › Plugins)."
+msgstr "Rien trouvé. Le serveur Jellyfin a besoin d'un plugin de sous-titres, comme OpenSubtitles (Tableau de bord › Plugins)."
+
+#: src/player.rs
+msgid "Downloaded"
+msgstr "Téléchargé"
+
+#: src/player.rs
+msgid "Downloaded. It will be there the next time you play this."
+msgstr "Téléchargé. Il sera là à la prochaine lecture."
+
+#: src/remote.rs ui/app.slint
+msgid "Back"
+msgstr "Retour"
+
+#: src/remote.rs ui/app.slint
+msgid "Home"
+msgstr "Accueil"
+
+#: src/remote.rs ui/app.slint
+msgid "Menu"
+msgstr "Menu"
+
+#: src/remote.rs ui/app.slint assets/couchfin.lua
+msgid "Stop"
+msgstr "Stop"
+
+#: src/remote.rs ui/app.slint
+msgid "Rewind"
+msgstr "Retour arrière"
+
+#: src/remote.rs
+msgid "Fast forward"
+msgstr "Avance rapide"
+
+#: src/remote.rs
+msgid "Skipped {button}"
+msgstr "{button} ignoré"
+
+#: src/remote.rs
+msgid "That button is already {button}"
+msgstr "Ce bouton fait déjà {button}"
+
+#: src/remote.rs ui/app.slint
+msgid "Skipped"
+msgstr "Ignoré"
+
+#: src/remote.rs ui/app.slint
+msgid "Works as it is"
+msgstr "Fonctionne tel quel"
+
+#: src/remote.rs
+msgid "Learned ({key})"
+msgstr "Appris ({key})"
+
+#: src/signin.rs
+msgid "Type the server's address first"
+msgstr "Saisissez d'abord l'adresse du serveur"
+
+#: src/signin.rs
+msgid "Type your user name"
+msgstr "Saisissez votre nom d'utilisateur"
+
+#: ui/app.slint
+msgid "Settings"
+msgstr "Réglages"
+
+#: ui/app.slint
+msgid "Sign in with Quick Connect"
+msgstr "Se connecter avec Quick Connect"
+
+#: ui/app.slint
+msgid "On your phone or browser: Jellyfin → Profile → Quick Connect, enter this code."
+msgstr "Sur votre téléphone ou votre navigateur : Jellyfin → Profil → Quick Connect, saisissez ce code."
+
+#: ui/app.slint
+msgid "Sign in with a password"
+msgstr "Se connecter avec un mot de passe"
+
+#: ui/app.slint
+msgid "Change server"
+msgstr "Changer de serveur"
+
+#: ui/app.slint
+msgid "Your Jellyfin server"
+msgstr "Votre serveur Jellyfin"
+
+#: ui/app.slint
+msgid "Sign in"
+msgstr "Se connecter"
+
+#: ui/app.slint
+msgid "Type its address, for example 192.168.1.20 or jellyfin.example.com."
+msgstr "Saisissez son adresse, par exemple 192.168.1.20 ou jellyfin.example.com."
+
+#: ui/app.slint
+msgid "User name"
+msgstr "Nom d'utilisateur"
+
+#: ui/app.slint
+msgid "Password"
+msgstr "Mot de passe"
+
+#: ui/app.slint
+msgid "Checking…"
+msgstr "Vérification…"
+
+#: ui/app.slint
+msgid "◀ ▶ ▲ ▼ choose a key · OK types it · Back hides the keyboard"
+msgstr "◀ ▶ ▲ ▼ choisir une touche · OK la saisit · Retour masque le clavier"
+
+#: ui/app.slint
+msgid "▲ ▼ choose · OK on a field opens the keyboard · or just type · Back to cancel"
+msgstr "▲ ▼ choisir · OK sur un champ ouvre le clavier · ou tapez directement · Retour pour annuler"
+
+#: ui/app.slint
+msgid "Type with the keys below"
+msgstr "Saisissez avec les touches ci-dessous"
+
+#: ui/app.slint
+msgid "Clear"
+msgstr "Effacer"
+
+#: ui/app.slint
+msgid "Sort: {}"
+msgstr "Tri : {}"
+
+#: ui/app.slint
+msgid "View: {}"
+msgstr "Affichage : {}"
+
+#: ui/app.slint
+msgid "Filter"
+msgstr "Filtrer"
+
+#: ui/app.slint
+msgid "Cast & crew"
+msgstr "Distribution"
+
+#: ui/app.slint
+msgid "More like this"
+msgstr "Dans le même genre"
+
+#: ui/app.slint
+msgid "Show options"
+msgstr "Afficher les options"
+
+#: ui/app.slint
+msgid "Who's watching?"
+msgstr "Qui regarde ?"
+
+#: ui/app.slint
+msgid "◀ ▶ choose · OK switch · Back cancel"
+msgstr "◀ ▶ choisir · OK changer · Retour annuler"
+
+#: ui/app.slint
+msgid "▲ ▼ digit · OK next · ◀ delete · or type with number keys"
+msgstr "▲ ▼ chiffre · OK suivant · ◀ effacer · ou tapez avec les touches chiffres"
+
+#: ui/app.slint
+msgid "Forward"
+msgstr "Avance"
+
+#: ui/app.slint
+msgid "Vol +"
+msgstr "Vol +"
+
+#: ui/app.slint
+msgid "Vol −"
+msgstr "Vol −"
+
+#: ui/app.slint
+msgid "SKIP"
+msgstr "PASSER"
+
+#: ui/app.slint
+msgid "Settings  ›  Remote"
+msgstr "Réglages  ›  Télécommande"
+
+#: ui/app.slint
+msgid "The button to press lights up on the drawing."
+msgstr "Le bouton à presser s'illumine sur le schéma."
+
+#: ui/app.slint
+msgid "Press that button on your remote, once. Couchfin hears it and moves on."
+msgstr "Appuyez une fois sur ce bouton de la télécommande. Couchfin l'entend et passe à la suite."
+
+#: ui/app.slint
+msgid "Your remote hasn't got that button? Press OK to skip it."
+msgstr "Votre télécommande n'a pas ce bouton ? Appuyez sur OK pour l'ignorer."
+
+#: ui/app.slint
+msgid "Back  × 2"
+msgstr "Retour  × 2"
+
+#: ui/app.slint
+msgid "Changed your mind? Press Back twice to leave. Nothing is changed."
+msgstr "Vous changez d'avis ? Appuyez deux fois sur Retour pour sortir. Rien n'est modifié."
+
+#: ui/app.slint
+msgid "Start"
+msgstr "Démarrer"
+
+#: ui/app.slint
+msgid "Not now"
+msgstr "Pas maintenant"
+
+#: ui/app.slint
+msgid "Only buttons that reach Couchfin as something else are changed, and only while Couchfin is open."
+msgstr "Seuls les boutons que Couchfin reçoit sous un autre nom sont modifiés, et seulement quand Couchfin est ouvert."
+
+#: ui/app.slint
+msgid "Press"
+msgstr "Appuyez sur"
+
+#: ui/app.slint
+msgid "on your remote, once."
+msgstr "de votre télécommande, une fois."
+
+#: ui/app.slint
+msgid "Skip: my remote hasn't got a {} button"
+msgstr "Ignorer : ma télécommande n'a pas de bouton {}"
+
+#: ui/app.slint
+msgid "The arrows and OK are needed: every remote has them."
+msgstr "Les flèches et OK sont nécessaires : toutes les télécommandes les ont."
+
+#: ui/app.slint
+msgid "Leave, nothing is changed"
+msgstr "Sortir, rien n'est modifié"
+
+#: ui/app.slint
+msgid "Saving…"
+msgstr "Enregistrement…"
+
+#: ui/app.slint
+msgid "choose"
+msgstr "choisir"
+
+#: ui/app.slint
+msgid "confirm — with the buttons you just taught"
+msgstr "valider — avec les boutons que vous venez d'apprendre"
+
+#: ui/app.slint
+msgid "Save"
+msgstr "Enregistrer"
+
+#: ui/app.slint assets/couchfin.lua
+msgid "Cancel"
+msgstr "Annuler"
+
+#: assets/couchfin.lua
+msgid "Pause"
+msgstr "Pause"
+
+#: assets/couchfin.lua
+msgid "Subtitle size, timing & download"
+msgstr "Sous-titres : taille, décalage et téléchargement"
+
+#: assets/couchfin.lua
+msgid "Audio track"
+msgstr "Piste audio"
+
+#: assets/couchfin.lua
+msgid "Sound, boost & delay"
+msgstr "Son, boost et délai"
+
+#: assets/couchfin.lua
+msgid "Next episode"
+msgstr "Épisode suivant"
+
+#: assets/couchfin.lua
+msgid "Size"
+msgstr "Taille"
+
+#: assets/couchfin.lua
+msgid "Height"
+msgstr "Hauteur"
+
+#: assets/couchfin.lua
+msgid "Timing"
+msgstr "Décalage"
+
+#: assets/couchfin.lua
+msgid "Find subtitles online"
+msgstr "Trouver des sous-titres en ligne"
+
+#: assets/couchfin.lua
+msgid "Track {n}"
+msgstr "Piste {n}"
+
+#: assets/couchfin.lua
+msgid "Bottom"
+msgstr "Bas"
+
+#: assets/couchfin.lua
+msgid "{percent} higher"
+msgstr "{percent} plus haut"
+
+#: assets/couchfin.lua
+msgid "In sync"
+msgstr "Synchro"
+
+#: assets/couchfin.lua
+msgid "{seconds} s later"
+msgstr "{seconds} s plus tard"
+
+#: assets/couchfin.lua
+msgid "{seconds} s earlier"
+msgstr "{seconds} s plus tôt"
+
+#: assets/couchfin.lua
+msgid "Top"
+msgstr "Haut"
+
+#: assets/couchfin.lua
+msgid "line"
+msgstr "ligne"
+
+#: assets/couchfin.lua
+msgid "▲ ▼ track    ◀ ▶ Bottom / Top    OK put it there    Back done"
+msgstr "▲ ▼ piste    ◀ ▶ Bas / Haut    OK placer    Retour terminé"
+
+#: assets/couchfin.lua
+msgid "Up next: {title}"
+msgstr "À suivre : {title}"
+
+#: assets/couchfin.lua
+msgid "◀ ▶ move    OK jump here    ▼ back to the buttons"
+msgstr "◀ ▶ déplacer    OK aller ici    ▼ retourner aux boutons"
+
+#: assets/couchfin.lua
+msgid "▲ ▼ choose    ◀ ▶ change    OK done"
+msgstr "▲ ▼ choisir    ◀ ▶ changer    OK terminé"
+
+#: assets/couchfin.lua
+msgid "Searches through your Jellyfin server"
+msgstr "Recherche dans votre serveur Jellyfin"
+
+#: assets/couchfin.lua
+msgid "Find subtitles"
+msgstr "Trouver des sous-titres"
+
+#: assets/couchfin.lua
+msgid "Back done"
+msgstr "Retour terminé"
+
+#: assets/couchfin.lua
+msgid "▲ ▼ choose    OK download    Back done"
+msgstr "▲ ▼ choisir    OK télécharger    Retour terminé"
+
+#: assets/couchfin.lua
+msgid "Downloading {name}…"
+msgstr "Téléchargement de {name}…"
+
+#: assets/couchfin.lua
+msgid "Added and switched on: {name}"
+msgstr "Ajouté et activé : {name}"
+
+#: assets/couchfin.lua
+msgid "OK done"
+msgstr "OK terminé"
+
+#: assets/couchfin.lua
+msgid "Lips move before you hear them? ◀ for sound earlier"
+msgstr "Les lèvres bougent avant le son ? ◀ pour un son plus tôt"
+
+#: assets/couchfin.lua
+msgid "Skip intro"
+msgstr "Passer l'intro"
+
+#: assets/couchfin.lua
+msgid "Skip recap"
+msgstr "Passer le résumé"
+
+#: assets/couchfin.lua
+msgid "Skip preview"
+msgstr "Passer l'aperçu"
+
+#: assets/couchfin.lua
+msgid "Skip credits"
+msgstr "Passer le générique"
+
+#: assets/couchfin.lua
+msgid "Skip ad"
+msgstr "Passer la pub"
+
+#: assets/couchfin.lua
+msgid "Skip"
+msgstr "Passer"
+
+#: assets/couchfin.lua
+msgid "Press OK"
+msgstr "Appuyez sur OK"
+
+#: assets/couchfin.lua
+msgid "Up next"
+msgstr "À suivre"
+
+#: assets/couchfin.lua
+msgid "Play now ({time})"
+msgstr "Lire maintenant ({time})"
+
+#: assets/couchfin.lua
+msgid "Play now"
+msgstr "Lire maintenant"
+
+#: assets/couchfin.lua
+msgid "Nothing found."
+msgstr "Rien trouvé."
+
+#: assets/couchfin.lua
+msgid "Something went wrong."
+msgstr "Une erreur est survenue."
+
+#: assets/couchfin.lua
+msgid "Subtitles added: {name}"
+msgstr "Sous-titres ajoutés : {name}"

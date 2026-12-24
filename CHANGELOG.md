@@ -39,11 +39,12 @@ All notable changes are listed here. The format follows
   Remote)
 - **Sign out asks first** (Stay signed in is highlighted), like Forget learned buttons: one
   stray OK no longer signs the TV out
-- **The interface in 简体中文, 繁體中文, Bahasa Melayu and 日本語** (Settings → Language →
-  Interface language; Automatic follows the system's language). Menus, settings, the player's
-  control bar and messages are translated; titles and descriptions come from your Jellyfin
-  server in its own metadata language. Translations are gettext `.po` files in `lang/`, shared
-  by the Slint interface and the Rust code, so a new language is one file; see CONTRIBUTING.md
+- **The interface in Français, 简体中文, 繁體中文, Bahasa Melayu and 日本語** (Settings →
+  Language → Interface language; Automatic follows the system's language). Menus, settings,
+  the player's control bar and messages are translated; titles and descriptions come from your
+  Jellyfin server in its own metadata language. Translations are gettext `.po` files in
+  `lang/`, shared by the Slint interface and the Rust code, so a new language is one file;
+  see CONTRIBUTING.md
 - **Match frame rate** (Settings → Playback, off by default): while a video plays, the TV
   switches to a refresh rate that shows every frame evenly (25 fps at 50 Hz; 23.976 fps at
   23.976 Hz, or 59.94 Hz when the TV has no 24 Hz mode), and back when it ends. The resolution

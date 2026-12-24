@@ -68,15 +68,17 @@ the app:
 ### Translations
 
 The interface's sentences are in `lang/<locale>/LC_MESSAGES/couchfin.po`, one file per
-language (`zh_CN`, `zh_TW`, `ms`, `ja`). The same file serves the Slint interface (`@tr()`), the
-Rust code (`tr()` / `trf()` in `src/i18n.rs`) and the player's control bar (`T()` in
-`assets/couchfin.lua`).
+language (`fr`, `zh_CN`, `zh_TW`, `ms`, `ja`). The same file serves the Slint interface
+(`@tr()`), the Rust code (`tr()` / `trf()` in `src/i18n.rs`) and the player's control bar
+(`T()` in `assets/couchfin.lua`).
 
 - **Fix or finish a translation:** edit its `msgstr` lines in any text editor or Poedit. Keep
   `{name}` and `{}` placeholders, symbols such as ▲ ▼ ◀ ▶ and the key name `OK` as they are;
   a TV is read from across the room, so keep sentences about as short as the English.
-- **Add a language:** copy `lang/couchfin.pot` to `lang/<locale>/LC_MESSAGES/couchfin.po`, add
-  it to `CATALOGS` and `LANGUAGES` in `src/i18n.rs`, and translate.
+- **Add a language:** copy `lang/couchfin.pot` to `lang/<locale>/LC_MESSAGES/couchfin.po` (or
+  put an empty file there and run `contrib/i18n-extract.py`: it writes every `msgid` for you),
+  add the language to `CATALOGS` and `LANGUAGES` in `src/i18n.rs`, give it a line in `resolve()`
+  so a system locale (`LANG=fr_FR.UTF-8`) finds it, and translate every sentence.
 - **Changed or added an English sentence in the code?** Run `python3 contrib/i18n-extract.py`:
   it updates every `.po` file (keeping existing translations) and CI checks that it was run.
   English kept in a table and translated later is marked `n_!("…")` in Rust and `N_("…")` in
@@ -90,6 +92,10 @@ Rust code (`tr()` / `trf()` in `src/i18n.rs`) and the player's control bar (`T()
 - **Malay:** use the word Malaysians say in TV and phone apps. Keep the everyday English for
   tech words (remote, speaker, volume, delay, screensaver, headphone, TV box) and standard
   Malay where apps use it (Tetapan, Sari kata, Langkau, Pelayan, Log masuk, Muat turun).
+- **French:** address the viewer as *vous* (a TV is shared). Keep the button names in English
+  (`OK`, `Back`, `Home`, `Menu`, `Pause`) and the names `Quick Connect` and `couchfin-remote`,
+  and put a space before `:` `;` `!` `?`. The words used here: sous-titre, télécommande, barre
+  de commandes, boîtier TV, favoris, Réglages, bibliothèque, économiseur d'écran.
 
 ### Guidelines
 

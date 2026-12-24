@@ -1,0 +1,48 @@
+name: Test .deb
+
+# A .deb of a branch, to try it on a real box (a Raspberry Pi usually) without making a
+# release: same recipe as release.yml (Debian bookworm, so it installs on Raspberry Pi OS
+# bookworm, Debian 12 and Ubuntu 22.04 and newer), uploaded as an artifact instead of a release.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["feat/**"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  deb:
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+          - runner: ubuntu-24.04
+            arch: amd64
+    runs-on: ${{ matrix.runner }}
+    container: debian:bookworm
+    steps:
+      - uses: actions/checkout@v7
+      - run: apt-get update && apt-get install -y curl build-essential pkg-config libfontconfig-dev libxkbcommon-dev libasound2-dev dpkg
+      - run: curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: bookworm-deb-${{ matrix.arch }}
+      - run: |
+          . "$HOME/.cargo/env"
+          cargo build --release --locked
+          cargo install cargo-deb --locked
+          # -o . keeps the name cargo-deb gives it: couchfin_<version>_<arch>.deb
+          cargo deb --no-build -o .
+          dpkg-deb -I couchfin_*.deb
+          dpkg-deb -c couchfin_*.deb
+      - uses: actions/upload-artifact@v7
+        with:
+          name: couchfin-deb-${{ matrix.arch }}
+          path: couchfin_*.deb
+          retention-days: 14

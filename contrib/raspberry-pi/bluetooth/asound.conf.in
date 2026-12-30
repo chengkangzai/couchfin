@@ -1,7 +1,8 @@
 # TV audio chain: apps -> limiter (+6 dB, ceiling -1 dB) -> "Boost" volume (max 0 dB) -> output.
 # Written by tv-audio-follow from /etc/tv-audio/asound.conf.in: edit that, not /etc/asound.conf.
 # @OUTPUT@ becomes the built-in output, or bluealsa:DEV=<speaker>,PROFILE=a2dp while a
-# Bluetooth speaker is connected.
+# Bluetooth speaker is connected. The "Boost" volume and the default mixer live on the
+# built-in card (LOCAL_CARD in tv-audio-follow, default Headphones: the Pi 4's 3.5 mm jack).
 # The limiter lets the volume keys go 6 dB louder than full scale without crackling: loud
 # peaks are squashed instead of clipped. Needs swh-plugins.
 pcm.!default {
@@ -29,11 +30,11 @@ pcm.limvol {
 pcm.boostvol {
     type softvol
     slave.pcm "tvout"
-    control { name "Boost"; card "Headphones" }
+    control { name "Boost"; card "@LOCAL_CARD@" }
     max_dB 0.0
 }
 pcm.tvout {
     type plug
     slave.pcm "@OUTPUT@"
 }
-ctl.!default { type hw; card "Headphones" }
+ctl.!default { type hw; card "@LOCAL_CARD@" }

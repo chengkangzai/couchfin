@@ -1,3 +1,4 @@
 target/
 *.log
 /deploy.local.sh
+__pycache__/

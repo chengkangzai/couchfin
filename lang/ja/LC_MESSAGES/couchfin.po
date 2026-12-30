@@ -1279,6 +1279,10 @@ msgid "Couldn't play that: {error}"
 msgstr "再生できませんでした: {error}"
 
 #: src/main.rs
+msgid "Couldn't play this: {error}"
+msgstr "この動画を再生できませんでした: {error}"
+
+#: src/main.rs
 msgid "Couldn't play the trailer: {error}"
 msgstr "予告編を再生できませんでした: {error}"
 
@@ -1477,6 +1481,10 @@ msgstr "ダウンロード済み"
 #: src/player.rs
 msgid "Downloaded. It will be there the next time you play this."
 msgstr "ダウンロードしました。次にこの作品を再生するときに使えます。"
+
+#: src/player.rs
+msgid "the player didn't start"
+msgstr "プレーヤーが起動しませんでした"
 
 #: src/remote.rs ui/app.slint
 msgid "Back"

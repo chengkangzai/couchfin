@@ -1279,6 +1279,10 @@ msgid "Couldn't play that: {error}"
 msgstr "Tidak dapat memainkannya: {error}"
 
 #: src/main.rs
+msgid "Couldn't play this: {error}"
+msgstr "Tidak dapat memainkan ini: {error}"
+
+#: src/main.rs
 msgid "Couldn't play the trailer: {error}"
 msgstr "Tidak dapat memainkan treler: {error}"
 
@@ -1477,6 +1481,10 @@ msgstr "Dimuat turun"
 #: src/player.rs
 msgid "Downloaded. It will be there the next time you play this."
 msgstr "Dimuat turun. Ia akan tersedia apabila anda memainkan ini lagi."
+
+#: src/player.rs
+msgid "the player didn't start"
+msgstr "pemain tidak bermula"
 
 #: src/remote.rs ui/app.slint
 msgid "Back"

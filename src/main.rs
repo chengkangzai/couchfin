@@ -5115,9 +5115,7 @@ impl App {
         }
         self.hook("play");
         self.playing = true;
-        // Hide our window while mpv plays: under sway our surface was composited over mpv's
-        // dmabuf video (video invisible). The event loop keeps running (run_event_loop_until_quit).
-        let _ = self.ui.hide();
+        // "Starting…" shows while the server is asked; the window hides only once mpv starts
         self.status(trf("Starting {title}…", &[("title", &it.title)]));
         let api = self.api.clone();
         let id = it.id.clone();
@@ -5157,6 +5155,7 @@ impl App {
                 let label =
                     next.as_ref().map(|n| if n.subtitle.is_empty() { n.title.clone() } else { n.subtitle.clone() });
                 let start = start_at.unwrap_or(if resume { p.resume_sec } else { 0.0 });
+                hide_for_video();
                 let out = player::play(api.clone(), p.clone(), start, label, sound, ctl_rx).await;
                 api.stop_conversion(&p).await;
                 let out = out?;
@@ -5305,6 +5304,9 @@ impl App {
     /// cancelled, otherwise just offered.
     fn after_playback(&mut self, out: player::Outcome, next: Option<Item>) {
         self.player_ctl = None;
+        if let Some(e) = &out.error {
+            self.status_for(trf("Couldn't play this: {error}", &[("error", e)]), 10);
+        }
         // the phone asked for another title while this one played: that, not the next episode
         let next = if let Some((ids, index, start)) = self.cast_next.take() {
             self.cast_play(ids, index, start);
@@ -5348,14 +5350,16 @@ impl App {
             return;
         }
         self.playing = true;
-        let _ = self.ui.hide();
         self.status(trf("Starting {title}…", &[("title", &title)]));
         let api = self.api.clone();
         let sound: player::SoundHook = std::sync::Arc::new(|_: &str| {});
         let (ctl_tx, ctl_rx) = tokio::sync::mpsc::unbounded_channel();
         self.player_ctl = Some(ctl_tx);
         spawn(
-            async move { player::play(api, api::Playback::web(title, url), 0.0, None, sound, ctl_rx).await },
+            async move {
+                hide_for_video();
+                player::play(api, api::Playback::web(title, url), 0.0, None, sound, ctl_rx).await
+            },
             |app, r| {
                 app.player_ctl = None;
                 app.playing = false;
@@ -5363,8 +5367,12 @@ impl App {
                 if app.fullscreen {
                     app.ui.window().set_fullscreen(true);
                 }
-                if let Err(e) = r {
-                    app.status(trf("Couldn't play the trailer: {error}", &[("error", &format!("{e:#}"))]));
+                let err = match r {
+                    Err(e) => Some(format!("{e:#}")),
+                    Ok(out) => out.error,
+                };
+                if let Some(e) = err {
+                    app.status(trf("Couldn't play the trailer: {error}", &[("error", &e)]));
                 }
             },
         );
@@ -5673,6 +5681,19 @@ fn update_message(s: &update::Status) -> String {
     } else {
         s.message.clone()
     }
+}
+
+/// Hides Couchfin's window for a video that is about to start (from the playback task).
+/// Under sway our surface was composited over mpv's dmabuf video (video invisible). The event
+/// loop keeps running (run_event_loop_until_quit).
+fn hide_for_video() {
+    let _ = slint::invoke_from_event_loop(|| {
+        with_app(|a| {
+            if a.playing {
+                let _ = a.ui.hide();
+            }
+        })
+    });
 }
 
 // ---------------------------------------------------------------- login flow
@@ -6434,6 +6455,14 @@ mod tests {
         Item { kind: "Episode".into(), ..item("e2", false) }
     }
 
+    #[test]
+    fn a_video_that_cannot_be_played_says_why() {
+        let mut a = app(cfg(false));
+        let out = player::Outcome { error: Some("unrecognized file format".into()), ..Default::default() };
+        a.after_playback(out, None);
+        assert_eq!(a.ui.get_status(), "Couldn't play this: unrecognized file format");
+        assert!(a.chooser.is_none());
+    }
     #[test]
     fn after_an_episode_the_next_one_counts_down() {
         let mut a = app(cfg(false));

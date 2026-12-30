@@ -1279,6 +1279,10 @@ msgid "Couldn't play that: {error}"
 msgstr "無法播放：{error}"
 
 #: src/main.rs
+msgid "Couldn't play this: {error}"
+msgstr "無法播放這部影片：{error}"
+
+#: src/main.rs
 msgid "Couldn't play the trailer: {error}"
 msgstr "無法播放預告片：{error}"
 
@@ -1477,6 +1481,10 @@ msgstr "已下載"
 #: src/player.rs
 msgid "Downloaded. It will be there the next time you play this."
 msgstr "已下載。下次播放時就會有這個字幕。"
+
+#: src/player.rs
+msgid "the player didn't start"
+msgstr "播放器沒有啟動"
 
 #: src/remote.rs ui/app.slint
 msgid "Back"

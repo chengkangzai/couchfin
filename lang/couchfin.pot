@@ -1279,6 +1279,10 @@ msgid "Couldn't play that: {error}"
 msgstr ""
 
 #: src/main.rs
+msgid "Couldn't play this: {error}"
+msgstr ""
+
+#: src/main.rs
 msgid "Couldn't play the trailer: {error}"
 msgstr ""
 
@@ -1476,6 +1480,10 @@ msgstr ""
 
 #: src/player.rs
 msgid "Downloaded. It will be there the next time you play this."
+msgstr ""
+
+#: src/player.rs
+msgid "the player didn't start"
 msgstr ""
 
 #: src/remote.rs ui/app.slint

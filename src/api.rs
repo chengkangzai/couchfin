@@ -1427,9 +1427,9 @@ impl Jellyfin {
             let c = s(ms, "Container");
             if c.is_empty() { "mkv".to_string() } else { c.split(',').next().unwrap().to_string() }
         };
-        let tok = &self.cfg.token;
-        let url =
-            format!("{}/Videos/{id}/stream.{container}?static=true&mediaSourceId={msid}&api_key={tok}", self.server());
+        // no token in URLs that mpv opens (mpv logs a URL it can't open): it sends the
+        // Authorization header instead (see player::play)
+        let url = format!("{}/Videos/{id}/stream.{container}?static=true&mediaSourceId={msid}", self.server());
         let mut subs = vec![];
         let mut video_codec = String::new();
         let mut bit_depth = 8;
@@ -1454,10 +1454,7 @@ impl Jellyfin {
                     let codec = s(&st, "Codec").to_lowercase();
                     let codec = if codec.is_empty() { "srt".into() } else { codec };
                     subs.push(SubTrack {
-                        url: format!(
-                            "{}/Videos/{id}/{msid}/Subtitles/{idx}/0/Stream.{codec}?api_key={tok}",
-                            self.server()
-                        ),
+                        url: format!("{}/Videos/{id}/{msid}/Subtitles/{idx}/0/Stream.{codec}", self.server()),
                         title: s(&st, "Title"),
                         lang: s(&st, "Language"),
                         path: s(&st, "Path"),
@@ -1548,11 +1545,8 @@ impl Jellyfin {
         if url.is_empty() {
             return Err(anyhow!("the server can't convert this video"));
         }
-        let tok = &self.cfg.token;
-        let mut full = format!("{}{url}&MaxHeight={max_height}", self.server());
-        if !url.contains("ApiKey=") && !url.contains("api_key=") {
-            full.push_str(&format!("&api_key={tok}"));
-        }
+        // the server puts the token in these URLs; mpv sends it as a header instead
+        let full = format!("{}{}&MaxHeight={max_height}", self.server(), without_token(&url));
         // subtitles inside the file now come as separate files too
         for st in ms["MediaStreams"].as_array().cloned().unwrap_or_default() {
             let delivery = s(&st, "DeliveryUrl");
@@ -1562,9 +1556,8 @@ impl Jellyfin {
                 && !is_file
                 && !delivery.is_empty()
             {
-                let sep = if delivery.contains('?') { '&' } else { '?' };
                 p.subs.push(SubTrack {
-                    url: format!("{}{delivery}{sep}api_key={tok}", self.server()),
+                    url: format!("{}{}", self.server(), without_token(&delivery)),
                     title: s(&st, "Title"),
                     lang: s(&st, "Language"),
                     path: String::new(),
@@ -1692,6 +1685,17 @@ pub fn continue_watching(resume: Vec<Item>, next_up: Vec<Item>, history: &[Item]
         .collect()
 }
 
+/// `url` without its `api_key` / `ApiKey` query parameter (mpv sends the token as a header).
+pub fn without_token(url: &str) -> String {
+    let Some((path, query)) = url.split_once('?') else { return url.to_string() };
+    let kept: Vec<&str> = query
+        .split('&')
+        .filter(|kv| !kv.is_empty() && !kv.split('=').next().unwrap_or("").eq_ignore_ascii_case("api_key"))
+        .filter(|kv| !kv.split('=').next().unwrap_or("").eq_ignore_ascii_case("apikey"))
+        .collect();
+    if kept.is_empty() { path.to_string() } else { format!("{path}?{}", kept.join("&")) }
+}
+
 /// A Jellyfin server found on the local network.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Found {
@@ -1748,6 +1752,21 @@ where
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn urls_for_mpv_carry_no_token() {
+        use super::without_token;
+        assert_eq!(
+            without_token("/videos/1/master.m3u8?DeviceId=d&ApiKey=secret&MaxHeight=1080"),
+            "/videos/1/master.m3u8?DeviceId=d&MaxHeight=1080"
+        );
+        assert_eq!(
+            without_token("/Videos/1/Subtitles/3/0/Stream.srt?api_key=secret"),
+            "/Videos/1/Subtitles/3/0/Stream.srt"
+        );
+        assert_eq!(without_token("/a?x=1"), "/a?x=1");
+        assert_eq!(without_token("/a"), "/a");
+    }
+
     #[test]
     fn pin_survives_a_new_sign_in() {
         let mut c = Config { user_id: "u1".into(), user_name: "CK".into(), token: "t1".into(), ..Default::default() };

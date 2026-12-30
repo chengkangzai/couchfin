@@ -51,13 +51,35 @@ fn log_dir() -> std::path::PathBuf {
     dir
 }
 
-/// A new, empty log file; the previous video's log is kept as `<name>.1`.
+/// A new, empty log file, readable by its owner only (it names what was played and from where);
+/// the previous video's log is kept as `<name>.1`.
 fn fresh_log(dir: &std::path::Path, name: &str) -> Result<std::fs::File> {
     let path = dir.join(name);
     if path.exists() {
         let _ = std::fs::rename(&path, dir.join(format!("{name}.1")));
     }
-    std::fs::File::create(&path).with_context(|| format!("creating {}", path.display()))
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    let f = opts.open(&path).with_context(|| format!("creating {}", path.display()))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        // logs written by older versions (0644) are tightened too
+        let _ = f.set_permissions(std::fs::Permissions::from_mode(0o600));
+        let _ = std::fs::set_permissions(dir.join(format!("{name}.1")), std::fs::Permissions::from_mode(0o600));
+    }
+    Ok(f)
+}
+
+/// Whether mpv's end of the file is the end of the video. mpv also says "eof" when the
+/// connection drops mid-file, so that only counts near the end (or when the length is unknown).
+fn reached_end(reason: &str, pos: f64, runtime: f64) -> bool {
+    reason == "eof" && (runtime <= 0.0 || pos >= runtime * 0.9)
 }
 
 /// One line for couchfin.log saying how a video ended (mpv's end-file reason).
@@ -276,6 +298,8 @@ pub struct Outcome {
     pub top_pick: Option<SubPick>,
     /// Cancel was chosen on the "Up next" card: don't start the next episode by itself.
     pub autoplay_cancelled: bool,
+    /// Why the video couldn't be played (mpv's reason), if it couldn't.
+    pub error: Option<String>,
 }
 
 /// Seconds the "Up next" card counts down (in playback time) before the next episode starts.
@@ -758,6 +782,7 @@ pub async fn play(
     let mut sub = PickWatch::default();
     let mut top = PickWatch::default();
     let mut autoplay_cancelled = false;
+    let mut error = None;
     if let Some(stream) = stream {
         let (r, w) = stream.into_split();
         let mut ipc = Ipc { w, next: 0, broken: false };
@@ -768,6 +793,12 @@ pub async fn play(
         ipc.cmd(json!(["observe_property", 4, "secondary-sid"])).await;
         ipc.cmd(json!(["observe_property", 5, "volume"])).await;
         ipc.cmd(json!(["observe_property", 6, "mute"])).await;
+        // The server's token goes as a header, never in a URL (mpv logs a URL it can't open,
+        // and argv shows in process lists). Not for web videos: those go to other sites.
+        if !p.web {
+            let auth = format!("Authorization: {}", api.auth_header());
+            ipc.cmd(json!(["set_property", "http-header-fields", [auth]])).await;
+        }
         ipc.cmd(json!(["loadfile", p.url, "replace"])).await;
         // External subs get readable titles (the URL would otherwise show, api key and all).
         // They can only be added once the file is loaded, and the track pick must wait until
@@ -1008,8 +1039,14 @@ pub async fn play(
                     top.ending();
                     file_done = true;
                     let reason = ev["reason"].as_str().unwrap_or("");
-                    ended = reason == "eof";
+                    ended = reached_end(reason, pos, p.runtime_sec);
                     eprintln!("[player] {}", end_note(reason, &ev["file_error"], pos));
+                    if reason == "eof" && !ended {
+                        eprintln!("[player] that is before the end: the stream stopped early");
+                    }
+                    if reason == "error" {
+                        error = Some(ev["file_error"].as_str().unwrap_or("unknown error").to_string());
+                    }
                     // mpv runs with --idle so it can't miss our events; leave once the file is done
                     ipc.cmd(json!(["quit"])).await;
                 }
@@ -1068,6 +1105,7 @@ pub async fn play(
         }
     } else {
         eprintln!("[player] couldn't connect to mpv");
+        error = Some(tr("the player didn't start").to_string());
     }
     match child.wait().await {
         Ok(st) if !st.success() => eprintln!("[player] mpv exited with {st}"),
@@ -1096,6 +1134,7 @@ pub async fn play(
         sub_pick,
         top_pick,
         autoplay_cancelled,
+        error,
     })
 }
 
@@ -1452,6 +1491,30 @@ mod tests {
         assert_eq!(std::fs::read_to_string(dir.join("mpv.log.1")).unwrap(), "first video");
         assert_eq!(std::fs::read_to_string(dir.join("mpv.log")).unwrap(), "");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_dropped_connection_is_not_the_end_of_the_video() {
+        // mpv says "eof" when the stream breaks off too: only near the end does it count
+        assert!(!reached_end("eof", 600.0, 2700.0));
+        assert!(reached_end("eof", 2690.0, 2700.0));
+        assert!(reached_end("eof", 2500.0, 2700.0)); // the credits skipped
+        assert!(reached_end("eof", 30.0, 0.0)); // length unknown (a trailer)
+        assert!(!reached_end("stop", 2699.0, 2700.0));
+        assert!(!reached_end("error", 2699.0, 2700.0));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_mpv_log_is_the_owners_only() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = scratch("log-mode");
+        std::fs::write(dir.join("mpv.log"), "old").unwrap();
+        std::fs::set_permissions(dir.join("mpv.log"), std::fs::Permissions::from_mode(0o644)).unwrap();
+        drop(fresh_log(&dir, "mpv.log").unwrap());
+        for f in ["mpv.log", "mpv.log.1"] {
+            assert_eq!(std::fs::metadata(dir.join(f)).unwrap().permissions().mode() & 0o777, 0o600, "{f}");
+        }
     }
 
     #[test]

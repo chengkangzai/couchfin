@@ -45,11 +45,12 @@ extra connected, the built-in output. Couchfin says where the sound went ("Sound
 through …"). Nothing is set up per device. A connected
 speaker that isn't playing also offers **Play the sound here** in Settings → Bluetooth.
 
-In Couchfin the change is heard within a couple of seconds: the interface sounds, and a
-video that's playing. Other apps on the box (YouTube, Kodi) pick it up from their next video.
-If the chosen speaker is off, sound goes to the built-in output until it's back.
+The change is heard within a couple of seconds. With the PipeWire setup below, every app's
+sound moves at once, playing or not: Couchfin, a video, YouTube, a game. (With the plain ALSA
+setup, Couchfin moves at once and other apps from their next video.) If the chosen speaker
+is off, sound goes to the built-in output until it's back.
 
-This row only appears on boxes with the `tv-audio-follow` helper below; with PipeWire, use
+This row only appears on boxes with the `tv-audio-follow` helper below; on a desktop, use
 the desktop's own sound settings.
 
 Only things that play sound are listed (no phones or keyboards), and Couchfin only accepts a
@@ -69,18 +70,25 @@ Couchfin, so it works the same for every app on the box:
   pairing works but there's no sound.
 - **A TV box with no desktop** (such as the [Raspberry Pi setup](raspberry-pi.md)): PipeWire
   as the TV's user plus the small `tv-audio-follow` helper, below. That is what the Raspberry
-  Pi setup uses. Plain ALSA with [bluez-alsa](https://github.com/arkq/bluez-alsa) also works,
-  with one limit: apps other than Couchfin move to a new speaker only when they open the
-  sound again.
+  Pi setup uses on Debian 13 / Raspberry Pi OS trixie; it needs WirePlumber 0.5 or newer.
+  On Debian 12 / Raspberry Pi OS bookworm (WirePlumber 0.4), use plain ALSA with
+  [bluez-alsa](https://github.com/arkq/bluez-alsa) instead, which has one limit: apps other
+  than Couchfin move to a new speaker only when they open the sound again.
 
 If **Pair and connect** says the device has no Bluetooth audio service, neither of these is
 installed.
 
 ## A TV box: PipeWire and tv-audio-follow
 
+For Debian 13 (trixie), Raspberry Pi OS trixie and newer: this needs WirePlumber 0.5 or newer
+(`wireplumber --version`), and `tv-audio-mode` refuses older ones. On Debian 12 / bookworm,
+use [plain ALSA](#plain-alsa-bluez-alsa-and-tv-audio-follow) instead. Run these from the
+Couchfin files ([get them](raspberry-pi.md#1-get-the-files): the repository or the release
+tarball, which has `contrib/`):
+
 ```sh
 sudo apt install bluez pipewire pipewire-pulse pipewire-alsa wireplumber \
-    libspa-0.2-bluetooth swh-plugins
+    libspa-0.2-bluetooth swh-plugins python3 alsa-utils
 sudo rfkill unblock bluetooth
 sudo mkdir -p /etc/tv-audio /etc/pipewire/pipewire.conf.d /etc/wireplumber/wireplumber.conf.d
 sudo cp contrib/raspberry-pi/pipewire/60-tv-limiter.conf /etc/pipewire/pipewire.conf.d/
@@ -90,17 +98,19 @@ sudo install -m 755 contrib/raspberry-pi/bluetooth/tv-audio-follow /usr/local/bi
 sudo install -m 755 contrib/raspberry-pi/pipewire/tv-audio-mode /usr/local/bin/
 sudo cp contrib/raspberry-pi/bluetooth/tv-audio-follow.service /etc/systemd/system/
 sudo systemctl enable tv-audio-follow
-sudo tv-audio-mode pipewire     # PW_USER=<name> if the TV's user isn't "pi"
+sudo PW_USER=pi tv-audio-mode pipewire     # pi: the TV's user
 ```
 
-PipeWire runs as the TV's user and starts at boot (`loginctl enable-linger`). The helper
-picks the speaker (Settings → Sound → Sound output, or Automatic: the one connected last)
-and makes it PipeWire's default; every app's sound, playing or not, moves there at once:
+PipeWire runs as the TV's user and starts at boot (`loginctl enable-linger`), whether or not
+anyone is logged in; `tv-audio-mode` remembers the user in `/etc/tv-audio/user` for the
+helper. The helper picks the speaker (Settings → Sound → Sound output, or Automatic: the
+one connected last) and makes it PipeWire's default; every app's sound, playing or not, moves there at once:
 Couchfin, mpv, YouTube, games. On its way it passes the TV limiter (`60-tv-limiter.conf`,
 a WirePlumber smart filter, +6 dB with peaks held at -1 dB), whichever speaker that is.
-`50-tv.conf` keeps apps following the default, keeps a speaker on music quality, starts a
-new speaker at 80% and turns sound cards' volume in software, leaving the level the helper
-set once (below).
+`50-tv.conf` keeps apps following the default, lets the TV's PipeWire use Bluetooth speakers
+without an active login, keeps a speaker on music quality, starts a new speaker at 80% and
+turns sound cards' volume in software, leaving the level the helper set once (below).
+Changed a config file later? Run `sudo tv-audio-mode pipewire` again to apply it.
 
 `sudo tv-audio-mode alsa` goes back to bluez-alsa and the ALSA template, and
 `tv-audio-mode` says which is in use.
@@ -108,7 +118,7 @@ set once (below).
 ## Plain ALSA: bluez-alsa and tv-audio-follow
 
 ```sh
-sudo apt install bluez bluez-alsa-utils swh-plugins
+sudo apt install bluez bluez-alsa-utils swh-plugins python3 alsa-utils
 sudo rfkill unblock bluetooth
 sudo mkdir -p /etc/tv-audio
 sudo cp contrib/raspberry-pi/bluetooth/asound.conf.in /etc/tv-audio/
@@ -124,7 +134,7 @@ sudo systemctl daemon-reload && sudo systemctl restart bluealsa
 `tv-audio-follow` checks every two seconds what can play (the jack, an HDMI screen that
 takes sound, any other sound card: USB or an add-on board, connected Bluetooth speakers) and which one Settings asked for, and writes
 `/etc/asound.conf` from `/etc/tv-audio/asound.conf.in` (edit the template, not the result).
-Apps pick the change up when they next open the sound device. Couchfin watches `current` and
+In the ALSA setup, apps pick the change up when they next open the sound device. Couchfin watches `current` and
 reopens its own: the interface sounds' device, and mpv's (`ao-reload`) while a video plays.
 
 It shares three small files with Couchfin in `/var/lib/tv-audio` (group `audio`, so the
@@ -146,14 +156,24 @@ at another folder).
 
 The template also has a limiter: the volume keys can go 6 dB past full scale, and loud
 peaks are squashed instead of crackling. `LOCAL_CARD` in the service's environment names the
-built-in output's ALSA card (default `Headphones`, the Raspberry Pi's 3.5 mm jack), and
-`LOCAL_LABEL` what Settings calls it.
+built-in output's ALSA card (default `Headphones`, the Raspberry Pi 4's 3.5 mm jack; the
+template's `@LOCAL_CARD@` becomes it), and `LOCAL_LABEL` what Settings calls it. A board
+without that card (a Raspberry Pi 5 has no jack) sets it with
+`sudo systemctl edit tv-audio-follow`:
+
+```ini
+[Service]
+Environment=LOCAL_CARD=vc4hdmi0 "LOCAL_LABEL=TV (HDMI)"
+```
+
+(`aplay -l` lists the cards.)
 
 ## Good to know
 
 - Bluetooth sound arrives a fraction of a second late (often 0.1–0.2 s). mpv keeps the
   picture in step on most speakers; if lips and voices drift, the speaker reports its delay
   wrongly.
-- A speaker that's switched off while a video plays: in Couchfin the video moves to the
-  built-in output a couple of seconds later; in other apps it stays silent until the next video.
+- A speaker that's switched off while a video plays: a couple of seconds later the sound
+  moves to the next output (the built-in one, if nothing else is connected). With the plain
+  ALSA setup that is true in Couchfin; other apps stay silent until their next video.
 - `bluetoothctl` does everything this page does, from a terminal.

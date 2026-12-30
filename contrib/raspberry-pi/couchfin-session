@@ -1,0 +1,23 @@
+#!/bin/sh
+# The TV's session: sway with the Couchfin kiosk config (sway-kiosk.conf), started again
+# whenever it ends (Couchfin quit or crashed). Run it from the TV user's login on tty1, which
+# autologin.conf logs in at boot; in ~/.profile:
+#   [ "$(tty)" = /dev/tty1 ] && exec couchfin-session
+# The session's output (Couchfin's and sway's) goes to ~/.local/state/couchfin/session.log,
+# the one before to session.log.1. See docs/raspberry-pi.md.
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+# draw with the 3D GPU (on a Pi 4 sway would pick the display device and fall back to
+# software rendering)
+export WLR_RENDERER=gles2
+if [ -e /dev/dri/renderD128 ]; then
+    export WLR_RENDER_DRM_DEVICE=/dev/dri/renderD128
+fi
+config=${COUCHFIN_SWAY_CONFIG:-$HOME/.config/sway/couchfin.conf}
+log=${XDG_STATE_HOME:-$HOME/.local/state}/couchfin/session.log
+mkdir -p "${log%/*}"
+while :; do
+    [ -f "$log" ] && mv -f "$log" "$log.1"
+    sway -c "$config" >"$log" 2>&1
+    # a moment between tries, so a session that can't start doesn't spin
+    sleep 2
+done

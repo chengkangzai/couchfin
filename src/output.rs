@@ -3,15 +3,18 @@
 //!
 //! Choosing where sound goes is the operating system's job, and it differs from box to box,
 //! so Couchfin only shows the choice when a small helper on the box offers it. The helper for
-//! Raspberry Pi OS / Debian with plain ALSA is contrib/raspberry-pi/bluetooth/tv-audio-follow;
-//! it keeps three files in one folder (default /var/lib/tv-audio, or $COUCHFIN_AUDIO_DIR):
+//! a Raspberry Pi OS / Debian TV box is contrib/raspberry-pi/bluetooth/tv-audio-follow. With
+//! PipeWire it makes the chosen speaker PipeWire's default, and every app's sound moves there
+//! at once; with plain ALSA it rewrites /etc/asound.conf, which Couchfin follows by reopening
+//! its own sound (other apps when they next open theirs). It keeps three files in one folder
+//! (default /var/lib/tv-audio, or $COUCHFIN_AUDIO_DIR):
 //!
 //!   outputs  what can play now, one "id<TAB>label" per line (written by the helper)
 //!   current  the id sound goes to now (written by the helper)
 //!   choice   "auto" or an id (written here; the helper follows it within a couple of seconds)
 //!
-//! Without that folder (a desktop with PipeWire, say) the row isn't shown: there the desktop's
-//! own sound settings decide, and a Bluetooth speaker is used as soon as it connects.
+//! Without that folder (a desktop, say) the row isn't shown: there the desktop's own sound
+//! settings decide, and a Bluetooth speaker is used as soon as it connects.
 
 use crate::i18n::{tr, trf};
 use std::path::{Path, PathBuf};

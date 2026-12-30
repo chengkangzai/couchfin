@@ -5740,6 +5740,25 @@ fn start(ui_weak: slint::Weak<AppWindow>) {
     });
 }
 
+/// Errors in a row while waiting for a Quick Connect code: a few are waited out (a Wi-Fi blip,
+/// the server restarting); after [`Blips::MAX`] the code is given up.
+#[derive(Default)]
+struct Blips(u32);
+
+impl Blips {
+    const MAX: u32 = 5;
+
+    fn ok(&mut self) {
+        self.0 = 0;
+    }
+
+    /// One more error: whether that's too many in a row.
+    fn give_up(&mut self) -> bool {
+        self.0 += 1;
+        self.0 > Self::MAX
+    }
+}
+
 fn quick_connect(app: &mut App) {
     app.nav_gen += 1; // pages still loading must not replace the sign-in screen
     app.ui.set_page("login".into());
@@ -5770,13 +5789,21 @@ fn quick_connect(app: &mut App) {
                     }
                 })
             });
+            let mut blips = Blips::default();
             for _ in 0..600 {
                 tokio::time::sleep(Duration::from_secs(1)).await;
                 if LOGIN_GEN.load(std::sync::atomic::Ordering::Relaxed) != gen_now {
                     anyhow::bail!("abandoned"); // Back while adding a user, or a newer code
                 }
-                if api.quick_connect_poll(&secret).await? {
-                    return Ok(api.cfg);
+                match api.quick_connect_poll(&secret).await {
+                    Ok(true) => return Ok(api.cfg),
+                    Ok(false) => blips.ok(),
+                    Err(e) => {
+                        eprintln!("[login] quick connect poll: {e:#}");
+                        if blips.give_up() {
+                            return Err(e);
+                        }
+                    }
                 }
             }
             anyhow::bail!("code expired")
@@ -6463,6 +6490,19 @@ mod tests {
 
     fn next_ep() -> Item {
         Item { kind: "Episode".into(), ..item("e2", false) }
+    }
+
+    #[test]
+    fn quick_connect_waits_out_a_few_network_blips() {
+        let mut b = Blips::default();
+        for _ in 0..Blips::MAX {
+            assert!(!b.give_up());
+        }
+        b.ok(); // an answer in between starts the count again
+        for _ in 0..Blips::MAX {
+            assert!(!b.give_up());
+        }
+        assert!(b.give_up(), "too many in a row");
     }
 
     #[test]

@@ -35,6 +35,16 @@ Xbox controllers report through BlueZ; PlayStation and Switch controllers throug
 driver. A speaker that reports nothing (many only tell a phone, over the hands-free profile)
 shows no level.
 
+## Idle speakers
+
+Settings → Bluetooth → **Turn off idle speakers** (Never, or after 5, 15 or 30 minutes): a
+speaker that plays nothing for that long is disconnected, and Couchfin says so. Speakers on
+battery switch themselves off some minutes after they lose their connection (a Logitech X50
+after 15), but never while connected, so this is what lets them sleep. Turn the speaker on
+again and it reconnects. It needs the PipeWire setup below (`tv-audio-follow` asks PipeWire
+whether anything plays); off by default, because a film paused for longer than that loses
+its speaker.
+
 ## Choosing where the sound goes
 
 **Settings → Sound → Sound output** picks the output: this box's own speakers (the 3.5 mm

@@ -94,7 +94,7 @@ pub fn press(b: &Backend, key: &str) -> Option<Level> {
         (_, "up" | "down") if now.muted => toggle_mute(b, now),
         (_, "up" | "down") => {
             // to a round number: 68 goes up to 75 and down to 65, then on in steps of 5
-            let to = step(now.percent, key == "up");
+            let to = step(now.percent, key == "up", max_percent(b));
             match b {
                 Backend::Wpctl => run("wpctl", &["set-volume", "@DEFAULT_AUDIO_SINK@", &format!("{to}%")]),
                 Backend::Amixer(c) => run("amixer", &["-q", "-M", "sset", c, &format!("{to}%")]),
@@ -108,16 +108,26 @@ pub fn press(b: &Backend, key: &str) -> Option<Level> {
     get(b)
 }
 
-/// The next round level from `p`, up or down: the nearest multiple of [`STEP`] first.
-pub fn step(p: u8, up: bool) -> u8 {
-    let p = i32::from(p.min(100));
+/// The loudest a press goes: PipeWire allows a boost past 100%, an ALSA control doesn't.
+pub fn max_percent(b: &Backend) -> u8 {
+    match b {
+        Backend::Wpctl => 150,
+        Backend::Amixer(_) => 100,
+    }
+}
+
+/// The next round level from `p`, up or down: the nearest multiple of [`STEP`] first. Up never
+/// goes past `max`, and never lowers a level that is already above it.
+pub fn step(p: u8, up: bool, max: u8) -> u8 {
+    let (p, max) = (i32::from(p), i32::from(max));
     let snapped = (p + STEP / 2) / STEP * STEP;
     let to = match (up, snapped.cmp(&p)) {
         (true, std::cmp::Ordering::Greater) | (false, std::cmp::Ordering::Less) => snapped,
         (true, _) => snapped + STEP,
         (false, _) => snapped - STEP,
     };
-    to.clamp(0, 100) as u8
+    let to = if up { to.min(max).max(p) } else { to };
+    to.clamp(0, 255) as u8
 }
 
 fn toggle_mute(b: &Backend, now: Level) -> Option<()> {
@@ -155,10 +165,27 @@ pub fn bar(percent: u8) -> String {
 // ------------------------------------------------------------------------------------------
 // `couchfin --volume …` → the running Couchfin
 
-/// The socket a running Couchfin listens on, for `--volume`.
+/// The socket a running Couchfin listens on, for `--volume`: in `$XDG_RUNTIME_DIR`, else in a
+/// private folder of the user's own (never a shared /tmp, where anyone could take the name).
 pub fn sock_path() -> std::path::PathBuf {
-    let dir = std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, Into::into);
-    dir.join("couchfin.sock")
+    match std::env::var_os("XDG_RUNTIME_DIR") {
+        Some(d) if !d.is_empty() => std::path::PathBuf::from(d).join("couchfin.sock"),
+        _ => {
+            let home = std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_else(|| ".".into()));
+            private_dir(&home.join(".cache/couchfin/run")).join("couchfin.sock")
+        }
+    }
+}
+
+/// Creates `dir` if needed and makes it the owner's only (0700).
+fn private_dir(dir: &std::path::Path) -> std::path::PathBuf {
+    let _ = std::fs::create_dir_all(dir);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700));
+    }
+    dir.to_path_buf()
 }
 
 /// Hands a key to the running Couchfin. False when none is listening.
@@ -230,16 +257,40 @@ mod tests {
 
     #[test]
     fn presses_land_on_round_numbers() {
-        assert_eq!(step(68, true), 70);
-        assert_eq!(step(68, false), 65);
-        assert_eq!(step(70, true), 75);
-        assert_eq!(step(70, false), 65);
-        assert_eq!(step(72, true), 75);
-        assert_eq!(step(72, false), 70);
-        assert_eq!(step(98, true), 100);
-        assert_eq!(step(100, true), 100);
-        assert_eq!(step(2, false), 0);
-        assert_eq!(step(0, false), 0);
+        assert_eq!(step(68, true, 100), 70);
+        assert_eq!(step(68, false, 100), 65);
+        assert_eq!(step(70, true, 100), 75);
+        assert_eq!(step(70, false, 100), 65);
+        assert_eq!(step(72, true, 100), 75);
+        assert_eq!(step(72, false, 100), 70);
+        assert_eq!(step(98, true, 100), 100);
+        assert_eq!(step(100, true, 100), 100);
+        assert_eq!(step(2, false, 100), 0);
+        assert_eq!(step(0, false, 100), 0);
+    }
+
+    #[test]
+    fn up_never_turns_a_boosted_volume_down() {
+        // PipeWire above 100%: up goes on up to 150, down comes down
+        assert_eq!(step(120, true, 150), 125);
+        assert_eq!(step(120, false, 150), 115);
+        assert_eq!(step(150, true, 150), 150);
+        assert_eq!(step(100, true, 150), 105);
+        // set louder elsewhere than a press would go: up leaves it
+        assert_eq!(step(160, true, 150), 160);
+        assert_eq!(step(120, true, 100), 120);
+        assert_eq!(max_percent(&Backend::Wpctl), 150);
+        assert_eq!(max_percent(&Backend::Amixer("Master".into())), 100);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_private_socket_folder_is_the_owners_only() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = std::env::temp_dir().join(format!("cf-vol-{}/run", std::process::id()));
+        let got = private_dir(&d);
+        assert_eq!(std::fs::metadata(&got).unwrap().permissions().mode() & 0o777, 0o700);
+        std::fs::remove_dir_all(d.parent().unwrap()).unwrap();
     }
 
     #[test]

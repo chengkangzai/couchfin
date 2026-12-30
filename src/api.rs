@@ -414,6 +414,18 @@ impl Config {
 
 static LOAD_PROBLEM: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
+/// The token the server last turned down (HTTP 401), until the interface handles it.
+static REJECTED: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+pub fn note_rejected(token: &str) {
+    *REJECTED.lock().unwrap_or_else(|e| e.into_inner()) = Some(token.to_string());
+}
+
+/// The token the server turned down since the last call, if any.
+pub fn take_rejected() -> Option<String> {
+    REJECTED.lock().unwrap_or_else(|e| e.into_inner()).take()
+}
+
 /// One tile in the UI, flattened from a Jellyfin item.
 #[derive(Clone, Debug, Default)]
 pub struct Item {
@@ -823,6 +835,14 @@ impl Jellyfin {
         h
     }
 
+    /// A 401 to a signed-in request: the server no longer accepts this token (signed out from
+    /// the server's dashboard, or the device removed). Noted for the interface to act on.
+    fn check_rejected(&self, st: reqwest::StatusCode) {
+        if st == reqwest::StatusCode::UNAUTHORIZED && !self.cfg.token.is_empty() {
+            note_rejected(&self.cfg.token);
+        }
+    }
+
     /// Checks there is a Jellyfin server at the configured address; returns its name.
     pub async fn server_name(&self) -> Result<String> {
         let r = self
@@ -850,6 +870,7 @@ impl Jellyfin {
             .with_context(|| format!("GET {path}"))?;
         let st = r.status();
         if !st.is_success() {
+            self.check_rejected(st);
             return Err(anyhow!("GET {path}: HTTP {st}"));
         }
         let b = r.bytes().await?;
@@ -867,6 +888,7 @@ impl Jellyfin {
             .with_context(|| format!("POST {path}"))?;
         let st = r.status();
         if !st.is_success() {
+            self.check_rejected(st);
             return Err(anyhow!("POST {path}: HTTP {st}"));
         }
         let b = r.bytes().await?;
@@ -1288,6 +1310,7 @@ impl Jellyfin {
         let r = if fav { self.http.post(url) } else { self.http.delete(url) };
         let st = r.header("Authorization", self.auth()).send().await?.status();
         if !st.is_success() {
+            self.check_rejected(st);
             return Err(anyhow!("favourite: HTTP {st}"));
         }
         Ok(())
@@ -1321,6 +1344,7 @@ impl Jellyfin {
         };
         let st = r.header("Authorization", self.auth()).send().await?.status();
         if !st.is_success() {
+            self.check_rejected(st);
             return Err(anyhow!("mark played: HTTP {st}"));
         }
         Ok(())

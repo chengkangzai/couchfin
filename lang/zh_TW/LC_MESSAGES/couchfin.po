@@ -1027,6 +1027,10 @@ msgid "Button {number} of {total}"
 msgstr "第 {number} 個按鍵，共 {total} 個"
 
 #: src/main.rs
+msgid "The server signed this TV out. Sign in again."
+msgstr "伺服器已將這台電視登出。請重新登入。"
+
+#: src/main.rs
 msgid "The couchfin-remote helper isn't running"
 msgstr "couchfin-remote 輔助程式沒有在執行"
 

@@ -604,7 +604,12 @@ fn spawn<T: Send + 'static>(
     let Some(rt) = RT.get() else { return };
     rt.spawn(async move {
         let r = fut.await;
-        let _ = slint::invoke_from_event_loop(move || with_app(|a| then(a, r)));
+        let _ = slint::invoke_from_event_loop(move || {
+            with_app(|a| {
+                then(a, r);
+                a.server_signed_out();
+            })
+        });
     });
 }
 
@@ -3333,6 +3338,45 @@ impl App {
         self.stack.clear();
         self.page = Page::Home;
         quick_connect(self);
+    }
+
+    /// The server turned down a sign-in (HTTP 401: signed out from its dashboard, or the token
+    /// expired). That account is forgotten here; if it is the one in use, the sign-in page
+    /// opens with a word on why. Each token is handled once, so this never loops.
+    fn server_signed_out(&mut self) {
+        if self.playing {
+            return; // after the video
+        }
+        let Some(tok) = api::take_rejected() else { return };
+        let cfg = &mut self.api.cfg;
+        let n = cfg.accounts.len();
+        cfg.accounts.retain(|a| a.token != tok);
+        let current = !cfg.token.is_empty() && cfg.token == tok;
+        if !current {
+            if cfg.accounts.len() != n {
+                self.save_cfg();
+            }
+            return;
+        }
+        eprintln!("[login] the server no longer accepts this sign-in");
+        self.stop_cast();
+        let cfg = &mut self.api.cfg;
+        cfg.token.clear();
+        cfg.user_id.clear();
+        cfg.user_name.clear();
+        self.save_cfg();
+        self.login_return = None;
+        if self.chooser.is_some() {
+            self.close_chooser();
+        }
+        self.pin = None;
+        self.picker = None;
+        self.stack.clear();
+        self.page = Page::Home;
+        if self.ui.get_page() != "login" {
+            quick_connect(self);
+        }
+        self.ui.set_login_note(tr("The server signed this TV out. Sign in again.").into());
     }
 
     /// Settings → Remote → Forget learned buttons.
@@ -6490,6 +6534,28 @@ mod tests {
 
     fn next_ep() -> Item {
         Item { kind: "Episode".into(), ..item("e2", false) }
+    }
+
+    #[test]
+    fn a_sign_in_the_server_turned_down_goes_back_to_sign_in_once() {
+        let mut a = app(cfg(true));
+        // an old request for another account: that account is forgotten, nothing else changes
+        api::note_rejected("t-gf");
+        a.server_signed_out();
+        assert_eq!(a.ui.get_page(), "home");
+        assert!(!a.api.cfg.accounts.iter().any(|x| x.user_id == "gf"));
+        // the account in use: back to the sign-in page, with a word on why
+        api::note_rejected("t-ck");
+        a.server_signed_out();
+        assert_eq!(a.ui.get_page(), "login");
+        assert!(a.api.cfg.token.is_empty());
+        assert!(!a.api.cfg.accounts.iter().any(|x| x.user_id == "ck"));
+        assert!(a.api.cfg.accounts.iter().any(|x| x.user_id == "kodi"), "other profiles stay");
+        assert_eq!(a.ui.get_login_note(), "The server signed this TV out. Sign in again.");
+        // nothing more to do: no second sign-in page
+        let gen_now = a.login_gen;
+        a.server_signed_out();
+        assert_eq!(a.login_gen, gen_now);
     }
 
     #[test]

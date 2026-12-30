@@ -1027,6 +1027,10 @@ msgid "Button {number} of {total}"
 msgstr "Butang {number} daripada {total}"
 
 #: src/main.rs
+msgid "The server signed this TV out. Sign in again."
+msgstr "Pelayan telah mengelog keluar TV ini. Log masuk semula."
+
+#: src/main.rs
 msgid "The couchfin-remote helper isn't running"
 msgstr "Pembantu couchfin-remote tidak berjalan"
 

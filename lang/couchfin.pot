@@ -1027,6 +1027,10 @@ msgid "Button {number} of {total}"
 msgstr ""
 
 #: src/main.rs
+msgid "The server signed this TV out. Sign in again."
+msgstr ""
+
+#: src/main.rs
 msgid "The couchfin-remote helper isn't running"
 msgstr ""
 

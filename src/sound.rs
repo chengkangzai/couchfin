@@ -230,15 +230,21 @@ mod tests {
                 Duration::from_millis(100),
             )
         });
+        // waits for the sound thread (a busy test machine can be slow to run it), up to 2 s
+        let until = |what: &str, ok: &dyn Fn() -> bool| {
+            let end = Instant::now() + Duration::from_secs(2);
+            while !ok() {
+                assert!(Instant::now() < end, "{what}");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        };
         tx.send(Msg::Play(vec![0.0], Instant::now())).unwrap();
-        std::thread::sleep(Duration::from_millis(30));
+        until("opened for the first sound", &|| *played.lock().unwrap() == 1);
         assert_eq!(open_now.load(SeqCst), 1);
-        std::thread::sleep(Duration::from_millis(250));
-        assert_eq!(open_now.load(SeqCst), 0, "closed after a quiet while");
+        until("closed after a quiet while", &|| open_now.load(SeqCst) == 0);
         tx.send(Msg::Play(vec![0.0], Instant::now())).unwrap();
-        std::thread::sleep(Duration::from_millis(30));
+        until("played the next sound", &|| *played.lock().unwrap() == 2);
         assert_eq!((open_now.load(SeqCst), opened.load(SeqCst)), (1, 2), "opened again");
-        assert_eq!(*played.lock().unwrap(), 2);
         drop(tx);
         t.join().unwrap();
         assert_eq!(open_now.load(SeqCst), 0);

@@ -89,7 +89,7 @@ pub fn newer(a: &str, b: &str) -> bool {
             match core {
                 std::cmp::Ordering::Equal => match (a.3.is_empty(), b.3.is_empty()) {
                     (true, false) => true,
-                    (false, false) => a.3 > b.3,
+                    (false, false) => pre_cmp(&a.3, &b.3).is_gt(),
                     _ => false,
                 },
                 o => o.is_gt(),
@@ -99,12 +99,42 @@ pub fn newer(a: &str, b: &str) -> bool {
     }
 }
 
-/// The newest published release that's newer than `current`. Pre-releases count: every 0.x
-/// release is one, and GitHub's "latest release" skips them.
+/// Compares pre-release parts the semver way: dot-separated, numbers as numbers
+/// (beta.10 after beta.9), a number before a word, and more parts after fewer.
+fn pre_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    let (mut x, mut y) = (a.split('.'), b.split('.'));
+    loop {
+        let o = match (x.next(), y.next()) {
+            (None, None) => return Ordering::Equal,
+            (None, Some(_)) => Ordering::Less,
+            (Some(_), None) => Ordering::Greater,
+            (Some(p), Some(q)) => match (p.parse::<u64>(), q.parse::<u64>()) {
+                (Ok(m), Ok(n)) => m.cmp(&n),
+                (Ok(_), Err(_)) => Ordering::Less,
+                (Err(_), Ok(_)) => Ordering::Greater,
+                (Err(_), Err(_)) => p.cmp(q),
+            },
+        };
+        if o.is_ne() {
+            return o;
+        }
+    }
+}
+
+/// Whether a version has a pre-release part ("1.1.0-beta.1").
+fn is_pre(v: &str) -> bool {
+    version(v).is_some_and(|v| !v.3.is_empty())
+}
+
+/// The newest published release that's newer than `current`. Someone on a pre-release (a beta)
+/// is offered the next beta too; once on a stable version, only stable versions.
 pub fn newest<'a>(releases: &'a [Release], current: &str) -> Option<&'a Release> {
+    let stable_only = !is_pre(current);
     releases
         .iter()
         .filter(|r| !r.draft && version(&r.tag_name).is_some() && newer(&r.tag_name, current))
+        .filter(|r| !(stable_only && is_pre(&r.tag_name)))
         .reduce(|best, r| if newer(&r.tag_name, &best.tag_name) { r } else { best })
 }
 
@@ -168,6 +198,26 @@ mod tests {
         assert!(!newer("1.0.0-beta.1", "1.0.0"));
         assert!(!newer("nightly", "0.1.0"));
         assert_eq!(version("v1.2"), None);
+    }
+
+    #[test]
+    fn pre_release_numbers_compare_as_numbers() {
+        assert!(newer("1.0.0-beta.10", "1.0.0-beta.9"));
+        assert!(!newer("1.0.0-beta.9", "1.0.0-beta.10"));
+        assert!(newer("1.0.0-rc.1", "1.0.0-beta.10"));
+        assert!(newer("1.0.0-beta.1", "1.0.0-beta"));
+        assert!(newer("1.0.0-beta", "1.0.0-7"));
+    }
+
+    #[test]
+    fn a_stable_version_is_never_offered_a_pre_release() {
+        let all = [rel("v1.1.0-beta.1", false), rel("v1.0.1", false)];
+        assert_eq!(newest(&all, "1.0.0").map(|r| r.tag_name.as_str()), Some("v1.0.1"));
+        assert!(newest(&[rel("v1.1.0-beta.1", false)], "1.0.1").is_none());
+        // a beta tester gets the next beta, or the release
+        assert_eq!(newest(&all, "1.1.0-beta.0").map(|r| r.tag_name.as_str()), Some("v1.1.0-beta.1"));
+        let all = [rel("v1.1.0-beta.10", false), rel("v1.1.0-beta.9", false)];
+        assert_eq!(newest(&all, "1.1.0-beta.2").map(|r| r.tag_name.as_str()), Some("v1.1.0-beta.10"));
     }
 
     #[test]

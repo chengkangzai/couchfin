@@ -43,7 +43,7 @@ everything, delete `~/.config/couchfin/config.json`.
 well. In Settings → Playback, set **Server conversion** to **Always** and play it again:
 Jellyfin then converts it to H.264. If that fixes it, keep Automatic for everything else.
 On a Raspberry Pi, also check that the menus run at full speed
-([GPU setting](raspberry-pi.md#2-the-gpu-setting-that-matters-most)): when the GPU isn't
+([GPU setting](raspberry-pi.md#3-the-gpu-setting-that-matters-most)): when the GPU isn't
 used, video suffers too.
 
 **Server conversion is slow or never starts.** Conversion happens on the server, so the
@@ -69,7 +69,7 @@ in a title's menu (Menu key) always starts from the beginning.
 **No sound at all.** mpv uses PipeWire or PulseAudio when one is running, otherwise ALSA.
 Run `mpv --audio-device=help` to list the outputs and choose one with
 `COUCHFIN_MPV_ARGS="--audio-device=…"`. For HDMI on a Raspberry Pi, see
-[step 6 of the Pi guide](raspberry-pi.md#6-sound).
+[step 7 of the Pi guide](raspberry-pi.md#7-sound).
 
 **Everything is too quiet.** Raise **Volume boost** (Settings → Sound, or the Sound button
 on the control bar while watching): up to +20 dB, like Kodi's volume amplification. A
@@ -140,10 +140,15 @@ local session (over SSH or as a system service it isn't one). Install
 `contrib/couchfin-update.rules` as in the README, or update over SSH:
 `sudo systemctl start couchfin-update; cat /var/lib/couchfin-update/status`.
 
+**Couchfin won't start after an update.** Go back to the version you had: over SSH run
+`sudo couchfin-update --rollback`, then restart the box (or the kiosk session). Each update
+keeps the version it replaced in `/var/lib/couchfin-update/previous` for this. Please
+[report](#reporting-a-problem) what went wrong; Couchfin offers the new version again later.
+
 **Restart or Turn off says "Interactive authentication required".** The user Couchfin runs
 as may not restart the box. Either allow it with a polkit rule (for a TV box, see
-[contrib/raspberry-pi/couchfin-power.rules](../contrib/raspberry-pi/couchfin-power.rules)),
-or set the `reboot` and `poweroff` hooks to commands that are allowed
+[contrib/raspberry-pi/couchfin-power.rules](../contrib/raspberry-pi/couchfin-power.rules),
+which allows members of the `couchfin` group), or set the `reboot` and `poweroff` hooks to commands that are allowed
 ([configuration](configuration.md)).
 
 **Back does nothing.** Some remotes send a Back key that the UI toolkit drops. Set the

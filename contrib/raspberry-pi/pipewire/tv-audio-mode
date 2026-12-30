@@ -9,28 +9,64 @@
 # (YouTube, games, Couchfin). With ALSA, apps other than Couchfin keep playing where they
 # started until they open the sound again. Needs: pipewire pipewire-pulse pipewire-alsa
 # wireplumber libspa-0.2-bluetooth swh-plugins, and the two .conf files next to this script
-# in /etc/pipewire/pipewire.conf.d and /etc/wireplumber/wireplumber.conf.d.
+# in /etc/pipewire/pipewire.conf.d and /etc/wireplumber/wireplumber.conf.d. WirePlumber 0.5
+# or newer (Debian 13 trixie); on Debian 12 bookworm (0.4) use the alsa mode.
+#
+# The TV's user is "pi" unless PW_USER says otherwise; it is kept in /etc/tv-audio/user,
+# where tv-audio-follow reads it.
 set -eu
-U=${PW_USER:-pi}
+USER_FILE=/etc/tv-audio/user
+U=${PW_USER:-$(cat "$USER_FILE" 2>/dev/null || true)}
+U=${U:-pi}
 MODE_FILE=/etc/tv-audio/mode
 UNITS="pipewire.socket pipewire.service pipewire-pulse.socket pipewire-pulse.service wireplumber.service"
 usr() { systemctl --user -M "$U@" "$@"; }
 now() { cat "$MODE_FILE" 2>/dev/null || echo alsa; }
+# the user's own systemd, which runs PipeWire; started now, so this works over SSH before
+# the TV's user has ever logged in
+user_manager() {
+    id -u "$U" >/dev/null || { echo "tv-audio-mode: no user $U (set PW_USER)" >&2; exit 1; }
+    mkdir -p "${USER_FILE%/*}"
+    echo "$U" >"$USER_FILE"
+    systemctl start "user@$(id -u "$U").service"
+}
+# the configs (wireplumber.conf.d, smart filters) need WirePlumber 0.5
+wireplumber_ok() {
+    local v
+    command -v wireplumber >/dev/null || { echo "tv-audio-mode: WirePlumber isn't installed" >&2; return 1; }
+    v=$(wireplumber --version 2>/dev/null | grep -o '[0-9]\+\.[0-9]\+' | head -n1)
+    case $v in
+    0.[0-4] | 0.[0-4].*)
+        echo "tv-audio-mode: WirePlumber $v is too old for the TV's PipeWire setup (it needs 0.5" \
+            "or newer: Debian 13 trixie, Raspberry Pi OS trixie). Use: tv-audio-mode alsa" >&2
+        return 1
+        ;;
+    "")
+        echo "tv-audio-mode: can't tell WirePlumber's version (it needs 0.5 or newer)" >&2
+        return 1
+        ;;
+    esac
+}
 
 case ${1:-} in
 pipewire)
+    wireplumber_ok || exit 1
     systemctl disable --now bluealsa-aplay.service bluealsa.service 2>/dev/null || true
     # unmasked (the alsa mode masks them so a login can't start them)
     for u in $UNITS filter-chain.service; do
         [ "$(readlink "/etc/systemd/user/$u" 2>/dev/null)" = /dev/null ] && rm "/etc/systemd/user/$u"
     done
     loginctl enable-linger "$U"
+    user_manager
     usr daemon-reload
     usr enable --now pipewire.socket pipewire-pulse.socket wireplumber.service
+    # (re)start them, so config files copied in since they started apply now
+    usr restart pipewire.service pipewire-pulse.service wireplumber.service
     echo pipewire >"$MODE_FILE"
     systemctl restart tv-audio-follow
     ;;
 alsa)
+    user_manager
     usr disable --now wireplumber.service pipewire-pulse.socket pipewire.socket 2>/dev/null || true
     usr stop pipewire.service pipewire-pulse.service 2>/dev/null || true
     for u in $UNITS; do ln -sf /dev/null "/etc/systemd/user/$u"; done
@@ -41,7 +77,7 @@ alsa)
     systemctl restart tv-audio-follow
     ;;
 "")
-    echo "$(now)"
+    now
     exit
     ;;
 *)

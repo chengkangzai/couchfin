@@ -77,8 +77,11 @@ sudo apt install ./couchfin_*.deb
 sudo usermod -aG input $USER   # lets Settings → Remote talk to the remote helper; log in again
 ```
 
-That brings in mpv, puts Couchfin in your app menu, and starts the remote helper. Runs on
-Debian 12, Ubuntu 24.04, Raspberry Pi OS (bookworm) and newer.
+That brings in mpv, puts Couchfin in `/usr/bin` and your app menu, and starts the remote
+helper. Runs on 64-bit Debian 12, Ubuntu 24.04, Raspberry Pi OS (bookworm) and newer; release
+builds are 64-bit only (`amd64`, `arm64`), so on 32-bit Raspberry Pi OS build from source.
+For a Raspberry Pi TV box, follow the [Raspberry Pi guide](docs/raspberry-pi.md): Debian 13 /
+Raspberry Pi OS trixie is recommended, for its PipeWire sound setup.
 
 Couchfin looks for new versions once a day. When one is out, Home says so once, and
 **Settings → About → Version** installs it with OK and restarts Couchfin.
@@ -86,8 +89,11 @@ Couchfin looks for new versions once a day. When one is out, Home says so once, 
 ### Other Linux
 
 Each release also has a `.tar.gz` with the programs (`couchfin`, `couchfin-remote`,
-`couchfin-update`) for `x86_64` and `aarch64`. You need mpv installed. Put them in
-`/usr/local/bin` and install the updater (below) to update from Settings like the `.deb` does.
+`couchfin-update`) for `x86_64` and `aarch64`, and the `contrib/` folder (service files and
+the Raspberry Pi setup). You need mpv installed. Put the programs in `/usr/local/bin` and
+install the updater (below) to update from Settings like the `.deb` does. Use one or the
+other, not both: with the `.deb` installed too, the updater updates `/usr/bin` while
+`/usr/local/bin` comes first on the `PATH`, so the old copy keeps running.
 
 ### From source
 
@@ -163,8 +169,9 @@ sudo systemctl daemon-reload
 ```
 
 The rule lets the person at the screen start this one service, which takes no input: it
-installs the newest release from GitHub after checking its SHA-256, keeps the old programs as
-`<name>.prev`, and Couchfin restarts into the new one. Without it, Settings → About still says
+installs the newest release from GitHub after checking its SHA-256, keeps the old programs in
+`/var/lib/couchfin-update/previous` (`sudo couchfin-update --rollback` puts them back), and
+Couchfin restarts into the new one. Without it, Settings → About still says
 when a new version is out.
 
 </details>

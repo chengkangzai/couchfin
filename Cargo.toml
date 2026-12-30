@@ -34,6 +34,8 @@ assets = [
     ["contrib/couchfin.desktop", "usr/share/applications/", "644"],
     ["assets/icon.svg", "usr/share/icons/hicolor/scalable/apps/couchfin.svg", "644"],
     ["README.md", "usr/share/doc/couchfin/README.md", "644"],
+    # the Rust crates' licenses; written by contrib/third-party-licenses.sh (run it first)
+    ["THIRD-PARTY-LICENSES.html", "usr/share/doc/couchfin/THIRD-PARTY-LICENSES.html", "644"],
 ]
 maintainer-scripts = "contrib/debian/"
 systemd-units = [

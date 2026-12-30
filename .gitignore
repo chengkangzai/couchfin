@@ -2,3 +2,4 @@ target/
 *.log
 /deploy.local.sh
 __pycache__/
+/THIRD-PARTY-LICENSES.html

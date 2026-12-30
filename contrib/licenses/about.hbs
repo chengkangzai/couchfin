@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Couchfin: third-party licenses</title>
+<style>
+body { font-family: sans-serif; max-width: 60em; margin: 2em auto; padding: 0 1em; }
+pre { white-space: pre-wrap; background: #f4f4f4; padding: 1em; }
+</style>
+</head>
+<body>
+<h1>Third-party licenses</h1>
+<p>Couchfin's programs include these Rust crates, under the licenses below. Couchfin itself
+is MIT or Apache-2.0 (LICENSE-MIT, LICENSE-APACHE).</p>
+<h2>Overview</h2>
+<ul>
+{{#each overview}}
+<li><a href="#{{id}}">{{name}}</a> ({{count}})</li>
+{{/each}}
+</ul>
+<h2>Slint</h2>
+<p>The interface toolkit, <a href="https://slint.dev">Slint</a> (the <code>slint</code> and
+<code>i-slint-*</code> crates), is offered under GPL-3.0-only, the Slint Royalty-free
+Desktop, Mobile, and Web Applications License 2.0, or the Slint Software License 3.0. Its
+crates carry no license file, so the texts are not repeated here; they are at
+<a href="https://github.com/slint-ui/slint/tree/master/LICENSES">github.com/slint-ui/slint/tree/master/LICENSES</a>
+and <a href="https://slint.dev/terms-and-conditions">slint.dev/terms-and-conditions</a>.</p>
+<h2>All licenses</h2>
+{{#each licenses}}
+<h3 id="{{id}}">{{name}}</h3>
+<p>Used by:</p>
+<ul>
+{{#each used_by}}
+<li><a href="{{#if crate.repository}}{{crate.repository}}{{else}}https://crates.io/crates/{{crate.name}}{{/if}}">{{crate.name}} {{crate.version}}</a></li>
+{{/each}}
+</ul>
+<pre>{{text}}</pre>
+{{/each}}
+</body>
+</html>

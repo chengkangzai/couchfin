@@ -42,9 +42,11 @@ jobs:
       - if: runner.os == 'Linux'
         uses: taiki-e/install-action@v2
         with:
-          tool: cargo-deb
+          tool: cargo-deb,cargo-about
       - if: runner.os == 'Linux'
         run: |
+          # the crates' licenses, which the .deb ships
+          contrib/third-party-licenses.sh
           cargo deb --no-build
           # the updater, its unit and its polkit rule are in, and installing an upgrade never
           # stops or restarts it: it is the one running apt
@@ -53,6 +55,7 @@ jobs:
           grep -q usr/bin/couchfin-update files.txt
           grep -q 50-couchfin-update.rules files.txt
           grep -q couchfin-update.service files.txt
+          grep -q usr/share/doc/couchfin/THIRD-PARTY-LICENSES.html files.txt
           dpkg-deb -e "$deb" ctl
           # (`! cmd` never stops a `set -e` script, hence the ifs)
           if grep -n couchfin-update ctl/postinst; then echo "postinst touches couchfin-update"; exit 1; fi

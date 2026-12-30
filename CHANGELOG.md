@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-30
+
 **What's new in 1.0:** the first feature-complete Couchfin. The interface speaks 简体中文,
 繁體中文, Bahasa Melayu and 日本語; titles with several versions let you choose; subtitles can be
 downloaded while watching; Bluetooth speakers, headphones and game controllers pair from
@@ -140,7 +142,8 @@ that expired and a Wi-Fi drop, and updates itself from Settings, with a way back
 - **Quick Connect keeps its code** through a short Wi-Fi drop
 - **Updates**: a stable version is no longer offered test versions, and beta.10 counts as newer
   than beta.9. Updates wait for another apt run to finish instead of failing
-- **Volume keys**: Up no longer turns down a volume set above 100% (it goes up to 150%)
+- **Volume keys**: Up stops at 100%, so it never adds gain after the limiter, and no longer
+  turns down a volume someone set higher
 - **Interface sounds let go of the speaker** after a quiet minute, so a Bluetooth speaker or the
   TV's audio can sleep
 - **Big libraries**: posters no longer all load again from time to time while scrolling
@@ -437,7 +440,8 @@ First public release.
 - Server discovery on the local network, Quick Connect, and `--user` password sign-in
 - Progress reporting to Jellyfin
 
-[Unreleased]: https://github.com/chengkangzai/couchfin/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/chengkangzai/couchfin/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/chengkangzai/couchfin/compare/v0.8.0...v1.0.0
 [0.8.0]: https://github.com/chengkangzai/couchfin/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/chengkangzai/couchfin/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/chengkangzai/couchfin/compare/v0.5.0...v0.6.0

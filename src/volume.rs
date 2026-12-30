@@ -108,12 +108,10 @@ pub fn press(b: &Backend, key: &str) -> Option<Level> {
     get(b)
 }
 
-/// The loudest a press goes: PipeWire allows a boost past 100%, an ALSA control doesn't.
-pub fn max_percent(b: &Backend) -> u8 {
-    match b {
-        Backend::Wpctl => 150,
-        Backend::Amixer(_) => 100,
-    }
+/// The loudest a press goes: 100%. PipeWire allows up to 150%, but past 100% it adds gain after
+/// the limiter, and loud music clips (Settings → Sound → Volume boost is the clean way louder).
+pub fn max_percent(_: &Backend) -> u8 {
+    100
 }
 
 /// The next round level from `p`, up or down: the nearest multiple of [`STEP`] first. Up never
@@ -279,7 +277,7 @@ mod tests {
         // set louder elsewhere than a press would go: up leaves it
         assert_eq!(step(160, true, 150), 160);
         assert_eq!(step(120, true, 100), 120);
-        assert_eq!(max_percent(&Backend::Wpctl), 150);
+        assert_eq!(max_percent(&Backend::Wpctl), 100, "no gain past the limiter");
         assert_eq!(max_percent(&Backend::Amixer("Master".into())), 100);
     }
 

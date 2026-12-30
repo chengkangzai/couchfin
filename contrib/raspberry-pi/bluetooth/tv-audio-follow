@@ -25,7 +25,8 @@ LOCAL_CARD=${LOCAL_CARD:-Headphones}
 LOCAL_LABEL=${LOCAL_LABEL:-Speakers (3.5 mm jack)}
 EVERY=${EVERY:-2}
 MODE=$(cat "${MODE_FILE:-/etc/tv-audio/mode}" 2>/dev/null || echo alsa)
-# whose PipeWire: the TV's user
+# whose PipeWire: the TV's user (tv-audio-mode writes it to /etc/tv-audio/user)
+PW_USER=${PW_USER:-$(cat "${USER_FILE:-/etc/tv-audio/user}" 2>/dev/null)}
 PW_USER=${PW_USER:-pi}
 
 mkdir -p "$STATE"
@@ -187,7 +188,7 @@ use() {
         local sink
         sink=$(pw_sink "$1") && [ -n "$sink" ] && pw timeout 5 wpctl set-default "$sink"
     else
-        sed "s|@OUTPUT@|$(pcm "$1")|" "$TEMPLATE" >"$OUT.tmp" && mv "$OUT.tmp" "$OUT"
+        sed "s|@OUTPUT@|$(pcm "$1")|; s|@LOCAL_CARD@|$LOCAL_CARD|g" "$TEMPLATE" >"$OUT.tmp" && mv "$OUT.tmp" "$OUT"
     fi
 }
 
@@ -209,7 +210,7 @@ while :; do
         cur=$now
     fi
     [ "$list"$'\n' != "$(cat "$STATE/outputs" 2>/dev/null)"$'\n' ] && put outputs "$list"$'\n'
-    [ "$now" != "$(cat "$STATE/current" 2>/dev/null)" ] && put current "$now"
+    [ "$cur" != "$(cat "$STATE/current" 2>/dev/null)" ] && put current "$cur"
     [ "${1:-}" = "--once" ] && exit
     sleep "$EVERY"
 done

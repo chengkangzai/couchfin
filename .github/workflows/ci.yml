@@ -24,6 +24,18 @@ jobs:
         run: python3 contrib/i18n-extract.py --check
       - run: cargo clippy --all-targets -- -D warnings
 
+  # every shell script in contrib/ (with or without .sh: tv-audio-follow, tv-audio-mode,
+  # couchfin-session…) parses, and shellcheck finds nothing at warning level
+  shell:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          scripts=$(grep -rlE '^#!(/usr)?/bin/(env )?(ba)?sh' contrib)
+          echo "$scripts"
+          for f in $scripts; do bash -n "$f"; done
+          shellcheck --severity=warning $scripts
+
   test:
     strategy:
       fail-fast: false

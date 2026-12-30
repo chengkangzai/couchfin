@@ -115,6 +115,14 @@ msgid "After 30 minutes"
 msgstr ""
 
 #: src/main.rs
+msgid "Never"
+msgstr ""
+
+#: src/main.rs
+msgid "After 15 minutes"
+msgstr ""
+
+#: src/main.rs
 msgid "Backdrops"
 msgstr ""
 
@@ -148,10 +156,6 @@ msgstr ""
 
 #: src/main.rs
 msgid "Always"
-msgstr ""
-
-#: src/main.rs
-msgid "Never"
 msgstr ""
 
 #: src/main.rs
@@ -460,6 +464,14 @@ msgstr ""
 
 #: src/main.rs
 msgid "Play videos through Bluetooth speakers or headphones, and games with Bluetooth controllers."
+msgstr ""
+
+#: src/main.rs
+msgid "Turn off idle speakers"
+msgstr ""
+
+#: src/main.rs
+msgid "A Bluetooth speaker that plays nothing for this long is disconnected, so it can switch itself off and save its battery. Turn it on again to use it."
 msgstr ""
 
 #: src/main.rs
@@ -883,6 +895,14 @@ msgid "Forget {count} learned buttons"
 msgstr ""
 
 #: src/main.rs
+msgid "The speaker"
+msgstr ""
+
+#: src/main.rs
+msgid "{speaker} was disconnected to save its battery: nothing played for a while."
+msgstr ""
+
+#: src/main.rs
 msgid "Sound now plays through {output}."
 msgstr ""
 
@@ -1068,6 +1088,10 @@ msgstr ""
 
 #: src/main.rs
 msgid "PIN removed"
+msgstr ""
+
+#: src/main.rs
+msgid "Couldn't change the setting: {error}"
 msgstr ""
 
 #: src/main.rs

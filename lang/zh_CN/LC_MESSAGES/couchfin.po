@@ -115,6 +115,14 @@ msgid "After 30 minutes"
 msgstr "30 分钟后"
 
 #: src/main.rs
+msgid "Never"
+msgstr "从不"
+
+#: src/main.rs
+msgid "After 15 minutes"
+msgstr "15 分钟后"
+
+#: src/main.rs
 msgid "Backdrops"
 msgstr "背景图"
 
@@ -149,10 +157,6 @@ msgstr "自动"
 #: src/main.rs
 msgid "Always"
 msgstr "始终"
-
-#: src/main.rs
-msgid "Never"
-msgstr "从不"
 
 #: src/main.rs
 msgid "Small"
@@ -461,6 +465,14 @@ msgstr "开"
 #: src/main.rs
 msgid "Play videos through Bluetooth speakers or headphones, and games with Bluetooth controllers."
 msgstr "通过蓝牙音箱或耳机播放视频声音，也可以用蓝牙手柄玩游戏。"
+
+#: src/main.rs
+msgid "Turn off idle speakers"
+msgstr "自动关闭闲置音箱"
+
+#: src/main.rs
+msgid "A Bluetooth speaker that plays nothing for this long is disconnected, so it can switch itself off and save its battery. Turn it on again to use it."
+msgstr "蓝牙音箱若这么久没有播放任何声音，就会断开连接，让它自己关机、节省电量。要再用时，把它重新打开即可。"
 
 #: src/main.rs
 msgid "Find speakers, headphones or controllers"
@@ -883,6 +895,14 @@ msgid "Forget {count} learned buttons"
 msgstr "忘记 {count} 个已学习的按钮"
 
 #: src/main.rs
+msgid "The speaker"
+msgstr "音箱"
+
+#: src/main.rs
+msgid "{speaker} was disconnected to save its battery: nothing played for a while."
+msgstr "{speaker} 已断开以节省电量：有一阵子没有播放声音。"
+
+#: src/main.rs
 msgid "Sound now plays through {output}."
 msgstr "声音现在从 {output} 播放。"
 
@@ -1069,6 +1089,10 @@ msgstr "PIN 已设置：切换到此用户前需要输入"
 #: src/main.rs
 msgid "PIN removed"
 msgstr "PIN 已移除"
+
+#: src/main.rs
+msgid "Couldn't change the setting: {error}"
+msgstr "无法更改设置：{error}"
 
 #: src/main.rs
 msgid "No buttons have been learned"

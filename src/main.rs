@@ -59,6 +59,9 @@ const SAVER_MINS: [(&str, u32); 5] = [
     (n_!("After 20 minutes"), 20),
     (n_!("After 30 minutes"), 30),
 ];
+/// Settings → Bluetooth → Turn off idle speakers: (label, minutes; 0 = never).
+const BT_SLEEP: [(&str, u32); 4] =
+    [(n_!("Never"), 0), (n_!("After 5 minutes"), 5), (n_!("After 15 minutes"), 15), (n_!("After 30 minutes"), 30)];
 /// Settings → Display → Screensaver style: (config value, label).
 const SAVER_STYLES: [(&str, &str); 2] = [("backdrops", n_!("Backdrops")), ("clock", n_!("Night clock"))];
 
@@ -710,6 +713,8 @@ enum SettingId {
     BtDevice(u8),
     /// Settings → Sound → Sound output (only with the tv-audio-follow helper)
     Output,
+    /// Settings → Bluetooth → Turn off idle speakers (only with the helper on PipeWire)
+    BtSleep,
     /// Settings → Language: subtitle choice n (0 = first, 1 = then), the top subtitle, audio
     /// choice n
     SubLang(u8),
@@ -2052,6 +2057,16 @@ impl App {
         if !self.bt.powered {
             return rows;
         }
+        // the helper watches what plays; it can only with PipeWire
+        if output::moves_itself(&self.audio_dir) {
+            let mins = output::bt_sleep(&self.audio_dir);
+            rows.push((
+                SettingId::BtSleep,
+                tr("Turn off idle speakers").to_string(),
+                tr(BT_SLEEP.iter().find(|m| m.1 == mins).map_or(n_!("Never"), |m| m.0)).to_string(),
+                tr("A Bluetooth speaker that plays nothing for this long is disconnected, so it can switch itself off and save its battery. Turn it on again to use it.").to_string(),
+            ));
+        }
         let searching = self.bt_search_until.is_some();
         let search = (
             SettingId::BtSearch,
@@ -2557,6 +2572,7 @@ impl App {
             SettingId::Boost => icons::SOUND,
             SettingId::AudioDelay => icons::TIMER,
             SettingId::Output => icons::SPEAKER,
+            SettingId::BtSleep => icons::POWER,
             SettingId::UiLang => icons::LANGUAGE,
             SettingId::AudioLang(_) => icons::VOICE,
             // a fact: the server (Account), the project (About), Bluetooth's state
@@ -2678,6 +2694,13 @@ impl App {
                 player::SOUND_MODES.iter().map(|m| tr(m.1).to_string()).collect(),
                 player::SOUND_MODES.iter().position(|m| m.0 == c.sound_mode).unwrap_or(0),
             ),
+            SettingId::BtSleep => {
+                let mins = output::bt_sleep(&self.audio_dir);
+                (
+                    BT_SLEEP.iter().map(|m| tr(m.0).to_string()).collect(),
+                    BT_SLEEP.iter().position(|m| m.1 == mins).unwrap_or(0),
+                )
+            }
             SettingId::Output => {
                 let o = self.outputs.as_ref()?.options();
                 let cur = self.outputs.as_ref().map_or(0, |x| o.iter().position(|p| p.0 == x.choice).unwrap_or(0));
@@ -2700,10 +2723,27 @@ impl App {
             return;
         }
         let first = self.out_current.is_empty();
-        self.out_current = now;
+        let before = std::mem::replace(&mut self.out_current, now);
         if !first {
             if !output::moves_itself(&self.audio_dir) {
                 self.sounds.reopen();
+            }
+            // the helper turned an idle speaker off: say so, or it looks like it dropped out
+            if before.starts_with("bt:") && output::slept(&self.audio_dir) == before {
+                let name =
+                    self.outputs.as_ref().and_then(|o| o.label(&before)).unwrap_or(tr("The speaker")).to_string();
+                self.status_for(
+                    trf(
+                        "{speaker} was disconnected to save its battery: nothing played for a while.",
+                        &[("speaker", &name)],
+                    ),
+                    10,
+                );
+                self.outputs = output::read(&self.audio_dir);
+                if matches!(self.page, Page::Settings { cat: CAT_SOUND | CAT_BT, .. }) {
+                    self.render_settings();
+                }
+                return;
             }
             // a device just plugged in or connected took over (Automatic): say where sound went
             if let Some(o) = output::read(&self.audio_dir)
@@ -3599,6 +3639,15 @@ impl App {
                             bluetooth::actions(&d, self.bt_can_play_here(&d)).get(self.settings_pick).copied()
                     {
                         self.bt_run(a, d);
+                    }
+                    self.render_settings();
+                    return true;
+                }
+                "ok" if id == SettingId::BtSleep => {
+                    self.page = Page::Settings { cat, focus, pane: 1 };
+                    let mins = BT_SLEEP.get(self.settings_pick).map_or(0, |m| m.1);
+                    if let Err(e) = output::set_bt_sleep(&self.audio_dir, mins) {
+                        self.status(trf("Couldn't change the setting: {error}", &[("error", &e.to_string())]));
                     }
                     self.render_settings();
                     return true;
@@ -6917,6 +6966,39 @@ mod tests {
         std::fs::write(d.join("choice"), choice).unwrap();
         a.audio_dir = d.clone();
         d
+    }
+
+    #[test]
+    fn idle_speakers_can_be_turned_off_and_it_says_so() {
+        let mut a = app(cfg(false));
+        let x50 = speaker("Logitech X50", true, true);
+        let id = format!("bt:{}", x50.address);
+        // a different length from other tests' lists, so a folder of its own
+        let d = with_outputs(&mut a, &format!("usb:Device\tUSB Audio Device\n{id}\tLogitech X50\n\n"), &id, "auto");
+        with_bt(&mut a, true, vec![x50]);
+        let ids = |a: &App| a.settings_rows(CAT_BT).iter().map(|r| r.0).collect::<Vec<_>>();
+        assert!(!ids(&a).contains(&SettingId::BtSleep), "only when the helper runs on PipeWire");
+        std::fs::write(d.join("backend"), "pipewire\n").unwrap();
+        assert!(ids(&a).contains(&SettingId::BtSleep));
+        let row = |a: &App| a.settings_rows(CAT_BT).into_iter().find(|r| r.0 == SettingId::BtSleep).unwrap();
+        assert_eq!(row(&a).2, "Never");
+        // choose After 15 minutes
+        let focus = ids(&a).iter().position(|i| *i == SettingId::BtSleep).unwrap();
+        a.page = Page::Settings { cat: CAT_BT, focus, pane: 1 };
+        a.render_settings();
+        a.key("ok");
+        a.key("down");
+        a.key("down");
+        a.key("ok");
+        assert_eq!(std::fs::read_to_string(d.join("bt-sleep")).unwrap().trim(), "15");
+        assert_eq!(row(&a).2, "After 15 minutes");
+        // the helper turns the idle speaker off: sound falls back to the USB card
+        a.watch_output();
+        std::fs::write(d.join("slept"), format!("{id}\n")).unwrap();
+        std::fs::write(d.join("current"), "usb:Device").unwrap();
+        a.watch_output();
+        assert_eq!(a.ui.get_status(), "Logitech X50 was disconnected to save its battery: nothing played for a while.");
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

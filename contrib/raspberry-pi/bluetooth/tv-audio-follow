@@ -191,6 +191,53 @@ use() {
     fi
 }
 
+# Bluetooth speakers that play nothing for $STATE/bt-sleep minutes (Couchfin: Settings →
+# Bluetooth → Turn off idle speakers; 0 or no file = never) are disconnected, so a speaker on
+# battery can switch itself off: most do after some minutes without a connection, none while
+# connected. PipeWire only: it knows whether anything plays. $STATE/slept names the last one,
+# so Couchfin can say why it went.
+declare -A BT_LAST
+next_idle_check=0
+pw_playing_bt() {
+    pw timeout 5 pw-dump 2>/dev/null | python3 -c '
+import json, sys
+for o in json.load(sys.stdin):
+    i = o.get("info") or {}
+    p = i.get("props") or {}
+    if o.get("type") == "PipeWire:Interface:Node" and p.get("api.bluez5.address") and i.get("state") == "running":
+        print(str(p["api.bluez5.address"]).upper())
+'
+}
+sleep_idle() {
+    local list=$1 mins now playing id addr
+    [ "$MODE" = pipewire ] || return 0
+    mins=$(tr -cd '0-9' <"$STATE/bt-sleep" 2>/dev/null)
+    if [ "${mins:-0}" -eq 0 ]; then
+        BT_LAST=()
+        return 0
+    fi
+    now=$(date +%s)
+    [ "$now" -ge "$next_idle_check" ] || return 0
+    next_idle_check=$((now + 30))
+    playing=$(pw_playing_bt)
+    for addr in "${!BT_LAST[@]}"; do
+        grep -q "^bt:$addr"$'\t' <<<"$list" || unset "BT_LAST[$addr]"
+    done
+    while IFS=$'\t' read -r id _; do
+        [[ $id == bt:* ]] || continue
+        addr=${id#bt:}
+        addr=${addr^^}
+        if [ -z "${BT_LAST[$addr]:-}" ] || grep -qx "$addr" <<<"$playing"; then
+            BT_LAST[$addr]=$now
+        elif [ $((now - BT_LAST[$addr])) -ge $((mins * 60)) ]; then
+            put slept "$id"$'\n'
+            timeout 10 bluetoothctl disconnect "$addr" >/dev/null 2>&1 &&
+                echo "disconnected $addr: nothing played for $mins min"
+            unset "BT_LAST[$addr]"
+        fi
+    done <<<"$list"
+}
+
 if [ "$MODE" = pipewire ]; then
     # apps play through PipeWire (pipewire-alsa's default); nothing of ours in the way
     printf '%s\n' "# PipeWire mode (tv-audio-mode): ALSA apps play through PipeWire, which follows" \
@@ -202,6 +249,7 @@ cur=""
 while :; do
     list=$(outputs)
     remember "$list"
+    sleep_idle "$list"
     want=$(tr -cd 'a-zA-Z0-9:_-' <"$STATE/choice" 2>/dev/null)
     now=$(pick "$list" "${want:-auto}")
     if [ "$now" != "$cur" ] && [ -n "$now" ] && use "$now"; then

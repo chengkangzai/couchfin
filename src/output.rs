@@ -134,6 +134,25 @@ pub fn moves_itself(d: &Path) -> bool {
     std::fs::read_to_string(d.join("backend")).is_ok_and(|s| s.trim() == "pipewire")
 }
 
+/// Settings → Bluetooth → Turn off idle speakers: minutes a Bluetooth speaker may play
+/// nothing before the helper disconnects it, so it can switch itself off (0 = never).
+pub fn bt_sleep(d: &Path) -> u32 {
+    std::fs::read_to_string(d.join("bt-sleep")).ok().and_then(|s| s.trim().parse().ok()).unwrap_or(0)
+}
+
+pub fn set_bt_sleep(d: &Path, mins: u32) -> std::io::Result<()> {
+    let tmp = d.join(format!(".bt-sleep.{}", std::process::id()));
+    std::fs::write(&tmp, format!("{mins}\n"))?;
+    std::fs::rename(&tmp, d.join("bt-sleep")).inspect_err(|_| {
+        let _ = std::fs::remove_file(&tmp);
+    })
+}
+
+/// The output the helper last disconnected for playing nothing ("bt:<address>").
+pub fn slept(d: &Path) -> String {
+    std::fs::read_to_string(d.join("slept")).map(|s| s.trim().to_string()).unwrap_or_default()
+}
+
 /// Asks the helper for another output. Written whole and renamed into place, so the helper
 /// never reads half a line.
 pub fn choose(d: &Path, id: &str) -> std::io::Result<()> {

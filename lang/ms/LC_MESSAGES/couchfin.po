@@ -115,6 +115,14 @@ msgid "After 30 minutes"
 msgstr "Selepas 30 minit"
 
 #: src/main.rs
+msgid "Never"
+msgstr "Tidak pernah"
+
+#: src/main.rs
+msgid "After 15 minutes"
+msgstr "Selepas 15 minit"
+
+#: src/main.rs
 msgid "Backdrops"
 msgstr "Latar"
 
@@ -149,10 +157,6 @@ msgstr "Automatik"
 #: src/main.rs
 msgid "Always"
 msgstr "Sentiasa"
-
-#: src/main.rs
-msgid "Never"
-msgstr "Tidak pernah"
 
 #: src/main.rs
 msgid "Small"
@@ -461,6 +465,14 @@ msgstr "Hidup"
 #: src/main.rs
 msgid "Play videos through Bluetooth speakers or headphones, and games with Bluetooth controllers."
 msgstr "Mainkan video melalui speaker atau headphone Bluetooth, dan main permainan dengan alat kawalan Bluetooth."
+
+#: src/main.rs
+msgid "Turn off idle speakers"
+msgstr "Matikan speaker yang tidak digunakan"
+
+#: src/main.rs
+msgid "A Bluetooth speaker that plays nothing for this long is disconnected, so it can switch itself off and save its battery. Turn it on again to use it."
+msgstr "Speaker Bluetooth yang tidak memainkan apa-apa selama ini akan diputuskan sambungan, supaya ia boleh tutup sendiri dan jimat bateri. Hidupkan semula untuk guna."
 
 #: src/main.rs
 msgid "Find speakers, headphones or controllers"
@@ -883,6 +895,14 @@ msgid "Forget {count} learned buttons"
 msgstr "Lupakan {count} butang yang dipelajari"
 
 #: src/main.rs
+msgid "The speaker"
+msgstr "Speaker"
+
+#: src/main.rs
+msgid "{speaker} was disconnected to save its battery: nothing played for a while."
+msgstr "{speaker} diputuskan untuk jimat bateri: tiada apa dimainkan untuk seketika."
+
+#: src/main.rs
 msgid "Sound now plays through {output}."
 msgstr "Bunyi kini dimainkan melalui {output}."
 
@@ -1069,6 +1089,10 @@ msgstr "PIN ditetapkan: ia diminta sebelum bertukar ke profil ini"
 #: src/main.rs
 msgid "PIN removed"
 msgstr "PIN dibuang"
+
+#: src/main.rs
+msgid "Couldn't change the setting: {error}"
+msgstr "Tidak dapat ubah tetapan: {error}"
 
 #: src/main.rs
 msgid "No buttons have been learned"

@@ -5983,6 +5983,7 @@ fn main() -> anyhow::Result<()> {
         };
         let mut api = Jellyfin::new(cfg.clone());
         RT.get().unwrap().block_on(api.login_password(&user, &password))?;
+        api.cfg.save()?;
         eprintln!("Signed in as {}", api.cfg.user_name);
         cfg = api.cfg;
     }
@@ -6039,6 +6040,15 @@ fn main() -> anyhow::Result<()> {
         a.apply_language();
         a.apply_scale();
         a.arm_saver();
+        if let Some(kept) = api::Config::take_load_problem() {
+            a.status_for(
+                trf(
+                    "Your settings file couldn't be read. It was kept as {file} and Couchfin started fresh.",
+                    &[("file", &kept)],
+                ),
+                30,
+            );
+        }
     });
 
     // clock
@@ -6463,6 +6473,7 @@ mod tests {
         assert_eq!(a.ui.get_status(), "Couldn't play this: unrecognized file format");
         assert!(a.chooser.is_none());
     }
+
     #[test]
     fn after_an_episode_the_next_one_counts_down() {
         let mut a = app(cfg(false));

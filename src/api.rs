@@ -340,12 +340,48 @@ impl Config {
             let _ = std::fs::create_dir_all(p.parent().unwrap());
             let _ = std::fs::copy(&old, &p);
         }
-        let mut c: Config = std::fs::read(&p).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        let (mut c, kept) = Self::load_from(&p);
+        if let Some(kept) = kept {
+            *LOAD_PROBLEM.lock().unwrap_or_else(|e| e.into_inner()) = Some(kept);
+        }
         if c.device_id.is_empty() {
             c.device_id = format!("couchfin-{}", gethostname::gethostname().to_string_lossy());
         }
         c
     }
+    /// Reads the config file. One that can't be read (a typo after editing it by hand) is not
+    /// overwritten by the next save: it is renamed to `config.json.bad-<time>` and Couchfin
+    /// starts fresh. Returns the config and, then, the name it was kept under.
+    fn load_from(p: &std::path::Path) -> (Config, Option<String>) {
+        let Ok(b) = std::fs::read(p) else { return (Config::default(), None) };
+        match serde_json::from_slice(&b) {
+            Ok(c) => (c, None),
+            Err(e) => {
+                let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+                let name = format!("{}.bad-{ts}", p.file_name().map_or("config.json".into(), |n| n.to_string_lossy()));
+                let kept = p.with_file_name(&name);
+                // where and what kind of mistake, never the text around it (the token is in there)
+                eprintln!(
+                    "[config] {} can't be read ({:?} error at line {}, column {}); kept as {}, starting fresh",
+                    p.display(),
+                    e.classify(),
+                    e.line(),
+                    e.column(),
+                    kept.display()
+                );
+                if let Err(e) = std::fs::rename(p, &kept) {
+                    eprintln!("[config] couldn't rename it: {e}");
+                }
+                (Config::default(), Some(name))
+            }
+        }
+    }
+
+    /// The name an unreadable config file was kept under at start-up (once).
+    pub fn take_load_problem() -> Option<String> {
+        LOAD_PROBLEM.lock().ok()?.take()
+    }
+
     pub fn save(&self) -> Result<()> {
         if cfg!(test) {
             return Ok(()); // tests never touch the real config file
@@ -375,6 +411,8 @@ impl Config {
         Ok(())
     }
 }
+
+static LOAD_PROBLEM: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
 /// One tile in the UI, flattened from a Jellyfin item.
 #[derive(Clone, Debug, Default)]
@@ -881,7 +919,9 @@ impl Jellyfin {
         self.cfg.user_id = s(&a["User"], "Id");
         self.cfg.user_name = s(&a["User"], "Name");
         self.cfg.remember_account();
-        self.cfg.save()
+        // the caller saves it: this copy may be older than the app's (another server's
+        // accounts, settings changed meanwhile)
+        Ok(())
     }
 
     /// The Jellyfin user's own playback preferences (Settings → Playback in the web UI).
@@ -1765,6 +1805,26 @@ mod tests {
         );
         assert_eq!(without_token("/a?x=1"), "/a?x=1");
         assert_eq!(without_token("/a"), "/a");
+    }
+
+    #[test]
+    fn an_unreadable_config_is_kept_aside_not_overwritten() {
+        use super::Config;
+        let d = std::env::temp_dir().join(format!("cf-cfg-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("config.json");
+        std::fs::write(&p, "{\n  // my note\n  \"server\": \"http://x\"\n}").unwrap();
+        let (c, kept) = Config::load_from(&p);
+        assert!(c.server.is_empty(), "started fresh");
+        let kept = kept.expect("kept aside");
+        assert!(kept.starts_with("config.json.bad-"), "{kept}");
+        assert!(!p.exists());
+        assert!(std::fs::read_to_string(d.join(&kept)).unwrap().contains("my note"));
+        // a good file, and no file at all, are no problem
+        std::fs::write(&p, r#"{"server": "http://x"}"#).unwrap();
+        assert_eq!(Config::load_from(&p).0.server, "http://x");
+        assert!(Config::load_from(&d.join("none.json")).1.is_none());
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

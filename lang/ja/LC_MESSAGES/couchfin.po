@@ -1330,6 +1330,10 @@ msgstr "アプリ"
 msgid "Latest in {library}"
 msgstr "{library}の新着"
 
+#: src/main.rs
+msgid "Your settings file couldn't be read. It was kept as {file} and Couchfin started fresh."
+msgstr "設定ファイルを読み込めませんでした。{file} として保存し、Couchfin は初期設定で起動しました。"
+
 #: src/output.rs
 msgid "Automatic: the speaker or headphones connected last"
 msgstr "自動：最後に接続したスピーカーやヘッドホン"

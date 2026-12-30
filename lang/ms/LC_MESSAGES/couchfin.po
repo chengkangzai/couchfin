@@ -1330,6 +1330,10 @@ msgstr "Aplikasi"
 msgid "Latest in {library}"
 msgstr "Terkini dalam {library}"
 
+#: src/main.rs
+msgid "Your settings file couldn't be read. It was kept as {file} and Couchfin started fresh."
+msgstr "Fail tetapan anda tidak dapat dibaca. Ia disimpan sebagai {file} dan Couchfin bermula semula dari awal."
+
 #: src/output.rs
 msgid "Automatic: the speaker or headphones connected last"
 msgstr "Automatik: speaker atau headphone yang terakhir disambungkan"

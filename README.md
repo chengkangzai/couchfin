@@ -39,6 +39,8 @@ Most Jellyfin TV clients are web apps, and on a small ARM board they crawl. Couc
 | **Sound** | Night mode (even volume), Clear voices (dialogue over music and effects) and a volume boost up to +20 dB, changed live while watching; pair Bluetooth speakers and headphones in Settings |
 | **The couch** | Profiles with optional PINs, a screensaver (backdrops or a night clock), soft interface sounds, HDMI-CEC hooks for the TV |
 | **Remotes** | Teach it any remote's buttons with a drawn remote in Settings → Remote, or use the Jellyfin app on your phone as the remote |
+| **Around the box** | Bluetooth speakers, headphones and game controllers paired from Settings, with their battery next to the clock; sound follows the speaker connected last; updates from Settings |
+| **Languages** | The interface in English, 简体中文, 繁體中文, Bahasa Melayu and 日本語; subtitle and audio language preferences |
 
 Everything, in detail: [docs/features.md](docs/features.md).
 
@@ -62,8 +64,10 @@ Everything, in detail: [docs/features.md](docs/features.md).
 <sub>Screenshots from the public [Jellyfin demo server](https://demo.jellyfin.org/stable). Video frames:
 [Caminandes](https://caminandes.com) © Blender Foundation, CC BY; the subtitles are made up for the picture.</sub>
 
-> **Beta.** Couchfin is in daily use on our TV, but it's young: 0.x releases are pre-releases,
-> and 1.0 will be the first feature-complete version.
+**Who it's for:** anyone with a Jellyfin server who wants a TV box that feels like an appliance:
+a Raspberry Pi 4 or a small PC on Linux, driven by a remote. **What it doesn't do (yet):** music
+libraries and Live TV; macOS builds are from source only; there is no ready-made SD-card image,
+so the Pi is set up by following [the guide](docs/raspberry-pi.md).
 
 ## Install
 
@@ -214,12 +218,11 @@ Settings live in `~/.config/couchfin/config.json`; see [docs/configuration.md](d
 
 ## Roadmap
 
-**Done in 0.x:** everything above, plus `.deb` packages.
-**For 1.0:** audio delay, choosing between versions of a title (4K or 1080p, cuts), subtitle and
-audio language preferences in Settings, downloading subtitles while watching, matching the TV's
-refresh rate to the video, the interface in 简体中文, 繁體中文, Bahasa Melayu and 日本語, Flatpak and
-AUR packages.
-**For 1.1:** music libraries.
+**In 1.0:** everything above: audio delay, choosing between versions of a title (4K or 1080p,
+cuts), subtitle and audio language preferences, downloading subtitles while watching, matching
+the TV's refresh rate to the video, four interface languages, `.deb` packages and updates from
+Settings.
+**For 1.1:** music libraries, Flatpak and AUR packages, a ready-made Raspberry Pi image.
 **Ideas:** themes, so the whole UI can look like Kodi, Netflix or Windows Metro.
 
 Ideas and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -243,5 +246,9 @@ Contributions are dual licensed the same way unless you say otherwise.
 
 The UI toolkit, [Slint](https://slint.dev), has its own terms for distributed binaries
 (GPLv3, royalty-free or commercial; see [Slint's licensing](https://slint.dev/terms-and-conditions)),
-and Couchfin's code can be combined with any of them. Couchfin is an independent project,
+and Couchfin's code can be combined with any of them. **The release binaries** (the `.deb`
+packages and tarballs) are built with Slint under the
+[GNU GPLv3](https://www.gnu.org/licenses/gpl-3.0.html), so as a whole they are distributed under
+the GPLv3; their source is this repository. The licences of every crate inside them are in
+`THIRD-PARTY-LICENSES.html`, shipped with each release. Couchfin is an independent project,
 not affiliated with Jellyfin.

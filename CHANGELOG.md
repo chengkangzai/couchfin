@@ -92,7 +92,7 @@ All notable changes are listed here. The format follows
   player's track button is now "Audio track" (音声切替), apart from Sound.
 - **Subtitle preferences written by hand** in `config.json` (a file tag such as `study` in
   `ep.study.ja.ass`, or a word in the track title such as `中英`) show in Settings as
-  *Tagged “study”*, so they are not taken for a language. Subtitle labels' tags (Study, Forced,
+  *Name has “study”*, so they are not taken for a language. Subtitle labels' tags (Study, Forced,
   Signs, Bilingual…) are translated too.
 - **Chinese and Japanese each get their own font.** Simplified and Traditional Chinese were
   drawn in the Japanese variant of Noto Sans CJK, whose characters differ in many small ways.
@@ -100,9 +100,6 @@ All notable changes are listed here. The format follows
   interface language, and plain-text subtitles (SRT, WebVTT) use the one for the track's language.
 - **Malay uses everyday tech words** the way Malaysian apps do: remote, speaker, volume,
   delay, screensaver and TV box instead of alat kawalan jauh, pembesar suara, kelantangan…
-- **Tests check that every sentence is translated** in every language, and that no English
-  reaches the screen without going through the translations.
-
 ### Fixed
 
 - **A new sound output is used at once**: choosing a Bluetooth speaker (or one connecting

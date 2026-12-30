@@ -1047,6 +1047,34 @@ msgid "Button {number} of {total}"
 msgstr "Butang {number} daripada {total}"
 
 #: src/main.rs
+msgid "Type an address"
+msgstr "Taip alamat"
+
+#: src/main.rs
+msgid "Which Jellyfin server?"
+msgstr "Pelayan Jellyfin yang mana?"
+
+#: src/main.rs
+msgid "More than one answered on this network."
+msgstr "Lebih daripada satu menjawab dalam rangkaian ini."
+
+#: src/main.rs
+msgid "Server unreachable: {error} — retrying"
+msgstr "Pelayan tidak dapat dicapai: {error} — mencuba semula"
+
+#: src/main.rs
+msgid "Can't reach {server}. Couchfin keeps trying."
+msgstr "Tidak dapat mencapai {server}. Couchfin terus mencuba."
+
+#: src/main.rs
+msgid "Trying again…"
+msgstr "Mencuba semula…"
+
+#: src/main.rs
+msgid "The server signed this TV out. Sign in again."
+msgstr "Pelayan telah mengelog keluar TV ini. Log masuk semula."
+
+#: src/main.rs
 msgid "The couchfin-remote helper isn't running"
 msgstr "Pembantu couchfin-remote tidak berjalan"
 
@@ -1165,6 +1193,10 @@ msgstr "Versi yang mana?"
 #: src/main.rs
 msgid "Next episode in {seconds}"
 msgstr "Episod seterusnya dalam {seconds}"
+
+#: src/main.rs
+msgid "Type the address of your Jellyfin server."
+msgstr "Taip alamat pelayan Jellyfin anda."
 
 #: src/main.rs
 msgid "Added to Favourites"
@@ -1303,6 +1335,10 @@ msgid "Couldn't play that: {error}"
 msgstr "Tidak dapat memainkannya: {error}"
 
 #: src/main.rs
+msgid "Couldn't play this: {error}"
+msgstr "Tidak dapat memainkan ini: {error}"
+
+#: src/main.rs
 msgid "Couldn't play the trailer: {error}"
 msgstr "Tidak dapat memainkan treler: {error}"
 
@@ -1327,10 +1363,6 @@ msgid "No Jellyfin server answered on this network."
 msgstr "Tiada pelayan Jellyfin yang menjawab dalam rangkaian ini."
 
 #: src/main.rs
-msgid "Server unreachable: {error} — retrying"
-msgstr "Pelayan tidak dapat dicapai: {error} — mencuba semula"
-
-#: src/main.rs
 msgid "Quick Connect isn't available here ({error})."
 msgstr "Quick Connect tidak tersedia di sini ({error})."
 
@@ -1349,6 +1381,10 @@ msgstr "Aplikasi"
 #: src/main.rs
 msgid "Latest in {library}"
 msgstr "Terkini dalam {library}"
+
+#: src/main.rs
+msgid "Your settings file couldn't be read. It was kept as {file} and Couchfin started fresh."
+msgstr "Fail tetapan anda tidak dapat dibaca. Ia disimpan sebagai {file} dan Couchfin bermula semula dari awal."
 
 #: src/output.rs
 msgid "Automatic: the speaker or headphones connected last"
@@ -1502,6 +1538,10 @@ msgstr "Dimuat turun"
 msgid "Downloaded. It will be there the next time you play this."
 msgstr "Dimuat turun. Ia akan tersedia apabila anda memainkan ini lagi."
 
+#: src/player.rs
+msgid "the player didn't start"
+msgstr "pemain tidak bermula"
+
 #: src/remote.rs ui/app.slint
 msgid "Back"
 msgstr "Kembali"
@@ -1559,6 +1599,10 @@ msgid "Settings"
 msgstr "Tetapan"
 
 #: ui/app.slint
+msgid "Can't reach the server"
+msgstr "Tidak dapat mencapai pelayan"
+
+#: ui/app.slint
 msgid "Sign in with Quick Connect"
 msgstr "Log masuk dengan Quick Connect"
 
@@ -1567,12 +1611,16 @@ msgid "On your phone or browser: Jellyfin → Profile → Quick Connect, enter t
 msgstr "Pada telefon atau pelayar anda: Jellyfin → Profil → Quick Connect, masukkan kod ini."
 
 #: ui/app.slint
-msgid "Sign in with a password"
-msgstr "Log masuk dengan kata laluan"
+msgid "Try again"
+msgstr "Cuba lagi"
 
 #: ui/app.slint
 msgid "Change server"
 msgstr "Tukar pelayan"
+
+#: ui/app.slint
+msgid "Sign in with a password"
+msgstr "Log masuk dengan kata laluan"
 
 #: ui/app.slint
 msgid "Your Jellyfin server"

@@ -2,7 +2,12 @@
 
 Settings are stored in `~/.config/couchfin/config.json`. Couchfin writes the server and
 sign-in itself, and Settings → Language sets the track languages. You only edit the file for
-what Settings doesn't offer, such as a word of a track's title or a file-name tag:
+what Settings doesn't offer, such as a word of a track's title or a file-name tag.
+
+The example below explains each setting with `//` notes. The real file is plain JSON:
+**leave the `//` notes out**, and keep the commas between entries. If Couchfin can't read the
+file, it keeps it as `config.json.bad-<number>` next to it, says so on screen and starts
+fresh, so nothing you wrote is lost.
 
 ```jsonc
 {

@@ -662,6 +662,8 @@ export component AppWindow inherits Window {
     in property <string> login-note;
     in property <int> login-focus;
     in property <bool> login-can-change-server: true;
+    // the saved server doesn't answer: Try again / Change server instead of a code
+    in property <bool> login-offline;
     in property <bool> signin-open;
     in property <bool> signin-server-only;
     in property <[string]> signin-fields; // server, user, password (shown as dots)
@@ -1010,12 +1012,12 @@ export component AppWindow inherits Window {
             }
         }
         Text {
-            text: @tr("Sign in with Quick Connect");
+            text: root.login-offline ? @tr("Can't reach the server") : @tr("Sign in with Quick Connect");
             color: Theme.text;
             font-size: 32px * Theme.scale;
             horizontal-alignment: center;
         }
-        Text {
+        if !root.login-offline: Text {
             text: root.login-code == "" ? "…" : root.login-code;
             color: Theme.accent;
             font-size: 96px * Theme.scale;
@@ -1023,7 +1025,7 @@ export component AppWindow inherits Window {
             letter-spacing: 12px;
             horizontal-alignment: center;
         }
-        Text {
+        if !root.login-offline: Text {
             text: @tr("On your phone or browser: Jellyfin → Profile → Quick Connect, enter this code.") + "\n" + root.server;
             color: Theme.dim;
             font-size: 18px * Theme.scale;
@@ -1039,7 +1041,8 @@ export component AppWindow inherits Window {
             alignment: center;
             spacing: 16px;
             padding-top: 18px;
-            for b[i] in root.login-can-change-server ? [@tr("Sign in with a password"), @tr("Change server")] : [@tr("Sign in with a password")]: Rectangle {
+            for b[i] in root.login-offline ? [@tr("Try again"), @tr("Change server")]
+                : root.login-can-change-server ? [@tr("Sign in with a password"), @tr("Change server")] : [@tr("Sign in with a password")]: Rectangle {
                 Hit { what: "login"; a: i; b: 0; }
                 width: t.preferred-width + 48px;
                 height: 52px * Theme.scale;

@@ -1047,6 +1047,34 @@ msgid "Button {number} of {total}"
 msgstr "ボタン {number}/{total}"
 
 #: src/main.rs
+msgid "Type an address"
+msgstr "アドレスを入力"
+
+#: src/main.rs
+msgid "Which Jellyfin server?"
+msgstr "どの Jellyfin サーバーを使いますか？"
+
+#: src/main.rs
+msgid "More than one answered on this network."
+msgstr "このネットワークで複数のサーバーが応答しました。"
+
+#: src/main.rs
+msgid "Server unreachable: {error} — retrying"
+msgstr "サーバーに接続できません: {error} — 再試行中"
+
+#: src/main.rs
+msgid "Can't reach {server}. Couchfin keeps trying."
+msgstr "{server} に接続できません。Couchfin は再試行を続けます。"
+
+#: src/main.rs
+msgid "Trying again…"
+msgstr "再試行中…"
+
+#: src/main.rs
+msgid "The server signed this TV out. Sign in again."
+msgstr "サーバーがこのテレビをサインアウトしました。もう一度サインインしてください。"
+
+#: src/main.rs
 msgid "The couchfin-remote helper isn't running"
 msgstr "couchfin-remote 補助プログラムが動いていません"
 
@@ -1165,6 +1193,10 @@ msgstr "どのバージョンにしますか?"
 #: src/main.rs
 msgid "Next episode in {seconds}"
 msgstr "{seconds}秒後に次のエピソード"
+
+#: src/main.rs
+msgid "Type the address of your Jellyfin server."
+msgstr "Jellyfin サーバーのアドレスを入力してください。"
 
 #: src/main.rs
 msgid "Added to Favourites"
@@ -1303,6 +1335,10 @@ msgid "Couldn't play that: {error}"
 msgstr "再生できませんでした: {error}"
 
 #: src/main.rs
+msgid "Couldn't play this: {error}"
+msgstr "この動画を再生できませんでした: {error}"
+
+#: src/main.rs
 msgid "Couldn't play the trailer: {error}"
 msgstr "予告編を再生できませんでした: {error}"
 
@@ -1327,10 +1363,6 @@ msgid "No Jellyfin server answered on this network."
 msgstr "このネットワークで応答した Jellyfin サーバーはありません。"
 
 #: src/main.rs
-msgid "Server unreachable: {error} — retrying"
-msgstr "サーバーに接続できません: {error} — 再試行中"
-
-#: src/main.rs
 msgid "Quick Connect isn't available here ({error})."
 msgstr "ここでは Quick Connect を使えません ({error})。"
 
@@ -1349,6 +1381,10 @@ msgstr "アプリ"
 #: src/main.rs
 msgid "Latest in {library}"
 msgstr "{library}の新着"
+
+#: src/main.rs
+msgid "Your settings file couldn't be read. It was kept as {file} and Couchfin started fresh."
+msgstr "設定ファイルを読み込めませんでした。{file} として保存し、Couchfin は初期設定で起動しました。"
 
 #: src/output.rs
 msgid "Automatic: the speaker or headphones connected last"
@@ -1502,6 +1538,10 @@ msgstr "ダウンロード済み"
 msgid "Downloaded. It will be there the next time you play this."
 msgstr "ダウンロードしました。次にこの作品を再生するときに使えます。"
 
+#: src/player.rs
+msgid "the player didn't start"
+msgstr "プレーヤーが起動しませんでした"
+
 #: src/remote.rs ui/app.slint
 msgid "Back"
 msgstr "戻る"
@@ -1559,6 +1599,10 @@ msgid "Settings"
 msgstr "設定"
 
 #: ui/app.slint
+msgid "Can't reach the server"
+msgstr "サーバーに接続できません"
+
+#: ui/app.slint
 msgid "Sign in with Quick Connect"
 msgstr "Quick Connect でサインイン"
 
@@ -1567,12 +1611,16 @@ msgid "On your phone or browser: Jellyfin → Profile → Quick Connect, enter t
 msgstr "スマートフォンかブラウザで Jellyfin → プロフィール → Quick Connect を開き、このコードを入力してください。"
 
 #: ui/app.slint
-msgid "Sign in with a password"
-msgstr "パスワードでサインイン"
+msgid "Try again"
+msgstr "再試行"
 
 #: ui/app.slint
 msgid "Change server"
 msgstr "サーバーを変更"
+
+#: ui/app.slint
+msgid "Sign in with a password"
+msgstr "パスワードでサインイン"
 
 #: ui/app.slint
 msgid "Your Jellyfin server"

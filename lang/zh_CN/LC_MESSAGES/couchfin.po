@@ -1047,6 +1047,34 @@ msgid "Button {number} of {total}"
 msgstr "第 {number} 个按钮，共 {total} 个"
 
 #: src/main.rs
+msgid "Type an address"
+msgstr "输入地址"
+
+#: src/main.rs
+msgid "Which Jellyfin server?"
+msgstr "使用哪个 Jellyfin 服务器？"
+
+#: src/main.rs
+msgid "More than one answered on this network."
+msgstr "此网络中有多个服务器响应。"
+
+#: src/main.rs
+msgid "Server unreachable: {error} — retrying"
+msgstr "无法连接服务器：{error}，正在重试"
+
+#: src/main.rs
+msgid "Can't reach {server}. Couchfin keeps trying."
+msgstr "无法连接 {server}。Couchfin 会继续尝试。"
+
+#: src/main.rs
+msgid "Trying again…"
+msgstr "正在重试…"
+
+#: src/main.rs
+msgid "The server signed this TV out. Sign in again."
+msgstr "服务器已将这台电视登出。请重新登录。"
+
+#: src/main.rs
 msgid "The couchfin-remote helper isn't running"
 msgstr "couchfin-remote 辅助程序未运行"
 
@@ -1165,6 +1193,10 @@ msgstr "选择哪个版本？"
 #: src/main.rs
 msgid "Next episode in {seconds}"
 msgstr "{seconds} 秒后播放下一集"
+
+#: src/main.rs
+msgid "Type the address of your Jellyfin server."
+msgstr "输入你的 Jellyfin 服务器地址。"
 
 #: src/main.rs
 msgid "Added to Favourites"
@@ -1303,6 +1335,10 @@ msgid "Couldn't play that: {error}"
 msgstr "无法播放：{error}"
 
 #: src/main.rs
+msgid "Couldn't play this: {error}"
+msgstr "无法播放此视频：{error}"
+
+#: src/main.rs
 msgid "Couldn't play the trailer: {error}"
 msgstr "无法播放预告片：{error}"
 
@@ -1327,10 +1363,6 @@ msgid "No Jellyfin server answered on this network."
 msgstr "此网络中没有 Jellyfin 服务器响应。"
 
 #: src/main.rs
-msgid "Server unreachable: {error} — retrying"
-msgstr "无法连接服务器：{error}，正在重试"
-
-#: src/main.rs
 msgid "Quick Connect isn't available here ({error})."
 msgstr "此处无法使用快速连接（{error}）。"
 
@@ -1349,6 +1381,10 @@ msgstr "应用"
 #: src/main.rs
 msgid "Latest in {library}"
 msgstr "{library} 最新"
+
+#: src/main.rs
+msgid "Your settings file couldn't be read. It was kept as {file} and Couchfin started fresh."
+msgstr "无法读取设置文件。它已保存为 {file}，Couchfin 已使用全新设置启动。"
 
 #: src/output.rs
 msgid "Automatic: the speaker or headphones connected last"
@@ -1502,6 +1538,10 @@ msgstr "已下载"
 msgid "Downloaded. It will be there the next time you play this."
 msgstr "已下载。下次播放时就能使用。"
 
+#: src/player.rs
+msgid "the player didn't start"
+msgstr "播放器没有启动"
+
 #: src/remote.rs ui/app.slint
 msgid "Back"
 msgstr "返回"
@@ -1559,6 +1599,10 @@ msgid "Settings"
 msgstr "设置"
 
 #: ui/app.slint
+msgid "Can't reach the server"
+msgstr "无法连接服务器"
+
+#: ui/app.slint
 msgid "Sign in with Quick Connect"
 msgstr "使用快速连接登录"
 
@@ -1567,12 +1611,16 @@ msgid "On your phone or browser: Jellyfin → Profile → Quick Connect, enter t
 msgstr "在手机或浏览器上：Jellyfin → 个人资料 → 快速连接，输入此代码。"
 
 #: ui/app.slint
-msgid "Sign in with a password"
-msgstr "使用密码登录"
+msgid "Try again"
+msgstr "重试"
 
 #: ui/app.slint
 msgid "Change server"
 msgstr "更换服务器"
+
+#: ui/app.slint
+msgid "Sign in with a password"
+msgstr "使用密码登录"
 
 #: ui/app.slint
 msgid "Your Jellyfin server"

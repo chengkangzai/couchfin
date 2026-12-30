@@ -91,9 +91,65 @@ pub fn prune() {
     }
 }
 
+/// Decoded pictures kept in memory, at most `cap`: when full, the one shown longest ago goes.
+/// Looking one up counts as showing it (so `get` takes `&self`, for drawing code).
+pub struct Lru<V> {
+    map: std::collections::HashMap<String, (V, std::cell::Cell<u64>)>,
+    tick: std::cell::Cell<u64>,
+    cap: usize,
+}
+
+impl<V> Lru<V> {
+    pub fn new(cap: usize) -> Self {
+        Lru { map: Default::default(), tick: Default::default(), cap: cap.max(1) }
+    }
+
+    fn now(&self) -> u64 {
+        self.tick.set(self.tick.get() + 1);
+        self.tick.get()
+    }
+
+    pub fn get(&self, k: &str) -> Option<&V> {
+        let (v, used) = self.map.get(k)?;
+        used.set(self.now());
+        Some(v)
+    }
+
+    pub fn insert(&mut self, k: String, v: V) {
+        if !self.map.contains_key(&k)
+            && self.map.len() >= self.cap
+            && let Some(oldest) = self.map.iter().min_by_key(|(_, (_, used))| used.get()).map(|(k, _)| k.clone())
+        {
+            self.map.remove(&oldest);
+        }
+        let used = std::cell::Cell::new(self.now());
+        self.map.insert(k, (v, used));
+    }
+
+    #[cfg(test)]
+    fn len(&self) -> usize {
+        self.map.len()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_picture_shown_longest_ago_makes_room() {
+        let mut c = Lru::new(3);
+        for k in ["a", "b", "c"] {
+            c.insert(k.into(), k.to_string());
+        }
+        assert!(c.get("a").is_some()); // a was just shown again: b is now the oldest
+        c.insert("d".into(), "d".into());
+        assert_eq!(c.len(), 3);
+        assert!(c.get("b").is_none());
+        assert!(c.get("a").is_some() && c.get("c").is_some() && c.get("d").is_some());
+        c.insert("d".into(), "d2".into()); // replacing one evicts nothing
+        assert_eq!((c.len(), c.get("d").map(String::as_str)), (3, Some("d2")));
+    }
 
     #[test]
     fn only_tagged_urls_are_cached() {

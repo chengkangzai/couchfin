@@ -340,12 +340,48 @@ impl Config {
             let _ = std::fs::create_dir_all(p.parent().unwrap());
             let _ = std::fs::copy(&old, &p);
         }
-        let mut c: Config = std::fs::read(&p).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        let (mut c, kept) = Self::load_from(&p);
+        if let Some(kept) = kept {
+            *LOAD_PROBLEM.lock().unwrap_or_else(|e| e.into_inner()) = Some(kept);
+        }
         if c.device_id.is_empty() {
             c.device_id = format!("couchfin-{}", gethostname::gethostname().to_string_lossy());
         }
         c
     }
+    /// Reads the config file. One that can't be read (a typo after editing it by hand) is not
+    /// overwritten by the next save: it is renamed to `config.json.bad-<time>` and Couchfin
+    /// starts fresh. Returns the config and, then, the name it was kept under.
+    fn load_from(p: &std::path::Path) -> (Config, Option<String>) {
+        let Ok(b) = std::fs::read(p) else { return (Config::default(), None) };
+        match serde_json::from_slice(&b) {
+            Ok(c) => (c, None),
+            Err(e) => {
+                let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+                let name = format!("{}.bad-{ts}", p.file_name().map_or("config.json".into(), |n| n.to_string_lossy()));
+                let kept = p.with_file_name(&name);
+                // where and what kind of mistake, never the text around it (the token is in there)
+                eprintln!(
+                    "[config] {} can't be read ({:?} error at line {}, column {}); kept as {}, starting fresh",
+                    p.display(),
+                    e.classify(),
+                    e.line(),
+                    e.column(),
+                    kept.display()
+                );
+                if let Err(e) = std::fs::rename(p, &kept) {
+                    eprintln!("[config] couldn't rename it: {e}");
+                }
+                (Config::default(), Some(name))
+            }
+        }
+    }
+
+    /// The name an unreadable config file was kept under at start-up (once).
+    pub fn take_load_problem() -> Option<String> {
+        LOAD_PROBLEM.lock().ok()?.take()
+    }
+
     pub fn save(&self) -> Result<()> {
         if cfg!(test) {
             return Ok(()); // tests never touch the real config file
@@ -374,6 +410,20 @@ impl Config {
         std::fs::rename(tmp, p)?;
         Ok(())
     }
+}
+
+static LOAD_PROBLEM: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// The token the server last turned down (HTTP 401), until the interface handles it.
+static REJECTED: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+pub fn note_rejected(token: &str) {
+    *REJECTED.lock().unwrap_or_else(|e| e.into_inner()) = Some(token.to_string());
+}
+
+/// The token the server turned down since the last call, if any.
+pub fn take_rejected() -> Option<String> {
+    REJECTED.lock().unwrap_or_else(|e| e.into_inner()).take()
 }
 
 /// One tile in the UI, flattened from a Jellyfin item.
@@ -785,6 +835,14 @@ impl Jellyfin {
         h
     }
 
+    /// A 401 to a signed-in request: the server no longer accepts this token (signed out from
+    /// the server's dashboard, or the device removed). Noted for the interface to act on.
+    fn check_rejected(&self, st: reqwest::StatusCode) {
+        if st == reqwest::StatusCode::UNAUTHORIZED && !self.cfg.token.is_empty() {
+            note_rejected(&self.cfg.token);
+        }
+    }
+
     /// Checks there is a Jellyfin server at the configured address; returns its name.
     pub async fn server_name(&self) -> Result<String> {
         let r = self
@@ -812,6 +870,7 @@ impl Jellyfin {
             .with_context(|| format!("GET {path}"))?;
         let st = r.status();
         if !st.is_success() {
+            self.check_rejected(st);
             return Err(anyhow!("GET {path}: HTTP {st}"));
         }
         let b = r.bytes().await?;
@@ -829,6 +888,7 @@ impl Jellyfin {
             .with_context(|| format!("POST {path}"))?;
         let st = r.status();
         if !st.is_success() {
+            self.check_rejected(st);
             return Err(anyhow!("POST {path}: HTTP {st}"));
         }
         let b = r.bytes().await?;
@@ -881,7 +941,9 @@ impl Jellyfin {
         self.cfg.user_id = s(&a["User"], "Id");
         self.cfg.user_name = s(&a["User"], "Name");
         self.cfg.remember_account();
-        self.cfg.save()
+        // the caller saves it: this copy may be older than the app's (another server's
+        // accounts, settings changed meanwhile)
+        Ok(())
     }
 
     /// The Jellyfin user's own playback preferences (Settings → Playback in the web UI).
@@ -1248,6 +1310,7 @@ impl Jellyfin {
         let r = if fav { self.http.post(url) } else { self.http.delete(url) };
         let st = r.header("Authorization", self.auth()).send().await?.status();
         if !st.is_success() {
+            self.check_rejected(st);
             return Err(anyhow!("favourite: HTTP {st}"));
         }
         Ok(())
@@ -1281,6 +1344,7 @@ impl Jellyfin {
         };
         let st = r.header("Authorization", self.auth()).send().await?.status();
         if !st.is_success() {
+            self.check_rejected(st);
             return Err(anyhow!("mark played: HTTP {st}"));
         }
         Ok(())
@@ -1427,9 +1491,9 @@ impl Jellyfin {
             let c = s(ms, "Container");
             if c.is_empty() { "mkv".to_string() } else { c.split(',').next().unwrap().to_string() }
         };
-        let tok = &self.cfg.token;
-        let url =
-            format!("{}/Videos/{id}/stream.{container}?static=true&mediaSourceId={msid}&api_key={tok}", self.server());
+        // no token in URLs that mpv opens (mpv logs a URL it can't open): it sends the
+        // Authorization header instead (see player::play)
+        let url = format!("{}/Videos/{id}/stream.{container}?static=true&mediaSourceId={msid}", self.server());
         let mut subs = vec![];
         let mut video_codec = String::new();
         let mut bit_depth = 8;
@@ -1454,10 +1518,7 @@ impl Jellyfin {
                     let codec = s(&st, "Codec").to_lowercase();
                     let codec = if codec.is_empty() { "srt".into() } else { codec };
                     subs.push(SubTrack {
-                        url: format!(
-                            "{}/Videos/{id}/{msid}/Subtitles/{idx}/0/Stream.{codec}?api_key={tok}",
-                            self.server()
-                        ),
+                        url: format!("{}/Videos/{id}/{msid}/Subtitles/{idx}/0/Stream.{codec}", self.server()),
                         title: s(&st, "Title"),
                         lang: s(&st, "Language"),
                         path: s(&st, "Path"),
@@ -1548,11 +1609,8 @@ impl Jellyfin {
         if url.is_empty() {
             return Err(anyhow!("the server can't convert this video"));
         }
-        let tok = &self.cfg.token;
-        let mut full = format!("{}{url}&MaxHeight={max_height}", self.server());
-        if !url.contains("ApiKey=") && !url.contains("api_key=") {
-            full.push_str(&format!("&api_key={tok}"));
-        }
+        // the server puts the token in these URLs; mpv sends it as a header instead
+        let full = format!("{}{}&MaxHeight={max_height}", self.server(), without_token(&url));
         // subtitles inside the file now come as separate files too
         for st in ms["MediaStreams"].as_array().cloned().unwrap_or_default() {
             let delivery = s(&st, "DeliveryUrl");
@@ -1562,9 +1620,8 @@ impl Jellyfin {
                 && !is_file
                 && !delivery.is_empty()
             {
-                let sep = if delivery.contains('?') { '&' } else { '?' };
                 p.subs.push(SubTrack {
-                    url: format!("{}{delivery}{sep}api_key={tok}", self.server()),
+                    url: format!("{}{}", self.server(), without_token(&delivery)),
                     title: s(&st, "Title"),
                     lang: s(&st, "Language"),
                     path: String::new(),
@@ -1692,6 +1749,17 @@ pub fn continue_watching(resume: Vec<Item>, next_up: Vec<Item>, history: &[Item]
         .collect()
 }
 
+/// `url` without its `api_key` / `ApiKey` query parameter (mpv sends the token as a header).
+pub fn without_token(url: &str) -> String {
+    let Some((path, query)) = url.split_once('?') else { return url.to_string() };
+    let kept: Vec<&str> = query
+        .split('&')
+        .filter(|kv| !kv.is_empty() && !kv.split('=').next().unwrap_or("").eq_ignore_ascii_case("api_key"))
+        .filter(|kv| !kv.split('=').next().unwrap_or("").eq_ignore_ascii_case("apikey"))
+        .collect();
+    if kept.is_empty() { path.to_string() } else { format!("{path}?{}", kept.join("&")) }
+}
+
 /// A Jellyfin server found on the local network.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Found {
@@ -1748,6 +1816,41 @@ where
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn urls_for_mpv_carry_no_token() {
+        use super::without_token;
+        assert_eq!(
+            without_token("/videos/1/master.m3u8?DeviceId=d&ApiKey=secret&MaxHeight=1080"),
+            "/videos/1/master.m3u8?DeviceId=d&MaxHeight=1080"
+        );
+        assert_eq!(
+            without_token("/Videos/1/Subtitles/3/0/Stream.srt?api_key=secret"),
+            "/Videos/1/Subtitles/3/0/Stream.srt"
+        );
+        assert_eq!(without_token("/a?x=1"), "/a?x=1");
+        assert_eq!(without_token("/a"), "/a");
+    }
+
+    #[test]
+    fn an_unreadable_config_is_kept_aside_not_overwritten() {
+        use super::Config;
+        let d = std::env::temp_dir().join(format!("cf-cfg-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("config.json");
+        std::fs::write(&p, "{\n  // my note\n  \"server\": \"http://x\"\n}").unwrap();
+        let (c, kept) = Config::load_from(&p);
+        assert!(c.server.is_empty(), "started fresh");
+        let kept = kept.expect("kept aside");
+        assert!(kept.starts_with("config.json.bad-"), "{kept}");
+        assert!(!p.exists());
+        assert!(std::fs::read_to_string(d.join(&kept)).unwrap().contains("my note"));
+        // a good file, and no file at all, are no problem
+        std::fs::write(&p, r#"{"server": "http://x"}"#).unwrap();
+        assert_eq!(Config::load_from(&p).0.server, "http://x");
+        assert!(Config::load_from(&d.join("none.json")).1.is_none());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
     #[test]
     fn pin_survives_a_new_sign_in() {
         let mut c = Config { user_id: "u1".into(), user_name: "CK".into(), token: "t1".into(), ..Default::default() };

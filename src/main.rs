@@ -540,7 +540,7 @@ fn new_app(ui: &AppWindow, cfg: api::Config, fullscreen: bool) -> App {
         ep_model,
         ep_window: (usize::MAX, 0),
         season_model,
-        images: HashMap::new(),
+        images: imgcache::Lru::new(250),
         inflight: HashMap::new(),
         chooser: None,
         playing: false,
@@ -577,9 +577,11 @@ fn new_app(ui: &AppWindow, cfg: api::Config, fullscreen: bool) -> App {
         hero_url: String::new(),
         hero_shown: false,
         hero_timer: slint::Timer::default(),
-        backdrops: HashMap::new(),
+        backdrops: imgcache::Lru::new(24),
         idle_timer: slint::Timer::default(),
         login_return: None,
+        start_tries: 0,
+        start_gen: 0,
         saver_gen: 0,
         picker: None,
         pin: None,
@@ -607,7 +609,12 @@ fn spawn<T: Send + 'static>(
     let Some(rt) = RT.get() else { return };
     rt.spawn(async move {
         let r = fut.await;
-        let _ = slint::invoke_from_event_loop(move || with_app(|a| then(a, r)));
+        let _ = slint::invoke_from_event_loop(move || {
+            with_app(|a| {
+                then(a, r);
+                a.server_signed_out();
+            })
+        });
     });
 }
 
@@ -844,7 +851,13 @@ enum ChooserAction {
     /// the power menu (Settings → About → Restart or turn off)
     Reboot,
     PowerOff,
+    /// Which server? (several answered on the network): this one, or type an address
+    Server(api::Found),
+    TypeServer,
 }
+
+/// The kind of the chooser's item while it asks which server to use.
+const SERVERS: &str = "Servers";
 
 /// How a play() ended: played (with what's next), or the title has versions to choose from.
 #[allow(clippy::large_enum_variant)] // one per play(), never stored
@@ -884,7 +897,7 @@ struct App {
     ep_window: (usize, usize),
     season_model: Rc<VecModel<Card>>,
     // images
-    images: HashMap<String, Image>,
+    images: imgcache::Lru<Image>,
     inflight: HashMap<String, Vec<(u64, ImgSlot, usize)>>,
     chooser: Option<Chooser>,
     playing: bool,
@@ -942,11 +955,15 @@ struct App {
     hero_shown: bool,
     hero_timer: slint::Timer,
     /// Backdrops are large (960×540), so they get their own small cache.
-    backdrops: HashMap<String, Image>,
+    backdrops: imgcache::Lru<Image>,
     /// starts the screensaver when no key has been pressed for a while
     idle_timer: slint::Timer,
     /// Adding a user from Settings: Back on the Quick Connect screen returns to this one.
     login_return: Option<api::Account>,
+    /// Start-up tries in a row that couldn't reach the server, and a counter that cancels a
+    /// waiting retry (see start_failed).
+    start_tries: u32,
+    start_gen: u32,
     /// the "Who's watching?" picker: the focused profile
     picker: Option<usize>,
     pin: Option<PinPad>,
@@ -1184,15 +1201,11 @@ impl App {
                     return;
                 };
                 let img = Image::from_rgb8(buf);
+                // decoded pictures in memory: backdrops ~1.5 MB each, posters ~0.35 MB; the ones
+                // shown longest ago make room (the disk cache brings them back quickly)
                 if url.contains("/Images/Backdrop") {
-                    if app.backdrops.len() >= 24 {
-                        app.backdrops.clear(); // ~1.5 MB each
-                    }
                     app.backdrops.insert(url.clone(), img.clone());
                 } else {
-                    if app.images.len() > 800 {
-                        app.images.clear(); // crude cap (~280 MB of decoded posters); the disk cache refills fast
-                    }
                     app.images.insert(url.clone(), img.clone());
                 }
                 for (epoch, slot, idx) in app.inflight.remove(&url).unwrap_or_default() {
@@ -3379,6 +3392,122 @@ impl App {
         quick_connect(self);
     }
 
+    /// Uses a server found on the network and carries on starting up with it.
+    fn use_found_server(&mut self, f: &api::Found) {
+        eprintln!("[discover] {} at {}", f.name, f.address);
+        self.api.cfg.server = f.address.clone();
+        self.save_cfg();
+        // `self` is borrowed here; start() borrows the app again, so run it on the next tick.
+        let weak = self.ui.as_weak();
+        slint::Timer::single_shot(Duration::ZERO, move || start(weak));
+    }
+
+    /// The sign-in page with the server address being asked for, and why (`note`).
+    fn ask_server_address(&mut self, note: &str) {
+        self.ui.set_page("login".into());
+        self.ui.set_login_code("".into());
+        self.ui.set_login_note(note.into());
+        self.ui.set_login_can_change_server(true);
+        self.open_signin(true);
+    }
+
+    /// More than one Jellyfin server answered on the network: which one?
+    fn open_server_choice(&mut self, found: Vec<api::Found>) {
+        let it = Item { kind: SERVERS.into(), ..Default::default() };
+        let mut options: Vec<(String, ChooserAction)> = found
+            .into_iter()
+            .map(|f| {
+                let label = if f.name.is_empty() { f.address.clone() } else { format!("{} · {}", f.name, f.address) };
+                (label, ChooserAction::Server(f))
+            })
+            .collect();
+        options.push((tr("Type an address").to_string(), ChooserAction::TypeServer));
+        self.ui.set_chooser_card(Card {
+            title: tr("Which Jellyfin server?").into(),
+            subtitle: tr("More than one answered on this network.").into(),
+            ..Default::default()
+        });
+        self.ui.set_chooser_glyph("".into());
+        self.ui.set_chooser_overview("".into());
+        self.ui.set_chooser_options(ModelRc::from(Rc::new(VecModel::from(
+            options.iter().map(|(t, _)| SharedString::from(t.as_str())).collect::<Vec<_>>(),
+        ))));
+        self.ui.set_chooser_focus(0);
+        self.ui.set_chooser_open(true);
+        self.chooser = Some(Chooser { item: it, from: From::default(), options, focus: 0, countdown: None });
+    }
+
+    /// The saved server didn't answer at start-up. The first tries only say so; after
+    /// [`START_TRIES`] the sign-in page says which server, keeps trying by itself, and offers
+    /// Try again and Change server.
+    fn start_failed(&mut self, error: &str, ui_weak: slint::Weak<AppWindow>) {
+        self.start_tries += 1;
+        eprintln!("[login] server unreachable (try {}): {error}", self.start_tries);
+        if self.start_tries < START_TRIES {
+            self.status(trf("Server unreachable: {error} — retrying", &[("error", error)]));
+            return start_later(self, ui_weak, 5);
+        }
+        if !self.ui.get_login_offline() {
+            self.nav_gen += 1;
+            self.ui.set_page("login".into());
+            self.ui.set_login_offline(true);
+            self.ui.set_login_code("".into());
+            self.ui.set_login_can_change_server(true);
+            self.login_focus = 0;
+            self.ui.set_login_focus(0);
+        }
+        let server = self.api.cfg.server.clone();
+        self.ui.set_login_note(trf("Can't reach {server}. Couchfin keeps trying.", &[("server", &server)]).into());
+        start_later(self, ui_weak, 15);
+    }
+
+    /// Try again, on the can't-reach-the-server page.
+    fn retry_start(&mut self) {
+        self.start_gen += 1; // the waiting retry is replaced by this one
+        self.status(tr("Trying again…"));
+        let weak = self.ui.as_weak();
+        slint::Timer::single_shot(Duration::ZERO, move || start(weak));
+    }
+
+    /// The server turned down a sign-in (HTTP 401: signed out from its dashboard, or the token
+    /// expired). That account is forgotten here; if it is the one in use, the sign-in page
+    /// opens with a word on why. Each token is handled once, so this never loops.
+    fn server_signed_out(&mut self) {
+        if self.playing {
+            return; // after the video
+        }
+        let Some(tok) = api::take_rejected() else { return };
+        let cfg = &mut self.api.cfg;
+        let n = cfg.accounts.len();
+        cfg.accounts.retain(|a| a.token != tok);
+        let current = !cfg.token.is_empty() && cfg.token == tok;
+        if !current {
+            if cfg.accounts.len() != n {
+                self.save_cfg();
+            }
+            return;
+        }
+        eprintln!("[login] the server no longer accepts this sign-in");
+        self.stop_cast();
+        let cfg = &mut self.api.cfg;
+        cfg.token.clear();
+        cfg.user_id.clear();
+        cfg.user_name.clear();
+        self.save_cfg();
+        self.login_return = None;
+        if self.chooser.is_some() {
+            self.close_chooser();
+        }
+        self.pin = None;
+        self.picker = None;
+        self.stack.clear();
+        self.page = Page::Home;
+        if self.ui.get_page() != "login" {
+            quick_connect(self);
+        }
+        self.ui.set_login_note(tr("The server signed this TV out. Sign in again.").into());
+    }
+
     /// Settings → Remote → Forget learned buttons.
     fn reset_remote(&mut self) {
         if !remote::helper_up() {
@@ -4667,7 +4796,13 @@ impl App {
         match k {
             "up" | "left" if ch.focus > 0 => ch.focus -= 1,
             "down" | "right" if ch.focus + 1 < ch.options.len() => ch.focus += 1,
-            "back" | "menu" | "info" => {
+            // no server yet: Back types an address instead (there is no page to go back to)
+            "back" if ch.item.kind == SERVERS => {
+                self.close_chooser();
+                self.ask_server_address(tr("Type the address of your Jellyfin server."));
+                return true;
+            }
+            "back" | "menu" | "info" if ch.item.kind != SERVERS => {
                 self.close_chooser();
                 return true;
             }
@@ -4702,6 +4837,10 @@ impl App {
                     ChooserAction::Close => {}
                     ChooserAction::Reboot => self.power("reboot"),
                     ChooserAction::PowerOff => self.power("poweroff"),
+                    ChooserAction::Server(f) => self.use_found_server(&f),
+                    ChooserAction::TypeServer => {
+                        self.ask_server_address(tr("Type the address of your Jellyfin server."))
+                    }
                 }
                 return true;
             }
@@ -5168,9 +5307,7 @@ impl App {
         }
         self.hook("play");
         self.playing = true;
-        // Hide our window while mpv plays: under sway our surface was composited over mpv's
-        // dmabuf video (video invisible). The event loop keeps running (run_event_loop_until_quit).
-        let _ = self.ui.hide();
+        // "Starting…" shows while the server is asked; the window hides only once mpv starts
         self.status(trf("Starting {title}…", &[("title", &it.title)]));
         let api = self.api.clone();
         let id = it.id.clone();
@@ -5210,6 +5347,7 @@ impl App {
                 let label =
                     next.as_ref().map(|n| if n.subtitle.is_empty() { n.title.clone() } else { n.subtitle.clone() });
                 let start = start_at.unwrap_or(if resume { p.resume_sec } else { 0.0 });
+                hide_for_video();
                 let out = player::play(api.clone(), p.clone(), start, label, sound, ctl_rx).await;
                 api.stop_conversion(&p).await;
                 let out = out?;
@@ -5358,6 +5496,9 @@ impl App {
     /// cancelled, otherwise just offered.
     fn after_playback(&mut self, out: player::Outcome, next: Option<Item>) {
         self.player_ctl = None;
+        if let Some(e) = &out.error {
+            self.status_for(trf("Couldn't play this: {error}", &[("error", e)]), 10);
+        }
         // the phone asked for another title while this one played: that, not the next episode
         let next = if let Some((ids, index, start)) = self.cast_next.take() {
             self.cast_play(ids, index, start);
@@ -5401,14 +5542,16 @@ impl App {
             return;
         }
         self.playing = true;
-        let _ = self.ui.hide();
         self.status(trf("Starting {title}…", &[("title", &title)]));
         let api = self.api.clone();
         let sound: player::SoundHook = std::sync::Arc::new(|_: &str| {});
         let (ctl_tx, ctl_rx) = tokio::sync::mpsc::unbounded_channel();
         self.player_ctl = Some(ctl_tx);
         spawn(
-            async move { player::play(api, api::Playback::web(title, url), 0.0, None, sound, ctl_rx).await },
+            async move {
+                hide_for_video();
+                player::play(api, api::Playback::web(title, url), 0.0, None, sound, ctl_rx).await
+            },
             |app, r| {
                 app.player_ctl = None;
                 app.playing = false;
@@ -5416,8 +5559,12 @@ impl App {
                 if app.fullscreen {
                     app.ui.window().set_fullscreen(true);
                 }
-                if let Err(e) = r {
-                    app.status(trf("Couldn't play the trailer: {error}", &[("error", &format!("{e:#}"))]));
+                let err = match r {
+                    Err(e) => Some(format!("{e:#}")),
+                    Ok(out) => out.error,
+                };
+                if let Some(e) = err {
+                    app.status(trf("Couldn't play the trailer: {error}", &[("error", &e)]));
                 }
             },
         );
@@ -5639,6 +5786,7 @@ impl App {
                     self.login_focus = usize::from(k == "right");
                     self.ui.set_login_focus(self.login_focus as i32);
                 }
+                "ok" if self.ui.get_login_offline() && self.login_focus == 0 => self.retry_start(),
                 "ok" => self.open_signin(self.login_focus == 1),
                 _ => {}
             }
@@ -5728,52 +5876,97 @@ fn update_message(s: &update::Status) -> String {
     }
 }
 
+/// Hides Couchfin's window for a video that is about to start (from the playback task).
+/// Under sway our surface was composited over mpv's dmabuf video (video invisible). The event
+/// loop keeps running (run_event_loop_until_quit).
+fn hide_for_video() {
+    let _ = slint::invoke_from_event_loop(|| {
+        with_app(|a| {
+            if a.playing {
+                let _ = a.ui.hide();
+            }
+        })
+    });
+}
+
+/// Start-up tries that may fail before the sign-in page says the server can't be reached.
+const START_TRIES: u32 = 3;
+
 // ---------------------------------------------------------------- login flow
 fn start(ui_weak: slint::Weak<AppWindow>) {
     let api = with_app_get(|a| a.api.clone());
     if api.cfg.server.is_empty() {
         with_app(|a| a.ui.set_loading_text(tr("Looking for Jellyfin servers on your network…").into()));
-        spawn(api::discover(Duration::from_secs(2)), move |app, found| match found.first() {
-            Some(f) => {
-                eprintln!("[discover] {} at {}", f.name, f.address);
-                app.api.cfg.server = f.address.clone();
-                let _ = app.api.cfg.save();
-                // `app` is borrowed here; start() borrows it again, so run it on the next tick.
-                slint::Timer::single_shot(Duration::ZERO, move || start(ui_weak));
-            }
-            None => {
+        spawn(api::discover(Duration::from_secs(2)), move |app, found| match found.as_slice() {
+            [f] => app.use_found_server(f),
+            [] => {
                 // nothing answered on the network: ask for the address
-                app.ui.set_page("login".into());
-                app.ui.set_login_code("".into());
-                app.ui.set_login_note(tr("No Jellyfin server answered on this network.").into());
-                app.ui.set_login_can_change_server(true);
-                app.open_signin(true);
+                app.ask_server_address(tr("No Jellyfin server answered on this network."));
                 let _ = ui_weak;
             }
+            _ => app.open_server_choice(found),
         });
         return;
     }
+    let gen_now = with_app_get(|a| a.start_gen);
     spawn(async move { api.logged_in().await }, move |app, r| match r {
-        Ok(true) => {
+        _ if app.start_gen != gen_now => {} // a newer try, or another server was chosen
+        Ok(signed_in) => {
+            app.start_tries = 0;
+            let was_offline = app.ui.get_login_offline();
+            app.ui.set_login_offline(false);
+            if was_offline {
+                app.signin = None;
+                app.ui.set_signin_open(false);
+            }
+            if !signed_in {
+                return quick_connect(app);
+            }
             // sign-ins from before accounts were kept: add them, so Switch user lists them
             if !app.api.cfg.accounts.iter().any(|a| a.user_id == app.api.cfg.user_id) {
                 app.api.cfg.remember_account();
                 app.save_cfg();
             }
             app.refresh_profile_chip();
-            app.load_home();
+            if was_offline { app.go_home() } else { app.load_home() }
         }
-        Ok(false) => quick_connect(app),
-        Err(e) => {
-            app.status(trf("Server unreachable: {error} — retrying", &[("error", &format!("{e:#}"))]));
-            let w = ui_weak.clone();
-            slint::Timer::single_shot(Duration::from_secs(5), move || start(w));
+        Err(e) => app.start_failed(&format!("{e:#}"), ui_weak),
+    });
+}
+
+/// Runs start() again after `secs`, unless something newer happened meanwhile.
+fn start_later(app: &App, ui_weak: slint::Weak<AppWindow>, secs: u64) {
+    let gen_now = app.start_gen;
+    slint::Timer::single_shot(Duration::from_secs(secs), move || {
+        if with_app_get(|a| a.start_gen == gen_now) {
+            start(ui_weak);
         }
     });
 }
 
+/// Errors in a row while waiting for a Quick Connect code: a few are waited out (a Wi-Fi blip,
+/// the server restarting); after [`Blips::MAX`] the code is given up.
+#[derive(Default)]
+struct Blips(u32);
+
+impl Blips {
+    const MAX: u32 = 5;
+
+    fn ok(&mut self) {
+        self.0 = 0;
+    }
+
+    /// One more error: whether that's too many in a row.
+    fn give_up(&mut self) -> bool {
+        self.0 += 1;
+        self.0 > Self::MAX
+    }
+}
+
 fn quick_connect(app: &mut App) {
     app.nav_gen += 1; // pages still loading must not replace the sign-in screen
+    app.start_gen += 1; // no start-up retry may replace the code
+    app.ui.set_login_offline(false);
     app.ui.set_page("login".into());
     app.ui.set_server(app.api.cfg.server.clone().into());
     app.ui.set_login_code("".into());
@@ -5802,13 +5995,21 @@ fn quick_connect(app: &mut App) {
                     }
                 })
             });
+            let mut blips = Blips::default();
             for _ in 0..600 {
                 tokio::time::sleep(Duration::from_secs(1)).await;
                 if LOGIN_GEN.load(std::sync::atomic::Ordering::Relaxed) != gen_now {
                     anyhow::bail!("abandoned"); // Back while adding a user, or a newer code
                 }
-                if api.quick_connect_poll(&secret).await? {
-                    return Ok(api.cfg);
+                match api.quick_connect_poll(&secret).await {
+                    Ok(true) => return Ok(api.cfg),
+                    Ok(false) => blips.ok(),
+                    Err(e) => {
+                        eprintln!("[login] quick connect poll: {e:#}");
+                        if blips.give_up() {
+                            return Err(e);
+                        }
+                    }
                 }
             }
             anyhow::bail!("code expired")
@@ -6015,6 +6216,7 @@ fn main() -> anyhow::Result<()> {
         };
         let mut api = Jellyfin::new(cfg.clone());
         RT.get().unwrap().block_on(api.login_password(&user, &password))?;
+        api.cfg.save()?;
         eprintln!("Signed in as {}", api.cfg.user_name);
         cfg = api.cfg;
     }
@@ -6071,6 +6273,15 @@ fn main() -> anyhow::Result<()> {
         a.apply_language();
         a.apply_scale();
         a.arm_saver();
+        if let Some(kept) = api::Config::take_load_problem() {
+            a.status_for(
+                trf(
+                    "Your settings file couldn't be read. It was kept as {file} and Couchfin started fresh.",
+                    &[("file", &kept)],
+                ),
+                30,
+            );
+        }
     });
 
     // clock
@@ -6485,6 +6696,91 @@ mod tests {
 
     fn next_ep() -> Item {
         Item { kind: "Episode".into(), ..item("e2", false) }
+    }
+
+    #[test]
+    fn a_sign_in_the_server_turned_down_goes_back_to_sign_in_once() {
+        let mut a = app(cfg(true));
+        // an old request for another account: that account is forgotten, nothing else changes
+        api::note_rejected("t-gf");
+        a.server_signed_out();
+        assert_eq!(a.ui.get_page(), "home");
+        assert!(!a.api.cfg.accounts.iter().any(|x| x.user_id == "gf"));
+        // the account in use: back to the sign-in page, with a word on why
+        api::note_rejected("t-ck");
+        a.server_signed_out();
+        assert_eq!(a.ui.get_page(), "login");
+        assert!(a.api.cfg.token.is_empty());
+        assert!(!a.api.cfg.accounts.iter().any(|x| x.user_id == "ck"));
+        assert!(a.api.cfg.accounts.iter().any(|x| x.user_id == "kodi"), "other profiles stay");
+        assert_eq!(a.ui.get_login_note(), "The server signed this TV out. Sign in again.");
+        // nothing more to do: no second sign-in page
+        let gen_now = a.login_gen;
+        a.server_signed_out();
+        assert_eq!(a.login_gen, gen_now);
+    }
+
+    #[test]
+    fn an_unreachable_server_offers_try_again_and_change_server() {
+        let mut a = app(cfg(false));
+        a.ui.set_page("loading".into());
+        for _ in 1..START_TRIES {
+            a.start_failed("no answer", a.ui.as_weak());
+            assert_eq!(a.ui.get_page(), "loading", "the first tries only say so");
+        }
+        a.start_failed("no answer", a.ui.as_weak());
+        assert_eq!(a.ui.get_page(), "login");
+        assert!(a.ui.get_login_offline());
+        assert_eq!(a.ui.get_login_note(), "Can't reach http://test.invalid. Couchfin keeps trying.");
+        // OK on Try again starts a new try, which replaces the waiting one
+        let g = a.start_gen;
+        keys(&mut a, "ok");
+        assert_eq!(a.start_gen, g + 1);
+        assert!(a.signin.is_none());
+        // Change server asks for an address
+        keys(&mut a, "right ok");
+        assert!(a.signin.as_ref().is_some_and(|s| s.server_only));
+    }
+
+    #[test]
+    fn when_several_servers_answer_the_remote_picks_one() {
+        let mut a = app(api::Config::default());
+        a.ui.set_page("loading".into());
+        let found = |n: &str, ip: &str| api::Found { name: n.into(), address: format!("http://{ip}:8096") };
+        a.open_server_choice(vec![found("Home", "192.168.1.10"), found("Office", "192.168.1.20")]);
+        let labels: Vec<String> = a.chooser.as_ref().unwrap().options.iter().map(|o| o.0.clone()).collect();
+        assert_eq!(labels, ["Home · http://192.168.1.10:8096", "Office · http://192.168.1.20:8096", "Type an address"]);
+        keys(&mut a, "down ok");
+        assert!(a.chooser.is_none());
+        assert_eq!(a.api.cfg.server, "http://192.168.1.20:8096");
+        // Back (or Type an address) asks for one instead
+        a.open_server_choice(vec![found("Home", "192.168.1.10"), found("Office", "192.168.1.20")]);
+        keys(&mut a, "back");
+        assert!(a.chooser.is_none());
+        assert_eq!(a.ui.get_page(), "login");
+        assert!(a.signin.as_ref().is_some_and(|s| s.server_only));
+    }
+
+    #[test]
+    fn quick_connect_waits_out_a_few_network_blips() {
+        let mut b = Blips::default();
+        for _ in 0..Blips::MAX {
+            assert!(!b.give_up());
+        }
+        b.ok(); // an answer in between starts the count again
+        for _ in 0..Blips::MAX {
+            assert!(!b.give_up());
+        }
+        assert!(b.give_up(), "too many in a row");
+    }
+
+    #[test]
+    fn a_video_that_cannot_be_played_says_why() {
+        let mut a = app(cfg(false));
+        let out = player::Outcome { error: Some("unrecognized file format".into()), ..Default::default() };
+        a.after_playback(out, None);
+        assert_eq!(a.ui.get_status(), "Couldn't play this: unrecognized file format");
+        assert!(a.chooser.is_none());
     }
 
     #[test]

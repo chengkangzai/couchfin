@@ -8,7 +8,11 @@
 //! - Installed from the .deb (/usr/bin/couchfin belongs to a package): installs the new .deb
 //!   with apt, which also restarts couchfin-remote.
 //! - Installed by hand in /usr/local/bin: unpacks the release tarball and replaces couchfin,
-//!   couchfin-remote and couchfin-update there, keeping the old ones as <name>.prev.
+//!   couchfin-remote and couchfin-update there.
+//!
+//! Either way the version that was installed before is kept in
+//! /var/lib/couchfin-update/previous (its .deb, or its three programs), and
+//! `couchfin-update --rollback` puts it back: for an update that won't start, over SSH.
 //!
 //! Progress goes to /var/lib/couchfin-update/status (see `update::Status`); Couchfin restarts
 //! itself once it reads "done".
@@ -26,8 +30,30 @@ enum Install {
     Local(PathBuf),
 }
 
+const PROGRAMS: [&str; 3] = ["couchfin", "couchfin-remote", "couchfin-update"];
+
 fn main() {
     let dir = update::dir();
+    match std::env::args().nth(1).as_deref() {
+        None => {}
+        Some("--rollback") => match rollback(&dir) {
+            Ok(msg) => {
+                println!("couchfin-update: {msg}");
+                return;
+            }
+            Err(e) => {
+                eprintln!("couchfin-update: {e:#}");
+                std::process::exit(1);
+            }
+        },
+        Some(_) => {
+            eprintln!(
+                "usage: couchfin-update             install the newest release\n       \
+                 couchfin-update --rollback  go back to the version installed before"
+            );
+            std::process::exit(2);
+        }
+    }
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("runtime");
     let mut version = String::new();
     let r = rt.block_on(run(&dir, &mut version));
@@ -94,23 +120,99 @@ async fn run(dir: &Path, version: &mut String) -> Result<Option<String>> {
     let _ = std::fs::remove_dir_all(&work);
     std::fs::create_dir_all(&work)?;
     let file = work.join(&name);
-    let bytes = client.get(&file_url).send().await?.error_for_status()?.bytes().await?;
-    std::fs::write(&file, &bytes)?;
-    let want = client.get(&sum_url).send().await?.error_for_status()?.text().await?;
-    let want = want.split_whitespace().next().unwrap_or_default().to_lowercase();
-    let got = sha256(&file)?;
-    if want.len() != 64 || got != want {
-        bail!("the download doesn't match its checksum; nothing was changed");
-    }
+    download(&client, &file_url, &sum_url, &file).await?;
 
     progress(dir, &v, &format!("Installing {v}…"));
     let r = match install {
-        Install::Deb => install_deb(&file),
-        Install::Local(bin) => install_local(&file, &work, &bin),
+        Install::Deb => install_deb(&file, dir, &client, &all).await,
+        Install::Local(bin) => install_local(&file, &work, &bin, dir),
     };
     let _ = std::fs::remove_dir_all(&work);
     r?;
     Ok(Some(format!("Couchfin {v} is installed")))
+}
+
+/// Downloads `url` to `file` and checks it against the .sha256 at `sum_url`.
+async fn download(client: &reqwest::Client, url: &str, sum_url: &str, file: &Path) -> Result<()> {
+    let bytes = client.get(url).send().await?.error_for_status()?.bytes().await?;
+    std::fs::write(file, &bytes)?;
+    let want = client.get(sum_url).send().await?.error_for_status()?.text().await?;
+    let want = want.split_whitespace().next().unwrap_or_default().to_lowercase();
+    let got = sha256(file)?;
+    if want.len() != 64 || got != want {
+        bail!("the download doesn't match its checksum; nothing was changed");
+    }
+    Ok(())
+}
+
+/// The version to go back to: `<dir>/previous`, filled from `<dir>/previous.new` in one rename
+/// once it's complete, so a half-written copy never replaces a good one.
+fn keep_previous(dir: &Path, fill: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
+    let (prev, staged) = (dir.join("previous"), dir.join("previous.new"));
+    let _ = std::fs::remove_dir_all(&staged);
+    std::fs::create_dir_all(&staged)?;
+    fill(&staged)?;
+    std::fs::write(staged.join("version"), format!("{}\n", update::current()))?;
+    let _ = std::fs::remove_dir_all(&prev);
+    std::fs::rename(&staged, &prev)?;
+    Ok(())
+}
+
+/// Keeps the .deb of the version installed now: the copy kept by the last update, else the one
+/// from its GitHub release. Without it the update still goes ahead, with no way back.
+async fn keep_previous_deb(dir: &Path, client: &reqwest::Client, all: &[update::Release]) -> Result<()> {
+    let cur = update::current();
+    let name = update::asset_name(&cur, std::env::consts::ARCH, true);
+    if dir.join("previous").join(&name).exists() {
+        return Ok(());
+    }
+    let kept = dir.join("installed").join(&name);
+    if kept.exists() {
+        return keep_previous(dir, |to| Ok(std::fs::copy(&kept, to.join(&name)).map(drop)?));
+    }
+    let rel = all
+        .iter()
+        .find(|r| update::version(&r.tag_name).is_some() && update::version(&r.tag_name) == update::version(&cur))
+        .with_context(|| format!("no release {cur} on GitHub"))?;
+    let url = |n: &str| {
+        rel.assets
+            .iter()
+            .find(|a| a.name == n)
+            .map(|a| a.browser_download_url.clone())
+            .with_context(|| format!("{} has no {n}", rel.tag_name))
+    };
+    let (file_url, sum_url) = (url(&name)?, url(&format!("{name}.sha256"))?);
+    let file = std::env::temp_dir().join(format!("couchfin-previous-{}.deb", std::process::id()));
+    let r = download(client, &file_url, &sum_url, &file).await;
+    let r = r.and_then(|()| keep_previous(dir, |to| Ok(std::fs::copy(&file, to.join(&name)).map(drop)?)));
+    let _ = std::fs::remove_file(&file);
+    r
+}
+
+/// `couchfin-update --rollback`: installs the version kept in `<dir>/previous`.
+fn rollback(dir: &Path) -> Result<String> {
+    let prev = dir.join("previous");
+    let version = std::fs::read_to_string(prev.join("version"))
+        .map(|v| v.trim().to_string())
+        .map_err(|_| anyhow::anyhow!("there is no earlier version kept here to go back to"))?;
+    match how_installed()? {
+        Install::Deb => {
+            let deb = std::fs::read_dir(&prev)?
+                .flatten()
+                .map(|e| e.path())
+                .find(|p| p.extension().is_some_and(|x| x == "deb"))
+                .context("the earlier version kept here isn't a .deb")?;
+            println!("couchfin-update: installing {}…", deb.display());
+            apt_install(&deb, true)?;
+        }
+        Install::Local(bin) => {
+            if !prev.join("couchfin").exists() {
+                bail!("the earlier version kept here isn't a hand install's programs");
+            }
+            replace_programs(&prev, &bin)?;
+        }
+    }
+    Ok(format!("Couchfin {version} is back; restart Couchfin (or the box) to use it"))
 }
 
 fn sha256(file: &Path) -> Result<String> {
@@ -128,37 +230,63 @@ fn check(cmd: &mut Command, what: &str) -> Result<()> {
     Ok(())
 }
 
-/// apt runs in a unit of its own: the package's scripts reload systemd, and nothing they do
-/// to this service may take apt down with it halfway through.
-fn install_deb(file: &Path) -> Result<()> {
-    check(
-        Command::new("systemd-run")
-            .args(["--wait", "--pipe", "--collect", "--quiet", "--unit=couchfin-update-apt"])
-            .args(["--setenv=DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y", "--no-install-recommends"])
-            .arg(file),
-        "apt-get install",
-    )
+async fn install_deb(file: &Path, dir: &Path, client: &reqwest::Client, all: &[update::Release]) -> Result<()> {
+    if let Err(e) = keep_previous_deb(dir, client, all).await {
+        println!("couchfin-update: can't keep this version to go back to: {e:#}");
+    }
+    apt_install(file, false)?;
+    // kept, so the next update has this version to go back to without downloading it
+    let installed = dir.join("installed");
+    let _ = std::fs::remove_dir_all(&installed);
+    if let Some(name) = file.file_name() {
+        let _ = std::fs::create_dir_all(&installed).and_then(|()| std::fs::copy(file, installed.join(name)));
+    }
+    Ok(())
 }
 
-fn install_local(tarball: &Path, work: &Path, bin: &Path) -> Result<()> {
+/// apt runs in a unit of its own: the package's scripts reload systemd, and nothing they do
+/// to this service may take apt down with it halfway through. It waits up to two minutes for
+/// another apt (unattended-upgrades) to finish.
+fn apt_install(file: &Path, downgrade: bool) -> Result<()> {
+    let mut cmd = Command::new("systemd-run");
+    cmd.args(["--wait", "--pipe", "--collect", "--quiet", "--unit=couchfin-update-apt"])
+        .args(["--setenv=DEBIAN_FRONTEND=noninteractive", "apt-get", "-o", "DPkg::Lock::Timeout=120"])
+        .args(["install", "-y", "--no-install-recommends"]);
+    if downgrade {
+        cmd.arg("--allow-downgrades");
+    }
+    check(cmd.arg(file), "apt-get install")
+}
+
+fn install_local(tarball: &Path, work: &Path, bin: &Path, dir: &Path) -> Result<()> {
     check(Command::new("tar").arg("xzf").arg(tarball).arg("-C").arg(work), "unpacking")?;
     let unpacked = std::fs::read_dir(work)?
         .flatten()
         .map(|e| e.path())
         .find(|p| p.is_dir() && p.join("couchfin").exists())
         .context("the tarball has no couchfin in it")?;
+    keep_previous(dir, |to| {
+        for b in PROGRAMS {
+            if bin.join(b).exists() {
+                std::fs::copy(bin.join(b), to.join(b))?;
+            }
+        }
+        Ok(())
+    })?;
+    replace_programs(&unpacked, bin)
+}
+
+/// Copies the programs found in `from` into `bin`, and restarts couchfin-remote if it changed.
+fn replace_programs(from: &Path, bin: &Path) -> Result<()> {
     let mut helper_changed = false;
-    for b in ["couchfin", "couchfin-remote", "couchfin-update"] {
-        let new = unpacked.join(b);
+    for b in PROGRAMS {
+        let new = from.join(b);
         if !new.exists() {
             continue;
         }
         let dest = bin.join(b);
         if b == "couchfin-remote" {
             helper_changed = std::fs::read(&new).ok() != std::fs::read(&dest).ok();
-        }
-        if dest.exists() {
-            std::fs::copy(&dest, bin.join(format!("{b}.prev")))?;
         }
         // copy next to it, then rename: a running binary can't be overwritten in place
         let tmp = bin.join(format!("{b}.new"));
@@ -179,4 +307,26 @@ fn install_local(tarball: &Path, work: &Path, bin: &Path) -> Result<()> {
         let _ = Command::new("systemctl").args(["restart", "couchfin-remote"]).status();
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keep_previous_replaces_the_old_copy_whole() {
+        let dir = std::env::temp_dir().join(format!("cf-update-prev-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        keep_previous(&dir, |to| Ok(std::fs::write(to.join("couchfin"), "old")?)).unwrap();
+        keep_previous(&dir, |to| Ok(std::fs::write(to.join("couchfin_1.0.0-1_arm64.deb"), "deb")?)).unwrap();
+        let prev = dir.join("previous");
+        assert!(!prev.join("couchfin").exists());
+        assert!(prev.join("couchfin_1.0.0-1_arm64.deb").exists());
+        assert_eq!(std::fs::read_to_string(prev.join("version")).unwrap().trim(), update::current());
+        // a copy that fails halfway leaves the kept one alone
+        assert!(keep_previous(&dir, |_| anyhow::bail!("disk full")).is_err());
+        assert!(prev.join("couchfin_1.0.0-1_arm64.deb").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

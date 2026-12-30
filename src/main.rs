@@ -537,7 +537,7 @@ fn new_app(ui: &AppWindow, cfg: api::Config, fullscreen: bool) -> App {
         ep_model,
         ep_window: (usize::MAX, 0),
         season_model,
-        images: HashMap::new(),
+        images: imgcache::Lru::new(250),
         inflight: HashMap::new(),
         chooser: None,
         playing: false,
@@ -574,7 +574,7 @@ fn new_app(ui: &AppWindow, cfg: api::Config, fullscreen: bool) -> App {
         hero_url: String::new(),
         hero_shown: false,
         hero_timer: slint::Timer::default(),
-        backdrops: HashMap::new(),
+        backdrops: imgcache::Lru::new(24),
         idle_timer: slint::Timer::default(),
         login_return: None,
         saver_gen: 0,
@@ -879,7 +879,7 @@ struct App {
     ep_window: (usize, usize),
     season_model: Rc<VecModel<Card>>,
     // images
-    images: HashMap<String, Image>,
+    images: imgcache::Lru<Image>,
     inflight: HashMap<String, Vec<(u64, ImgSlot, usize)>>,
     chooser: Option<Chooser>,
     playing: bool,
@@ -937,7 +937,7 @@ struct App {
     hero_shown: bool,
     hero_timer: slint::Timer,
     /// Backdrops are large (960×540), so they get their own small cache.
-    backdrops: HashMap<String, Image>,
+    backdrops: imgcache::Lru<Image>,
     /// starts the screensaver when no key has been pressed for a while
     idle_timer: slint::Timer,
     /// Adding a user from Settings: Back on the Quick Connect screen returns to this one.
@@ -1179,15 +1179,11 @@ impl App {
                     return;
                 };
                 let img = Image::from_rgb8(buf);
+                // decoded pictures in memory: backdrops ~1.5 MB each, posters ~0.35 MB; the ones
+                // shown longest ago make room (the disk cache brings them back quickly)
                 if url.contains("/Images/Backdrop") {
-                    if app.backdrops.len() >= 24 {
-                        app.backdrops.clear(); // ~1.5 MB each
-                    }
                     app.backdrops.insert(url.clone(), img.clone());
                 } else {
-                    if app.images.len() > 800 {
-                        app.images.clear(); // crude cap (~280 MB of decoded posters); the disk cache refills fast
-                    }
                     app.images.insert(url.clone(), img.clone());
                 }
                 for (epoch, slot, idx) in app.inflight.remove(&url).unwrap_or_default() {

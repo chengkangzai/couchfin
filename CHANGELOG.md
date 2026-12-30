@@ -6,7 +6,28 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+**What's new in 1.0:** the first feature-complete Couchfin. The interface speaks 简体中文,
+繁體中文, Bahasa Melayu and 日本語; titles with several versions let you choose; subtitles can be
+downloaded while watching; Bluetooth speakers, headphones and game controllers pair from
+Settings, with their batteries shown; and on a Raspberry Pi the sound follows whichever speaker
+you connect, in every app. It also recovers on its own from a server that's away, a sign-in
+that expired and a Wi-Fi drop, and updates itself from Settings, with a way back.
+
 ### Added
+
+- **Turn off idle speakers** (Settings → Bluetooth): a Bluetooth speaker that plays nothing for
+  5, 15 or 30 minutes is disconnected, so a speaker on battery can switch itself off; Couchfin
+  says why it went. Off by default; needs the PipeWire setup
+- **Several Jellyfin servers on the network**: Couchfin lists them and you pick one, instead of
+  taking whichever answered first
+- **A way out when the server can't be reached**: after three tries Couchfin says which server,
+  keeps trying, and offers Try again and Change server, all with the remote
+- **Signed out by the server**: if the server ends this TV's sign-in, Couchfin goes back to the
+  sign-in page and says why, instead of showing errors
+- **Going back after an update**: updates keep the version before, and
+  `sudo couchfin-update --rollback` brings it back
+- **A Raspberry Pi guide from a blank SD card**: getting the files, packages, autologin and a
+  small `couchfin-session` loop, so Couchfin starts at boot
 
 - **Volume bar**: the volume keys show Couchfin's own bar, with the level and where the
   sound goes, instead of a separate overlay; over a video, a line in the picture. Kiosk
@@ -74,6 +95,11 @@ All notable changes are listed here. The format follows
 
 ### Changed
 
+- **Releases** check that the tag matches the version and that the tests pass before
+  publishing, publish once, and ship `THIRD-PARTY-LICENSES.html` with every crate's licence
+- **Release binaries are distributed under the GPLv3** as a whole, because they include the
+  Slint toolkit under that licence; Couchfin's own source stays MIT or Apache-2.0
+
 - **Clearer Settings words**, from a review by first-time users: a subtitle chosen by a word in
   its name shows as *Name has “study”* (was *Tagged*); Bluetooth's button is *Find speakers or
   headphones*; Set up remote says *Not set up* and what it is for; Restart or turn off says to
@@ -101,6 +127,31 @@ All notable changes are listed here. The format follows
 - **Malay uses everyday tech words** the way Malaysian apps do: remote, speaker, volume,
   delay, screensaver and TV box instead of alat kawalan jauh, pembesar suara, kelantangan…
 ### Fixed
+
+- **Your sign-in no longer reaches the player's log.** The access token went to mpv inside the
+  video and subtitle addresses, and mpv wrote them to `mpv.log` when a file failed to open;
+  it now travels as a header, and the log is readable only by you
+- **A dropped connection no longer marks an episode watched** or starts the next one: mpv
+  reports a broken stream as the end of the file, so only an end near the real end counts
+- **A video that can't be played says why**, instead of going back to the menus without a word
+- **A settings file with a mistake in it is kept** as `config.json.bad-…`, not replaced by a
+  fresh one, and Couchfin says so
+- **Signing in with a password** no longer brings back sign-ins from a previous server
+- **Quick Connect keeps its code** through a short Wi-Fi drop
+- **Updates**: a stable version is no longer offered test versions, and beta.10 counts as newer
+  than beta.9. Updates wait for another apt run to finish instead of failing
+- **Volume keys**: Up no longer turns down a volume set above 100% (it goes up to 150%)
+- **Interface sounds let go of the speaker** after a quiet minute, so a Bluetooth speaker or the
+  TV's audio can sleep
+- **Big libraries**: posters no longer all load again from time to time while scrolling
+- **Raspberry Pi sound setup**: a USB sound card's own level is really left alone now (the rule
+  matched the wrong thing, and loud music distorted again); a missing limiter plugin no longer
+  stops all sound; a stuck Bluetooth service can't freeze the output helper; Bluetooth speakers
+  work even when nobody is logged in on the TV; users other than `pi` work; Settings shows the
+  output the sound really went to; boards without a "Headphones" card (Raspberry Pi 5) work in
+  the ALSA setup
+- The restart and power-off rule allows members of the `couchfin` group, not only a user
+  named `pi`
 
 - **A new sound output is used at once**: choosing a Bluetooth speaker (or one connecting
   under Automatic) moved only the next video's sound; the interface sounds stayed on the old

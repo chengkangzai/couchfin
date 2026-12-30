@@ -110,6 +110,10 @@ impl Sounds {
     }
 }
 
+/// How long the output stays open after the last sound. An open output keeps a Bluetooth
+/// speaker (and PipeWire's sink) busy, so it is let go when the menus are quiet.
+const IDLE: Duration = Duration::from_secs(60);
+
 fn worker(rx: mpsc::Receiver<Msg>) {
     let open = || match DeviceSinkBuilder::open_default_sink() {
         Ok(mut sink) => {
@@ -121,9 +125,29 @@ fn worker(rx: mpsc::Receiver<Msg>) {
             None
         }
     };
-    let mut sink: Option<MixerDeviceSink> = None;
+    let play = |sink: &MixerDeviceSink, data: Vec<f32>| {
+        sink.mixer().add(SamplesBuffer::new(NonZero::new(1).unwrap(), NonZero::new(RATE).unwrap(), data));
+    };
+    run(rx, open, play, IDLE);
+}
+
+/// The sound thread: opens the output when it's first needed, plays into it, and closes it
+/// after `idle` without a sound (the next sound opens it again).
+fn run<S>(rx: mpsc::Receiver<Msg>, open: impl Fn() -> Option<S>, play: impl Fn(&S, Vec<f32>), idle: Duration) {
+    let mut sink: Option<S> = None;
     let mut tried = false;
-    for msg in rx {
+    loop {
+        let msg = match rx.recv_timeout(idle) {
+            Ok(m) => m,
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                if sink.is_some() {
+                    drop(sink.take());
+                }
+                tried = false;
+                continue;
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => return,
+        };
         match msg {
             Msg::Reopen => {
                 drop(sink.take()); // let go of the old output before opening the new one
@@ -143,7 +167,7 @@ fn worker(rx: mpsc::Receiver<Msg>) {
                 if let Some(sink) = &sink
                     && at.elapsed() < STALE
                 {
-                    sink.mixer().add(SamplesBuffer::new(NonZero::new(1).unwrap(), NonZero::new(RATE).unwrap(), data));
+                    play(sink, data);
                 }
             }
         }
@@ -176,6 +200,48 @@ mod tests {
         assert_eq!(t.len(), 1440);
         assert!(t.iter().all(|s| s.abs() <= 0.3));
         assert!(t.last().unwrap().abs() < 0.01, "ends near silence (no click)");
+    }
+
+    #[test]
+    fn the_output_is_let_go_when_quiet_and_opened_again_for_the_next_sound() {
+        use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+        use std::sync::{Arc, Mutex};
+        // a pretend output that counts how many are open
+        struct Out(Arc<AtomicUsize>);
+        impl Drop for Out {
+            fn drop(&mut self) {
+                self.0.fetch_sub(1, SeqCst);
+            }
+        }
+        let open_now = Arc::new(AtomicUsize::new(0));
+        let opened = Arc::new(AtomicUsize::new(0));
+        let played = Arc::new(Mutex::new(0));
+        let (tx, rx) = mpsc::channel();
+        let (o, n, p) = (open_now.clone(), opened.clone(), played.clone());
+        let t = std::thread::spawn(move || {
+            run(
+                rx,
+                || {
+                    o.fetch_add(1, SeqCst);
+                    n.fetch_add(1, SeqCst);
+                    Some(Out(o.clone()))
+                },
+                |_, _| *p.lock().unwrap() += 1,
+                Duration::from_millis(100),
+            )
+        });
+        tx.send(Msg::Play(vec![0.0], Instant::now())).unwrap();
+        std::thread::sleep(Duration::from_millis(30));
+        assert_eq!(open_now.load(SeqCst), 1);
+        std::thread::sleep(Duration::from_millis(250));
+        assert_eq!(open_now.load(SeqCst), 0, "closed after a quiet while");
+        tx.send(Msg::Play(vec![0.0], Instant::now())).unwrap();
+        std::thread::sleep(Duration::from_millis(30));
+        assert_eq!((open_now.load(SeqCst), opened.load(SeqCst)), (1, 2), "opened again");
+        assert_eq!(*played.lock().unwrap(), 2);
+        drop(tx);
+        t.join().unwrap();
+        assert_eq!(open_now.load(SeqCst), 0);
     }
 
     #[test]

@@ -1027,6 +1027,30 @@ msgid "Button {number} of {total}"
 msgstr ""
 
 #: src/main.rs
+msgid "Type an address"
+msgstr ""
+
+#: src/main.rs
+msgid "Which Jellyfin server?"
+msgstr ""
+
+#: src/main.rs
+msgid "More than one answered on this network."
+msgstr ""
+
+#: src/main.rs
+msgid "Server unreachable: {error} — retrying"
+msgstr ""
+
+#: src/main.rs
+msgid "Can't reach {server}. Couchfin keeps trying."
+msgstr ""
+
+#: src/main.rs
+msgid "Trying again…"
+msgstr ""
+
+#: src/main.rs
 msgid "The server signed this TV out. Sign in again."
 msgstr ""
 
@@ -1144,6 +1168,10 @@ msgstr ""
 
 #: src/main.rs
 msgid "Next episode in {seconds}"
+msgstr ""
+
+#: src/main.rs
+msgid "Type the address of your Jellyfin server."
 msgstr ""
 
 #: src/main.rs
@@ -1308,10 +1336,6 @@ msgstr ""
 
 #: src/main.rs
 msgid "No Jellyfin server answered on this network."
-msgstr ""
-
-#: src/main.rs
-msgid "Server unreachable: {error} — retrying"
 msgstr ""
 
 #: src/main.rs
@@ -1551,6 +1575,10 @@ msgid "Settings"
 msgstr ""
 
 #: ui/app.slint
+msgid "Can't reach the server"
+msgstr ""
+
+#: ui/app.slint
 msgid "Sign in with Quick Connect"
 msgstr ""
 
@@ -1559,11 +1587,15 @@ msgid "On your phone or browser: Jellyfin → Profile → Quick Connect, enter t
 msgstr ""
 
 #: ui/app.slint
-msgid "Sign in with a password"
+msgid "Try again"
 msgstr ""
 
 #: ui/app.slint
 msgid "Change server"
+msgstr ""
+
+#: ui/app.slint
+msgid "Sign in with a password"
 msgstr ""
 
 #: ui/app.slint

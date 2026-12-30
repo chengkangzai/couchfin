@@ -1027,6 +1027,30 @@ msgid "Button {number} of {total}"
 msgstr "第 {number} 個按鍵，共 {total} 個"
 
 #: src/main.rs
+msgid "Type an address"
+msgstr "輸入位址"
+
+#: src/main.rs
+msgid "Which Jellyfin server?"
+msgstr "要用哪個 Jellyfin 伺服器？"
+
+#: src/main.rs
+msgid "More than one answered on this network."
+msgstr "這個網路上有不只一個伺服器回應。"
+
+#: src/main.rs
+msgid "Server unreachable: {error} — retrying"
+msgstr "無法連上伺服器：{error}，正在重試"
+
+#: src/main.rs
+msgid "Can't reach {server}. Couchfin keeps trying."
+msgstr "無法連上 {server}。Couchfin 會繼續嘗試。"
+
+#: src/main.rs
+msgid "Trying again…"
+msgstr "正在重試…"
+
+#: src/main.rs
 msgid "The server signed this TV out. Sign in again."
 msgstr "伺服器已將這台電視登出。請重新登入。"
 
@@ -1145,6 +1169,10 @@ msgstr "要播放哪個版本？"
 #: src/main.rs
 msgid "Next episode in {seconds}"
 msgstr "{seconds} 秒後播放下一集"
+
+#: src/main.rs
+msgid "Type the address of your Jellyfin server."
+msgstr "輸入你的 Jellyfin 伺服器位址。"
 
 #: src/main.rs
 msgid "Added to Favourites"
@@ -1309,10 +1337,6 @@ msgstr "正在網路上尋找 Jellyfin 伺服器…"
 #: src/main.rs
 msgid "No Jellyfin server answered on this network."
 msgstr "這個網路上沒有 Jellyfin 伺服器回應。"
-
-#: src/main.rs
-msgid "Server unreachable: {error} — retrying"
-msgstr "無法連上伺服器：{error}，正在重試"
 
 #: src/main.rs
 msgid "Quick Connect isn't available here ({error})."
@@ -1551,6 +1575,10 @@ msgid "Settings"
 msgstr "設定"
 
 #: ui/app.slint
+msgid "Can't reach the server"
+msgstr "無法連上伺服器"
+
+#: ui/app.slint
 msgid "Sign in with Quick Connect"
 msgstr "用快速連線登入"
 
@@ -1559,12 +1587,16 @@ msgid "On your phone or browser: Jellyfin → Profile → Quick Connect, enter t
 msgstr "在手機或瀏覽器上開啟 Jellyfin → 個人資料 → 快速連線，輸入這組代碼。"
 
 #: ui/app.slint
-msgid "Sign in with a password"
-msgstr "用密碼登入"
+msgid "Try again"
+msgstr "重試"
 
 #: ui/app.slint
 msgid "Change server"
 msgstr "變更伺服器"
+
+#: ui/app.slint
+msgid "Sign in with a password"
+msgstr "用密碼登入"
 
 #: ui/app.slint
 msgid "Your Jellyfin server"

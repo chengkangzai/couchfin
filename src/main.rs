@@ -577,6 +577,8 @@ fn new_app(ui: &AppWindow, cfg: api::Config, fullscreen: bool) -> App {
         backdrops: imgcache::Lru::new(24),
         idle_timer: slint::Timer::default(),
         login_return: None,
+        start_tries: 0,
+        start_gen: 0,
         saver_gen: 0,
         picker: None,
         pin: None,
@@ -844,7 +846,13 @@ enum ChooserAction {
     /// the power menu (Settings → About → Restart or turn off)
     Reboot,
     PowerOff,
+    /// Which server? (several answered on the network): this one, or type an address
+    Server(api::Found),
+    TypeServer,
 }
+
+/// The kind of the chooser's item while it asks which server to use.
+const SERVERS: &str = "Servers";
 
 /// How a play() ended: played (with what's next), or the title has versions to choose from.
 #[allow(clippy::large_enum_variant)] // one per play(), never stored
@@ -947,6 +955,10 @@ struct App {
     idle_timer: slint::Timer,
     /// Adding a user from Settings: Back on the Quick Connect screen returns to this one.
     login_return: Option<api::Account>,
+    /// Start-up tries in a row that couldn't reach the server, and a counter that cancels a
+    /// waiting retry (see start_failed).
+    start_tries: u32,
+    start_gen: u32,
     /// the "Who's watching?" picker: the focused profile
     picker: Option<usize>,
     pin: Option<PinPad>,
@@ -3340,6 +3352,83 @@ impl App {
         quick_connect(self);
     }
 
+    /// Uses a server found on the network and carries on starting up with it.
+    fn use_found_server(&mut self, f: &api::Found) {
+        eprintln!("[discover] {} at {}", f.name, f.address);
+        self.api.cfg.server = f.address.clone();
+        self.save_cfg();
+        // `self` is borrowed here; start() borrows the app again, so run it on the next tick.
+        let weak = self.ui.as_weak();
+        slint::Timer::single_shot(Duration::ZERO, move || start(weak));
+    }
+
+    /// The sign-in page with the server address being asked for, and why (`note`).
+    fn ask_server_address(&mut self, note: &str) {
+        self.ui.set_page("login".into());
+        self.ui.set_login_code("".into());
+        self.ui.set_login_note(note.into());
+        self.ui.set_login_can_change_server(true);
+        self.open_signin(true);
+    }
+
+    /// More than one Jellyfin server answered on the network: which one?
+    fn open_server_choice(&mut self, found: Vec<api::Found>) {
+        let it = Item { kind: SERVERS.into(), ..Default::default() };
+        let mut options: Vec<(String, ChooserAction)> = found
+            .into_iter()
+            .map(|f| {
+                let label = if f.name.is_empty() { f.address.clone() } else { format!("{} · {}", f.name, f.address) };
+                (label, ChooserAction::Server(f))
+            })
+            .collect();
+        options.push((tr("Type an address").to_string(), ChooserAction::TypeServer));
+        self.ui.set_chooser_card(Card {
+            title: tr("Which Jellyfin server?").into(),
+            subtitle: tr("More than one answered on this network.").into(),
+            ..Default::default()
+        });
+        self.ui.set_chooser_glyph("".into());
+        self.ui.set_chooser_overview("".into());
+        self.ui.set_chooser_options(ModelRc::from(Rc::new(VecModel::from(
+            options.iter().map(|(t, _)| SharedString::from(t.as_str())).collect::<Vec<_>>(),
+        ))));
+        self.ui.set_chooser_focus(0);
+        self.ui.set_chooser_open(true);
+        self.chooser = Some(Chooser { item: it, from: From::default(), options, focus: 0, countdown: None });
+    }
+
+    /// The saved server didn't answer at start-up. The first tries only say so; after
+    /// [`START_TRIES`] the sign-in page says which server, keeps trying by itself, and offers
+    /// Try again and Change server.
+    fn start_failed(&mut self, error: &str, ui_weak: slint::Weak<AppWindow>) {
+        self.start_tries += 1;
+        eprintln!("[login] server unreachable (try {}): {error}", self.start_tries);
+        if self.start_tries < START_TRIES {
+            self.status(trf("Server unreachable: {error} — retrying", &[("error", error)]));
+            return start_later(self, ui_weak, 5);
+        }
+        if !self.ui.get_login_offline() {
+            self.nav_gen += 1;
+            self.ui.set_page("login".into());
+            self.ui.set_login_offline(true);
+            self.ui.set_login_code("".into());
+            self.ui.set_login_can_change_server(true);
+            self.login_focus = 0;
+            self.ui.set_login_focus(0);
+        }
+        let server = self.api.cfg.server.clone();
+        self.ui.set_login_note(trf("Can't reach {server}. Couchfin keeps trying.", &[("server", &server)]).into());
+        start_later(self, ui_weak, 15);
+    }
+
+    /// Try again, on the can't-reach-the-server page.
+    fn retry_start(&mut self) {
+        self.start_gen += 1; // the waiting retry is replaced by this one
+        self.status(tr("Trying again…"));
+        let weak = self.ui.as_weak();
+        slint::Timer::single_shot(Duration::ZERO, move || start(weak));
+    }
+
     /// The server turned down a sign-in (HTTP 401: signed out from its dashboard, or the token
     /// expired). That account is forgotten here; if it is the one in use, the sign-in page
     /// opens with a word on why. Each token is handled once, so this never loops.
@@ -4658,7 +4747,13 @@ impl App {
         match k {
             "up" | "left" if ch.focus > 0 => ch.focus -= 1,
             "down" | "right" if ch.focus + 1 < ch.options.len() => ch.focus += 1,
-            "back" | "menu" | "info" => {
+            // no server yet: Back types an address instead (there is no page to go back to)
+            "back" if ch.item.kind == SERVERS => {
+                self.close_chooser();
+                self.ask_server_address(tr("Type the address of your Jellyfin server."));
+                return true;
+            }
+            "back" | "menu" | "info" if ch.item.kind != SERVERS => {
                 self.close_chooser();
                 return true;
             }
@@ -4693,6 +4788,10 @@ impl App {
                     ChooserAction::Close => {}
                     ChooserAction::Reboot => self.power("reboot"),
                     ChooserAction::PowerOff => self.power("poweroff"),
+                    ChooserAction::Server(f) => self.use_found_server(&f),
+                    ChooserAction::TypeServer => {
+                        self.ask_server_address(tr("Type the address of your Jellyfin server."))
+                    }
                 }
                 return true;
             }
@@ -5638,6 +5737,7 @@ impl App {
                     self.login_focus = usize::from(k == "right");
                     self.ui.set_login_focus(self.login_focus as i32);
                 }
+                "ok" if self.ui.get_login_offline() && self.login_focus == 0 => self.retry_start(),
                 "ok" => self.open_signin(self.login_focus == 1),
                 _ => {}
             }
@@ -5740,46 +5840,57 @@ fn hide_for_video() {
     });
 }
 
+/// Start-up tries that may fail before the sign-in page says the server can't be reached.
+const START_TRIES: u32 = 3;
+
 // ---------------------------------------------------------------- login flow
 fn start(ui_weak: slint::Weak<AppWindow>) {
     let api = with_app_get(|a| a.api.clone());
     if api.cfg.server.is_empty() {
         with_app(|a| a.ui.set_loading_text(tr("Looking for Jellyfin servers on your network…").into()));
-        spawn(api::discover(Duration::from_secs(2)), move |app, found| match found.first() {
-            Some(f) => {
-                eprintln!("[discover] {} at {}", f.name, f.address);
-                app.api.cfg.server = f.address.clone();
-                let _ = app.api.cfg.save();
-                // `app` is borrowed here; start() borrows it again, so run it on the next tick.
-                slint::Timer::single_shot(Duration::ZERO, move || start(ui_weak));
-            }
-            None => {
+        spawn(api::discover(Duration::from_secs(2)), move |app, found| match found.as_slice() {
+            [f] => app.use_found_server(f),
+            [] => {
                 // nothing answered on the network: ask for the address
-                app.ui.set_page("login".into());
-                app.ui.set_login_code("".into());
-                app.ui.set_login_note(tr("No Jellyfin server answered on this network.").into());
-                app.ui.set_login_can_change_server(true);
-                app.open_signin(true);
+                app.ask_server_address(tr("No Jellyfin server answered on this network."));
                 let _ = ui_weak;
             }
+            _ => app.open_server_choice(found),
         });
         return;
     }
+    let gen_now = with_app_get(|a| a.start_gen);
     spawn(async move { api.logged_in().await }, move |app, r| match r {
-        Ok(true) => {
+        _ if app.start_gen != gen_now => {} // a newer try, or another server was chosen
+        Ok(signed_in) => {
+            app.start_tries = 0;
+            let was_offline = app.ui.get_login_offline();
+            app.ui.set_login_offline(false);
+            if was_offline {
+                app.signin = None;
+                app.ui.set_signin_open(false);
+            }
+            if !signed_in {
+                return quick_connect(app);
+            }
             // sign-ins from before accounts were kept: add them, so Switch user lists them
             if !app.api.cfg.accounts.iter().any(|a| a.user_id == app.api.cfg.user_id) {
                 app.api.cfg.remember_account();
                 app.save_cfg();
             }
             app.refresh_profile_chip();
-            app.load_home();
+            if was_offline { app.go_home() } else { app.load_home() }
         }
-        Ok(false) => quick_connect(app),
-        Err(e) => {
-            app.status(trf("Server unreachable: {error} — retrying", &[("error", &format!("{e:#}"))]));
-            let w = ui_weak.clone();
-            slint::Timer::single_shot(Duration::from_secs(5), move || start(w));
+        Err(e) => app.start_failed(&format!("{e:#}"), ui_weak),
+    });
+}
+
+/// Runs start() again after `secs`, unless something newer happened meanwhile.
+fn start_later(app: &App, ui_weak: slint::Weak<AppWindow>, secs: u64) {
+    let gen_now = app.start_gen;
+    slint::Timer::single_shot(Duration::from_secs(secs), move || {
+        if with_app_get(|a| a.start_gen == gen_now) {
+            start(ui_weak);
         }
     });
 }
@@ -5805,6 +5916,8 @@ impl Blips {
 
 fn quick_connect(app: &mut App) {
     app.nav_gen += 1; // pages still loading must not replace the sign-in screen
+    app.start_gen += 1; // no start-up retry may replace the code
+    app.ui.set_login_offline(false);
     app.ui.set_page("login".into());
     app.ui.set_server(app.api.cfg.server.clone().into());
     app.ui.set_login_code("".into());
@@ -6556,6 +6669,47 @@ mod tests {
         let gen_now = a.login_gen;
         a.server_signed_out();
         assert_eq!(a.login_gen, gen_now);
+    }
+
+    #[test]
+    fn an_unreachable_server_offers_try_again_and_change_server() {
+        let mut a = app(cfg(false));
+        a.ui.set_page("loading".into());
+        for _ in 1..START_TRIES {
+            a.start_failed("no answer", a.ui.as_weak());
+            assert_eq!(a.ui.get_page(), "loading", "the first tries only say so");
+        }
+        a.start_failed("no answer", a.ui.as_weak());
+        assert_eq!(a.ui.get_page(), "login");
+        assert!(a.ui.get_login_offline());
+        assert_eq!(a.ui.get_login_note(), "Can't reach http://test.invalid. Couchfin keeps trying.");
+        // OK on Try again starts a new try, which replaces the waiting one
+        let g = a.start_gen;
+        keys(&mut a, "ok");
+        assert_eq!(a.start_gen, g + 1);
+        assert!(a.signin.is_none());
+        // Change server asks for an address
+        keys(&mut a, "right ok");
+        assert!(a.signin.as_ref().is_some_and(|s| s.server_only));
+    }
+
+    #[test]
+    fn when_several_servers_answer_the_remote_picks_one() {
+        let mut a = app(api::Config::default());
+        a.ui.set_page("loading".into());
+        let found = |n: &str, ip: &str| api::Found { name: n.into(), address: format!("http://{ip}:8096") };
+        a.open_server_choice(vec![found("Home", "192.168.1.10"), found("Office", "192.168.1.20")]);
+        let labels: Vec<String> = a.chooser.as_ref().unwrap().options.iter().map(|o| o.0.clone()).collect();
+        assert_eq!(labels, ["Home · http://192.168.1.10:8096", "Office · http://192.168.1.20:8096", "Type an address"]);
+        keys(&mut a, "down ok");
+        assert!(a.chooser.is_none());
+        assert_eq!(a.api.cfg.server, "http://192.168.1.20:8096");
+        // Back (or Type an address) asks for one instead
+        a.open_server_choice(vec![found("Home", "192.168.1.10"), found("Office", "192.168.1.20")]);
+        keys(&mut a, "back");
+        assert!(a.chooser.is_none());
+        assert_eq!(a.ui.get_page(), "login");
+        assert!(a.signin.as_ref().is_some_and(|s| s.server_only));
     }
 
     #[test]

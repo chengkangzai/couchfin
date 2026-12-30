@@ -1027,6 +1027,30 @@ msgid "Button {number} of {total}"
 msgstr "Butang {number} daripada {total}"
 
 #: src/main.rs
+msgid "Type an address"
+msgstr "Taip alamat"
+
+#: src/main.rs
+msgid "Which Jellyfin server?"
+msgstr "Pelayan Jellyfin yang mana?"
+
+#: src/main.rs
+msgid "More than one answered on this network."
+msgstr "Lebih daripada satu menjawab dalam rangkaian ini."
+
+#: src/main.rs
+msgid "Server unreachable: {error} — retrying"
+msgstr "Pelayan tidak dapat dicapai: {error} — mencuba semula"
+
+#: src/main.rs
+msgid "Can't reach {server}. Couchfin keeps trying."
+msgstr "Tidak dapat mencapai {server}. Couchfin terus mencuba."
+
+#: src/main.rs
+msgid "Trying again…"
+msgstr "Mencuba semula…"
+
+#: src/main.rs
 msgid "The server signed this TV out. Sign in again."
 msgstr "Pelayan telah mengelog keluar TV ini. Log masuk semula."
 
@@ -1145,6 +1169,10 @@ msgstr "Versi yang mana?"
 #: src/main.rs
 msgid "Next episode in {seconds}"
 msgstr "Episod seterusnya dalam {seconds}"
+
+#: src/main.rs
+msgid "Type the address of your Jellyfin server."
+msgstr "Taip alamat pelayan Jellyfin anda."
 
 #: src/main.rs
 msgid "Added to Favourites"
@@ -1309,10 +1337,6 @@ msgstr "Mencari pelayan Jellyfin dalam rangkaian anda…"
 #: src/main.rs
 msgid "No Jellyfin server answered on this network."
 msgstr "Tiada pelayan Jellyfin yang menjawab dalam rangkaian ini."
-
-#: src/main.rs
-msgid "Server unreachable: {error} — retrying"
-msgstr "Pelayan tidak dapat dicapai: {error} — mencuba semula"
 
 #: src/main.rs
 msgid "Quick Connect isn't available here ({error})."
@@ -1551,6 +1575,10 @@ msgid "Settings"
 msgstr "Tetapan"
 
 #: ui/app.slint
+msgid "Can't reach the server"
+msgstr "Tidak dapat mencapai pelayan"
+
+#: ui/app.slint
 msgid "Sign in with Quick Connect"
 msgstr "Log masuk dengan Quick Connect"
 
@@ -1559,12 +1587,16 @@ msgid "On your phone or browser: Jellyfin → Profile → Quick Connect, enter t
 msgstr "Pada telefon atau pelayar anda: Jellyfin → Profil → Quick Connect, masukkan kod ini."
 
 #: ui/app.slint
-msgid "Sign in with a password"
-msgstr "Log masuk dengan kata laluan"
+msgid "Try again"
+msgstr "Cuba lagi"
 
 #: ui/app.slint
 msgid "Change server"
 msgstr "Tukar pelayan"
+
+#: ui/app.slint
+msgid "Sign in with a password"
+msgstr "Log masuk dengan kata laluan"
 
 #: ui/app.slint
 msgid "Your Jellyfin server"

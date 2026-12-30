@@ -142,8 +142,8 @@ local session (over SSH or as a system service it isn't one). Install
 
 **Restart or Turn off says "Interactive authentication required".** The user Couchfin runs
 as may not restart the box. Either allow it with a polkit rule (for a TV box, see
-[contrib/raspberry-pi/couchfin-power.rules](../contrib/raspberry-pi/couchfin-power.rules)),
-or set the `reboot` and `poweroff` hooks to commands that are allowed
+[contrib/raspberry-pi/couchfin-power.rules](../contrib/raspberry-pi/couchfin-power.rules),
+which allows members of the `couchfin` group), or set the `reboot` and `poweroff` hooks to commands that are allowed
 ([configuration](configuration.md)).
 
 **Back does nothing.** Some remotes send a Back key that the UI toolkit drops. Set the
